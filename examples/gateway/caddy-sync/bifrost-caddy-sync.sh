@@ -84,6 +84,17 @@ PY
 		return 0
 	fi
 
+	# Zero rendered routes while the hub advertises some means every node name
+	# failed to resolve (a DNS blip, a broken resolver in this container).
+	# Writing that would take every route down at once and silently — the
+	# gateway would answer 404 for services that are perfectly healthy.
+	rendered=$(printf '%s' "$new" | grep -c '^handle @bf_' || true)
+	wanted=$(printf '%s' "$routes" | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')
+	if [ "$rendered" -eq 0 ] && [ "$wanted" -gt 0 ]; then
+		echo "hub advertises $wanted route(s) but none resolved; keeping $OUT" >&2
+		return 1
+	fi
+
 	printf '%s\n' "$new" >"$OUT"
 	if curl -fsS -X POST "$CADDY_ADMIN/load" -H "Content-Type: text/caddyfile" \
 		--data-binary @"$STATIC_CADDYFILE" >/dev/null; then
