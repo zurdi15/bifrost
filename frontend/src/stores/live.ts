@@ -87,6 +87,16 @@ export const useLiveStore = defineStore('live', () => {
       } else {
         void snapshot(); // unknown node appeared: fetch everything
       }
+    } else if (event.topic === 'node.deleted') {
+      // The node is gone from the hub: drop everything keyed by it so no
+      // orphan card, service or series survives the removal.
+      const uuid = event.data.uuid as string;
+      nodes.delete(uuid);
+      containers.delete(uuid);
+      disks.delete(uuid);
+      fs.delete(uuid);
+      serviceCards.value = serviceCards.value.filter((s) => s.node_uuid !== uuid);
+      metrics.drop(uuid);
     } else if (event.topic === 'containers.updated') {
       containers.set(event.data.uuid as string, event.data.containers as ContainerInfo[]);
     } else if (event.topic === 'disk.updated') {

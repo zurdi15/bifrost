@@ -42,6 +42,12 @@ broadcaster, the `events` timeline table, and — later — the alerting engine.
 heartbeat every 15s catches half-open sockets: 2 missed → `degraded`, 3 → `offline`
 (worst case 45s).
 
+**Node removal** (`DELETE /api/v1/nodes/{uuid}`, or the trash button on a node card in edit
+mode) is *forget*, not *ban*: child rows cascade, the live agent socket is closed, the node's
+series are purged from `metrics.db` — its `node_id` is a rowid SQLite hands out again, so
+leftovers would resurface as the next node's past — and `node.deleted` goes on the bus. A
+host whose agent is still running re-enrolls right after as a brand-new node.
+
 ### Kubernetes (phase 5)
 
 Agents *detect* clusters on their node (k3s/kubeadm/k0s kubeconfig markers, port 6443) and

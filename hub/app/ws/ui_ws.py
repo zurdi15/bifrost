@@ -19,6 +19,7 @@ METRICS_THROTTLE_S = 5.0
 TOPIC_CATEGORY = {
     "metrics.live": "metrics",
     "node.status": "nodes",
+    "node.deleted": "nodes",
     "fs.updated": "nodes",
     "disk.updated": "nodes",
     "endpoint.status": "nodes",

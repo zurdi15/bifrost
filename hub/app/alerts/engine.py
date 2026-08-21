@@ -37,6 +37,9 @@ def render_message(event: Event) -> tuple[str, str]:
         status = data.get("status", "?")
         who = data.get("name") or data.get("uuid", "?")[:8]
         return (f"Node {who} is {status.upper()}", f"status → {status}")
+    if event.topic == "node.deleted":
+        who = data.get("name") or data.get("uuid", "?")[:8]
+        return (f"Node {who} removed", "deleted from the hub")
     if event.topic == "k8s.cronjob.run":
         name = data.get("cronjob", "?")
         if data.get("succeeded"):

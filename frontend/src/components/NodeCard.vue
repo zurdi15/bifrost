@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { mdiOpenInNew } from '@mdi/js';
+import { mdiOpenInNew, mdiTrashCanOutline } from '@mdi/js';
 
 import { api } from '@/api/client';
 import type { NodeInfo } from '@/api/types';
@@ -16,6 +16,7 @@ import BfStatusDot from '@/lib/data/BfStatusDot.vue';
 import BfSweep from '@/lib/data/BfSweep.vue';
 import { useLiveStore } from '@/stores/live';
 import { useMetricsStore } from '@/stores/metrics';
+import { useUiStore } from '@/stores/ui';
 import { formatClock, formatUptime } from '@/utils/format';
 
 const props = defineProps<{ node: NodeInfo }>();
@@ -23,6 +24,7 @@ const props = defineProps<{ node: NodeInfo }>();
 const { t } = useI18n();
 const metrics = useMetricsStore();
 const live = useLiveStore();
+const ui = useUiStore();
 
 const approving = ref(false);
 
@@ -44,6 +46,34 @@ async function approve(eventArg: Event): Promise<void> {
     await live.snapshot();
   } finally {
     approving.value = false;
+  }
+}
+
+// Removal is irreversible and the card sits inside a link: the first click
+// arms the button, the second one fires. It disarms itself so a card left
+// armed can't be dropped by a stray click later.
+const armed = ref(false);
+const removing = ref(false);
+let disarmTimer: ReturnType<typeof setTimeout> | null = null;
+
+async function removeNode(eventArg: Event): Promise<void> {
+  eventArg.preventDefault();
+  eventArg.stopPropagation();
+  if (disarmTimer) clearTimeout(disarmTimer);
+  if (!armed.value) {
+    armed.value = true;
+    disarmTimer = setTimeout(() => (armed.value = false), 4000);
+    return;
+  }
+  removing.value = true;
+  try {
+    await api.deleteNode(props.node.uuid);
+    // The node.deleted event already prunes the store; snapshot keeps the
+    // view honest when the UI socket is down.
+    await live.snapshot();
+  } finally {
+    removing.value = false;
+    armed.value = false;
   }
 }
 
@@ -116,6 +146,21 @@ watch(
           {{ t('nodes.approve') }}
         </BfButton>
       </template>
+      <!-- Forgetting a node is a layout-level edit: it lives in edit mode,
+           next to the drag ordering and the bookmark editors. -->
+      <button
+        v-if="ui.editing"
+        class="remove bf-tip-bl"
+        :class="{ armed }"
+        type="button"
+        :data-bf-tip="armed ? t('nodes.removeConfirm') : t('nodes.remove')"
+        :aria-label="armed ? t('nodes.removeConfirm') : t('nodes.remove')"
+        :disabled="removing"
+        @click="removeNode"
+      >
+        <BfIcon :path="mdiTrashCanOutline" :size="13" />
+        <span v-if="armed" class="remove-label">{{ t('nodes.removeConfirm') }}</span>
+      </button>
     </header>
 
     <p class="meta">
@@ -259,6 +304,41 @@ watch(
 .link-out:hover {
   color: var(--bf-brand);
   border-color: var(--bf-brand);
+}
+.remove {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 22px;
+  padding: 0 0.35rem;
+  border: 1px solid var(--bf-line);
+  border-radius: var(--bf-radius-ctl);
+  background: var(--bf-surface-raised);
+  color: var(--bf-ink-faint);
+  font: inherit;
+  font-size: 0.68rem;
+  cursor: pointer;
+  transition:
+    color var(--bf-dur-150),
+    border-color var(--bf-dur-150),
+    background-color var(--bf-dur-150);
+}
+.remove:hover:not(:disabled) {
+  color: var(--bf-status-down);
+  border-color: var(--bf-status-down);
+}
+.remove.armed {
+  color: var(--bf-status-down);
+  border-color: var(--bf-status-down);
+  background: var(--bf-status-down-tint);
+}
+.remove:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.remove-label {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
 }
 .spark {
   overflow: hidden;

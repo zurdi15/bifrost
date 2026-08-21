@@ -7,7 +7,9 @@
     "uptime": "uptime",
     "approve": "aprobar",
     "openUrl": "abrir dashboard",
-    "endpoints": "Endpoints"
+    "endpoints": "Endpoints",
+    "remove": "eliminar nodo",
+    "removeConfirm": "¿eliminar?"
   },
   "status": {
     "online": "activo",

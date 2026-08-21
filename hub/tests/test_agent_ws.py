@@ -1,3 +1,4 @@
+import hashlib
 import json
 import time
 
@@ -222,6 +223,81 @@ def test_rename_and_delete_node(client):
 
     assert client.delete(f"/api/v1/nodes/{node_uuid}").status_code == 204
     assert client.get(f"/api/v1/nodes/{node_uuid}").status_code == 404
+
+
+def test_delete_node_forgets_children_history_and_publishes(client):
+    """A machine that stops existing must leave nothing behind: child rows
+    cascade, the time series is purged and the removal hits the timeline."""
+    from sqlalchemy import select
+
+    from app.db import session_scope
+    from app.models import Container
+
+    now = int(time.time())
+    with client.websocket_connect("/api/ws/agent", headers=agent_headers()) as ws:
+        ws.send_text(hello_frame())
+        node_uuid = json.loads(ws.receive_text())["node_uuid"]
+        ws.send_text(metrics_frame(1, now, {"cpu.pct": 42.0}))
+        ws.send_text(
+            json.dumps(
+                {
+                    "t": "containers_full",
+                    "seq": 2,
+                    "ts": now,
+                    "containers": [
+                        {
+                            "container_id": "abc123",
+                            "name": "romm",
+                            "image": "romm:4.6",
+                            "state": "running",
+                            "health": "healthy",
+                            "ports": [],
+                            "labels": {},
+                            "started_at": now,
+                        }
+                    ],
+                }
+            )
+        )
+
+        deadline = time.time() + 3
+        while time.time() < deadline:
+            series = client.get(
+                "/api/v1/metrics",
+                params={"node": node_uuid, "m": "cpu.pct", "from": now - 60, "to": now + 60},
+            ).json()["series"]
+            if series.get("cpu.pct") and client.get("/api/v1/containers").json():
+                break
+            time.sleep(0.05)
+        assert series["cpu.pct"]
+
+    assert client.delete(f"/api/v1/nodes/{node_uuid}").status_code == 204
+
+    with session_scope() as session:
+        assert session.scalars(select(Container)).all() == []
+
+    deadline = time.time() + 2
+    while time.time() < deadline:
+        events = client.get("/api/v1/events", params={"kind": "node.deleted"}).json()
+        if events:
+            break
+        time.sleep(0.02)
+    assert [e["subject"] for e in events] == [node_uuid]
+
+    # SQLite hands the freed rowid to the next node enrolled: it must start
+    # blank instead of inheriting the deleted node's history.
+    other = hashlib.sha256(b"machine-id-other").hexdigest()
+    with client.websocket_connect(
+        "/api/ws/agent", headers=agent_headers(fingerprint=other)
+    ) as ws:
+        ws.send_text(hello_frame(hostname="othernode"))
+        new_uuid = json.loads(ws.receive_text())["node_uuid"]
+
+    series = client.get(
+        "/api/v1/metrics",
+        params={"node": new_uuid, "m": "cpu.pct", "from": now - 60, "to": now + 60},
+    ).json()["series"]
+    assert series["cpu.pct"] == []
 
 
 def test_speedtest_result_frame_parses():

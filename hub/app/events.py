@@ -14,6 +14,7 @@ logger = logging.getLogger("bifrost.events")
 # here — they go to metrics.db.
 PERSISTED_TOPICS = {
     "node.status": "info",
+    "node.deleted": "info",
     "container.event": "info",
     "k8s.cronjob.run": "info",
     "disk.updated": "info",

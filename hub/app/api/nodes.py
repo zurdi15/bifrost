@@ -1,3 +1,4 @@
+import contextlib
 import json
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -255,8 +256,30 @@ def node_fs(uuid: str, session: Session = Depends(get_session)) -> list[dict]:
 
 
 @router.delete("/nodes/{uuid}", status_code=204)
-def delete_node(uuid: str, session: Session = Depends(get_session)) -> None:
-    session.delete(_get_node(session, uuid))
+async def delete_node(
+    uuid: str, request: Request, session: Session = Depends(get_session)
+) -> None:
+    """Forget a node for good: its row (children cascade), its history in
+    metrics.db and its live socket.
+
+    This is 'forget', not 'ban' — an agent still running on that host re-enrolls
+    and comes back as a brand-new node (pending unless the hub auto-approves)."""
+    from app.ws.agent_ws import WS_FORBIDDEN
+
+    node = _get_node(session, uuid)
+    node_id, name = node.id, node.name
+    session.delete(node)
+    session.commit()  # publish only what is already durable
+
+    registry: AgentRegistry = request.app.state.agent_registry
+    conn = registry.get(uuid)
+    if conn is not None:
+        registry.remove(conn)
+        with contextlib.suppress(Exception):
+            await conn.ws.close(code=WS_FORBIDDEN)
+
+    await request.app.state.metrics.purge_node(node_id)
+    request.app.state.bus.publish("node.deleted", {"uuid": uuid, "name": name})
 
 
 @router.post("/nodes/{uuid}/speedtest")

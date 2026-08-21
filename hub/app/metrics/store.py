@@ -247,6 +247,32 @@ class MetricsStore:
                 )
                 self._meta_set_sync("agg_1h_upto", cutoff_1h)
 
+    def purge_node_sync(self, node_id: int) -> None:
+        assert self._conn is not None
+        with self._conn:
+            for table in ("samples_raw", "samples_1m", "samples_1h"):
+                self._conn.execute(
+                    f"DELETE FROM {table} WHERE node_id=?",  # noqa: S608 — fixed table names
+                    (node_id,),
+                )
+
+    async def purge_node(self, node_id: int) -> None:
+        """Forget a deleted node's history.
+
+        node_id is the bifrost.db rowid, which SQLite hands out again to the
+        next node enrolled — leftover rows would resurface as that node's past.
+        Queued batches are dropped too; a flush already in flight may still
+        land the last few seconds of samples."""
+        kept = []
+        while not self._queue.empty():
+            batch = self._queue.get_nowait()
+            if batch[0] != node_id:
+                kept.append(batch)
+        for batch in kept:
+            self._queue.put_nowait(batch)
+        if self._conn is not None:
+            await asyncio.to_thread(self.purge_node_sync, node_id)
+
     def apply_retention_sync(self, now: int | None = None) -> None:
         assert self._conn is not None
         now = now or int(time.time())

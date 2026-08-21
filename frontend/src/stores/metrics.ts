@@ -69,10 +69,17 @@ export const useMetricsStore = defineStore('metrics', () => {
     return rings.get(key(nodeUuid, metric))?.toArray() ?? [];
   }
 
+  /** Forget one node's rings — it was deleted on the hub. */
+  function drop(nodeUuid: string): void {
+    const prefix = `${nodeUuid}:`;
+    for (const k of [...rings.keys()]) if (k.startsWith(prefix)) rings.delete(k);
+    for (const k of [...versions.keys()]) if (k.startsWith(prefix)) versions.delete(k);
+  }
+
   function clear(): void {
     rings.clear();
     versions.clear();
   }
 
-  return { ingest, seed, series, clear };
+  return { ingest, seed, series, drop, clear };
 });

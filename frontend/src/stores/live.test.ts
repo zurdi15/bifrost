@@ -123,4 +123,31 @@ describe('live store', () => {
     // hidden containers never reach the visible list
     expect(store.containerList.map((c) => c.name)).toEqual(['romm']);
   });
+
+  it('drops a deleted node and everything keyed by it', async () => {
+    const store = useLiveStore();
+    vi.mocked(api.snapshot).mockResolvedValue({
+      seq: 1,
+      nodes: [fakeNode('a'), fakeNode('b')],
+      containers: {
+        a: [
+          {
+            id: 'c1', name: 'romm', image: 'x', state: 'running', health: '',
+            ports: [], meta: {}, started_at: 0, updated_at: 0,
+            node_uuid: 'a', node_name: 'a',
+          },
+        ],
+      },
+      disks: {},
+    });
+    await store.snapshot();
+
+    store.applyEvent({ seq: 2, topic: 'node.deleted', data: { uuid: 'a', name: 'a' } });
+
+    expect(store.nodeList.map((n) => n.uuid)).toEqual(['b']);
+    expect(store.containers.has('a')).toBe(false);
+    expect(store.containerList).toEqual([]);
+    // Removal is a complete delta — no re-snapshot needed.
+    expect(api.snapshot).toHaveBeenCalledTimes(1);
+  });
 });
