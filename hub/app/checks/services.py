@@ -29,13 +29,22 @@ results: dict[str, dict] = {}
 transport: httpx.AsyncBaseTransport | None = None
 
 
+def _reachable(status: int) -> bool:
+    """A routed service answering its own root with 4xx is not reachable: a 404
+    is what a gateway serves when no vhost matches (the route never rendered,
+    or it points nowhere), and that must read as DOWN — treating it as "up"
+    once hid a fleet-wide gateway outage for weeks. 401/403 are real answers
+    from a service that simply wants credentials."""
+    return status < 400 or status in (401, 403)
+
+
 async def probe(url: str) -> tuple[bool, int | None, float | None]:
     start = time.monotonic()
     try:
         async with httpx.AsyncClient(timeout=10, transport=transport) as client:
             response = await client.get(url)
         latency = (time.monotonic() - start) * 1000
-        return response.status_code < 500, response.status_code, latency
+        return _reachable(response.status_code), response.status_code, latency
     except httpx.HTTPError:
         return False, None, None
 

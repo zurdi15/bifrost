@@ -50,3 +50,15 @@ def test_sweep_records_and_publishes_transitions(client, monkeypatch):
     assert checks["down.lab"]["ok"] is True
 
     services.results.clear()
+
+
+def test_gateway_404_is_down_but_auth_walls_are_up():
+    """A routed host answering 404 at its root is the gateway's "no vhost
+    matched" page, not the service — that must read as DOWN. 401/403 are the
+    service itself asking for credentials."""
+    assert services._reachable(200) is True
+    assert services._reachable(302) is True
+    assert services._reachable(401) is True
+    assert services._reachable(403) is True
+    assert services._reachable(404) is False
+    assert services._reachable(502) is False
