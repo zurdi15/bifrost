@@ -8,8 +8,12 @@ from app.checks import services
 
 def route(host: str, port: int, container: str) -> dict:
     return {
-        "host": host, "node": "n", "port": port, "container": container,
-        "source": "derived", "hide": False,
+        "host": host,
+        "node": "n",
+        "port": port,
+        "container": container,
+        "source": "derived",
+        "hide": False,
     }
 
 

@@ -41,9 +41,7 @@ def api_candidates(
     return out
 
 
-def node_api_address(
-    node_name: str, peer_address: str, reported: list[str] | None = None
-) -> str:
+def node_api_address(node_name: str, peer_address: str, reported: list[str] | None = None) -> str:
     """Address to substitute for a localhost API server URL: the best of
     api_candidates(), the peer address when there is nothing better."""
     candidates = api_candidates(node_name, peer_address, reported)

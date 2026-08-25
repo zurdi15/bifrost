@@ -1,4 +1,3 @@
-
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -27,18 +26,14 @@ def _file_entries(session: Session) -> list[dict]:
     """Current file-backed set in display order — what the YAML must say.
     Autoflush folds in the pending mutation of the calling endpoint."""
     rows = session.scalars(
-        select(Bookmark)
-        .where(Bookmark.source == "file")
-        .order_by(Bookmark.position, Bookmark.name)
+        select(Bookmark).where(Bookmark.source == "file").order_by(Bookmark.position, Bookmark.name)
     ).all()
     return [entry_of(b) for b in rows]
 
 
 @router.get("/bookmarks")
 def list_bookmarks(session: Session = Depends(get_session)) -> list[dict]:
-    rows = session.scalars(
-        select(Bookmark).order_by(Bookmark.position, Bookmark.name)
-    ).all()
+    rows = session.scalars(select(Bookmark).order_by(Bookmark.position, Bookmark.name)).all()
     return [_to_dict(b) for b in rows]
 
 
@@ -65,9 +60,7 @@ class BookmarkOrder(BaseModel):
 def create_bookmark(
     body: BookmarkCreate, request: Request, session: Session = Depends(get_session)
 ) -> dict:
-    last = session.scalar(
-        select(Bookmark.position).order_by(Bookmark.position.desc()).limit(1)
-    )
+    last = session.scalar(select(Bookmark.position).order_by(Bookmark.position.desc()).limit(1))
     bookmark = Bookmark(
         name=body.name.strip(),
         url=body.url.strip(),
@@ -109,9 +102,7 @@ def patch_bookmark(
             bookmark.group_name = body.group.strip() or None
         if body.position is not None:
             bookmark.position = body.position
-        if bookmark.source == "file" and not write_bookmarks_file(
-            _file_entries(session)
-        ):
+        if bookmark.source == "file" and not write_bookmarks_file(_file_entries(session)):
             session.rollback()
             raise HTTPException(409, detail="bookmarks.yml is not writable")
         session.commit()

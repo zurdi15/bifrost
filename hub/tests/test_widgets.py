@@ -1,4 +1,3 @@
-
 import httpx
 
 from app.widgets import weather
@@ -14,8 +13,9 @@ def test_widget_crud_and_dashboard(client):
 
     assert client.post("/api/v1/widgets", json={"type": "nope"}).status_code == 422
     assert (
-        client.post("/api/v1/widgets", json={"type": "weather", "config": {"lat": 999, "lon": 0}})
-        .status_code
+        client.post(
+            "/api/v1/widgets", json={"type": "weather", "config": {"lat": 999, "lon": 0}}
+        ).status_code
         == 422
     )
 

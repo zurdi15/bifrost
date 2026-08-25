@@ -68,8 +68,14 @@ async def run_ping_check(target: str, timeout_s: int) -> tuple[bool, float | Non
     if shutil.which("ping"):
         start = time.monotonic()
         process = await asyncio.create_subprocess_exec(
-            "ping", "-c", "1", "-W", str(timeout_s), target,
-            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
+            "ping",
+            "-c",
+            "1",
+            "-W",
+            str(timeout_s),
+            target,
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL,
         )
         code = await process.wait()
         if code == 0:
@@ -143,9 +149,7 @@ async def _execute_due_checks(bus: EventBus, metrics: MetricsStore) -> None:
                 continue
             any_ok = any(c.last_ok for c in evaluated)
             uuid = node.uuid
-            latencies = [
-                c.last_latency_ms for c in evaluated if c.last_ok and c.last_latency_ms
-            ]
+            latencies = [c.last_latency_ms for c in evaluated if c.last_ok and c.last_latency_ms]
         set_node_status(bus, uuid, "online" if any_ok else "offline")
         if latencies:
             metrics.enqueue(node_id, now, [("check.latency_ms", min(latencies))])

@@ -41,9 +41,9 @@ def test_smart_upsert_and_rest(client):
         hot = dict(WD_RED, temp_c=44.0, smart_status="failed")
         ws.send_text(smart_frame(2, [hot]))
         disks = wait_for(
-            lambda: (
-                lambda ds: ds if ds and ds[0]["temp_c"] == 44.0 else None
-            )(client.get("/api/v1/disks").json())
+            lambda: (lambda ds: ds if ds and ds[0]["temp_c"] == 44.0 else None)(
+                client.get("/api/v1/disks").json()
+            )
         )
         assert len(disks) == 1
         assert disks[0]["smart_status"] == "failed"

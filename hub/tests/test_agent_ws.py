@@ -65,9 +65,10 @@ def test_node_url_patch(client):
 
 
 def test_wrong_token_rejected(client):
-    with pytest.raises(WebSocketDisconnect), client.websocket_connect(
-        "/api/ws/agent", headers=agent_headers(token="wrong")
-    ) as ws:
+    with (
+        pytest.raises(WebSocketDisconnect),
+        client.websocket_connect("/api/ws/agent", headers=agent_headers(token="wrong")) as ws,
+    ):
         ws.send_text(hello_frame())
         ws.receive_text()
 
@@ -287,9 +288,7 @@ def test_delete_node_forgets_children_history_and_publishes(client):
     # SQLite hands the freed rowid to the next node enrolled: it must start
     # blank instead of inheriting the deleted node's history.
     other = hashlib.sha256(b"machine-id-other").hexdigest()
-    with client.websocket_connect(
-        "/api/ws/agent", headers=agent_headers(fingerprint=other)
-    ) as ws:
+    with client.websocket_connect("/api/ws/agent", headers=agent_headers(fingerprint=other)) as ws:
         ws.send_text(hello_frame(hostname="othernode"))
         new_uuid = json.loads(ws.receive_text())["node_uuid"]
 
@@ -304,8 +303,13 @@ def test_speedtest_result_frame_parses():
     frame = proto.parse_agent_message(
         json.dumps(
             {
-                "t": "speedtest_result", "seq": 9, "ts": 1700000000, "request_id": 3,
-                "latency_ms": 12.5, "download_mbps": 940.2, "upload_mbps": 810.7,
+                "t": "speedtest_result",
+                "seq": 9,
+                "ts": 1700000000,
+                "request_id": 3,
+                "latency_ms": 12.5,
+                "download_mbps": 940.2,
+                "upload_mbps": 810.7,
             }
         )
     )

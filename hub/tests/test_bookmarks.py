@@ -65,9 +65,7 @@ def test_order_endpoint_reorders_rows_and_file(client, tmp_path):
         ).json()["id"]
         for name in ("alpha", "beta", "gamma")
     ]
-    response = client.put(
-        "/api/v1/bookmarks/order", json={"ids": [ids[2], ids[0], ids[1]]}
-    )
+    response = client.put("/api/v1/bookmarks/order", json={"ids": [ids[2], ids[0], ids[1]]})
     assert response.status_code == 204
     assert [b["name"] for b in client.get("/api/v1/bookmarks").json()] == [
         "gamma",

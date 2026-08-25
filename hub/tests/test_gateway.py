@@ -19,6 +19,7 @@ def container(name: str, ports: list[str], labels: dict[str, str]) -> dict:
         "started_at": 1700000000,
     }
 
+
 ROMM = {
     "container_id": "abc123",
     "name": "romm",
@@ -82,9 +83,7 @@ def test_gateway_routes(client):
     with client.websocket_connect("/api/ws/agent", headers=agent_headers()) as ws:
         ws.send_text(hello_frame())
         node_uuid = json.loads(ws.receive_text())["node_uuid"]
-        ws.send_text(
-            containers_full_frame(1, [ROMM, GRAFANA, UNPUBLISHED, AGENT, OTHER_DOMAIN])
-        )
+        ws.send_text(containers_full_frame(1, [ROMM, GRAFANA, UNPUBLISHED, AGENT, OTHER_DOMAIN]))
         wait_for(lambda: client.get("/api/v1/gateway/routes").json() or None)
 
         routes = client.get("/api/v1/gateway/routes").json()
@@ -144,7 +143,9 @@ def test_gateway_derived_routes(client, monkeypatch):
                     # opted out
                     container("private", ["8080:80/tcp"], {"bifrost.expose": "false"}),
                     # explicit URL still wins over the convention name
-                    container("named", ["7000:80/tcp"], {"bifrost.url": "https://pretty.lab.example"}),
+                    container(
+                        "named", ["7000:80/tcp"], {"bifrost.url": "https://pretty.lab.example"}
+                    ),
                 ],
             )
         )
@@ -192,7 +193,9 @@ def test_gateway_derived_yields_to_ingress(client, monkeypatch):
                 2,
                 [
                     container("jelly", ["8096:8096/tcp"], {}),
-                    container("named", ["7000:80/tcp"], {"bifrost.url": "https://romm.lab.example"}),
+                    container(
+                        "named", ["7000:80/tcp"], {"bifrost.url": "https://romm.lab.example"}
+                    ),
                 ],
             )
         )
@@ -242,7 +245,7 @@ def test_gateway_report(client, monkeypatch):
             "torrent": "ambiguous_ports",
             "private": "opted_out",
             "agent": "no_ports",
-    }
+        }
         # The machine feed keeps its stable four-field shape.
         feed = client.get("/api/v1/gateway/routes").json()
         assert set(feed[0].keys()) == {"host", "node", "port", "container", "path"}
@@ -349,7 +352,7 @@ def test_gateway_endpoint_routes(client, monkeypatch):
     ]
 
     # An explicit node URL renames the route and wins over ingress conflicts.
-    client.patch(f"/api/v1/nodes/{created["uuid"]}", json={"url": "https://casa.lab.example"})
+    client.patch(f"/api/v1/nodes/{created['uuid']}", json={"url": "https://casa.lab.example"})
     with session_scope() as s:
         cluster = K8sCluster(name="k3s")
         s.add(cluster)

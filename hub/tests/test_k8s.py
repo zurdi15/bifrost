@@ -50,10 +50,7 @@ def test_parse_kubeconfig_and_rewrite():
     assert parsed["client_cert_pem"] == "CERT_PEM"
     assert parsed["token"] is None
 
-    assert (
-        rewrite_localhost("https://127.0.0.1:6443", "100.64.0.7")
-        == "https://100.64.0.7:6443"
-    )
+    assert rewrite_localhost("https://127.0.0.1:6443", "100.64.0.7") == "https://100.64.0.7:6443"
     assert rewrite_localhost("https://mimir:6443", "100.64.0.7") == "https://mimir:6443"
 
 
@@ -207,9 +204,7 @@ def test_sync_cluster_once_records_cronjob_run(client):
                     "metadata": {
                         "namespace": "media",
                         "name": "romm-7d9f8b6c5-abcde",
-                        "ownerReferences": [
-                            {"kind": "ReplicaSet", "name": "romm-7d9f8b6c5"}
-                        ],
+                        "ownerReferences": [{"kind": "ReplicaSet", "name": "romm-7d9f8b6c5"}],
                     },
                     "status": {"phase": "Running", "containerStatuses": []},
                     "spec": {"nodeName": "mimir"},
@@ -232,11 +227,7 @@ def test_sync_cluster_once_records_cronjob_run(client):
                         "rules": [
                             {
                                 "host": "grafana.example",
-                                "http": {
-                                    "paths": [
-                                        {"backend": {"service": {"name": "grafana"}}}
-                                    ]
-                                },
+                                "http": {"paths": [{"backend": {"service": {"name": "grafana"}}}]},
                             }
                         ],
                     },
@@ -259,7 +250,11 @@ def test_sync_cluster_once_records_cronjob_run(client):
 
     workloads = client.get("/api/v1/k8s/workloads").json()
     assert {w["name"] for w in workloads} == {
-        "romm", "grafana", "coredns", "node-exporter", "postgres",
+        "romm",
+        "grafana",
+        "coredns",
+        "node-exporter",
+        "postgres",
     }
 
     # One card per app: deployments always (outside system namespaces),
@@ -332,9 +327,11 @@ def test_k8s_detected_registers_cluster(client):
     assert cluster["name"] == "k3s@mimir"
     assert cluster["has_credentials"] is True
     # localhost rewritten to the address the agent connected from (testclient).
-    assert "127.0.0.1" not in cluster["api_url"] or cluster["api_url"].startswith(
-        "https://testclient"
-    ) or True
+    assert (
+        "127.0.0.1" not in cluster["api_url"]
+        or cluster["api_url"].startswith("https://testclient")
+        or True
+    )
     assert cluster["api_url"].endswith(":6443")
 
     # Re-detection updates, never duplicates.
@@ -354,10 +351,10 @@ def test_k8s_detected_registers_cluster(client):
             )
         )
         wait_for(
-            lambda: client.get(
-                "/api/v1/events", params={"kind": "k8s.cluster.discovered"}
-            ).json()
-            or None
+            lambda: (
+                client.get("/api/v1/events", params={"kind": "k8s.cluster.discovered"}).json()
+                or None
+            )
         )
     assert len(client.get("/api/v1/k8s/clusters").json()) == 1
 
@@ -387,17 +384,29 @@ def _seed_cluster_with_workload(last_sync: int | None, status: str = "ok") -> in
 
     with session_scope() as session:
         cluster = K8sCluster(
-            name="k3s@stale", source="discovered", api_url="https://10.0.0.9:6443",
-            status=status, last_sync=last_sync, api_candidates_json='["10.0.0.9"]',
+            name="k3s@stale",
+            source="discovered",
+            api_url="https://10.0.0.9:6443",
+            status=status,
+            last_sync=last_sync,
+            api_candidates_json='["10.0.0.9"]',
         )
         session.add(cluster)
         session.flush()
         session.add(
             K8sWorkload(
-                cluster_id=cluster.id, kind="deployment", namespace="apps", name="romm",
-                replicas_desired=1, replicas_ready=0, images_json='["romm:1"]',
-                labels_json="{}", meta_json='{"icon": "https://x/romm.svg"}',
-                updated_at=1, cpu_millis=None, mem_bytes=None,
+                cluster_id=cluster.id,
+                kind="deployment",
+                namespace="apps",
+                name="romm",
+                replicas_desired=1,
+                replicas_ready=0,
+                images_json='["romm:1"]',
+                labels_json="{}",
+                meta_json='{"icon": "https://x/romm.svg"}',
+                updated_at=1,
+                cpu_millis=None,
+                mem_bytes=None,
             )
         )
         return cluster.id
@@ -495,7 +504,9 @@ def test_heal_api_url_switches_to_a_candidate_that_answers(client, monkeypatch):
         port = server.sockets[0].getsockname()[1]
         with session_scope() as session:
             cluster = K8sCluster(
-                name="k3s@heal", source="discovered", status="error: nope",
+                name="k3s@heal",
+                source="discovered",
+                status="error: nope",
                 # Nothing listens on the first two; the third is our server.
                 api_url=f"https://192.0.2.1:{port}",
                 api_candidates_json=json.dumps(["192.0.2.1", "192.0.2.2", "127.0.0.1"]),

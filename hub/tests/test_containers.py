@@ -53,9 +53,7 @@ def test_containers_full_reconciles(client):
         node_uuid = json.loads(ws.receive_text())["node_uuid"]
 
         ws.send_text(containers_full_frame(1, [ROMM, PIHOLE]))
-        containers = wait_for(
-            lambda: client.get("/api/v1/containers").json() or None
-        )
+        containers = wait_for(lambda: client.get("/api/v1/containers").json() or None)
         assert len(containers) == 2
         romm = next(c for c in containers if c["name"] == "romm")
         assert romm["state"] == "running"
@@ -69,9 +67,9 @@ def test_containers_full_reconciles(client):
         stopped = dict(ROMM, state="exited", health="")
         ws.send_text(containers_full_frame(2, [stopped]))
         containers = wait_for(
-            lambda: (
-                lambda cs: cs if len(cs) == 1 and cs[0]["state"] == "exited" else None
-            )(client.get("/api/v1/containers").json())
+            lambda: (lambda cs: cs if len(cs) == 1 and cs[0]["state"] == "exited" else None)(
+                client.get("/api/v1/containers").json()
+            )
         )
         assert containers[0]["name"] == "romm"
 
@@ -132,9 +130,9 @@ def test_service_override_meta(client):
         recreated = dict(ROMM, container_id="zzz999")
         ws.send_text(containers_full_frame(2, [recreated, PIHOLE]))
         containers = wait_for(
-            lambda: (
-                lambda cs: cs if any(c["id"] == "zzz999" for c in cs) else None
-            )(client.get("/api/v1/containers").json())
+            lambda: (lambda cs: cs if any(c["id"] == "zzz999" for c in cs) else None)(
+                client.get("/api/v1/containers").json()
+            )
         )
         romm = next(c for c in containers if c["name"] == "romm")
         assert romm["meta"]["name"] == "RomM"
@@ -172,9 +170,9 @@ def test_override_repeating_labels_collapses(client):
         relabeled = dict(ROMM, labels=dict(ROMM["labels"], **{"bifrost.hide": "true"}))
         ws.send_text(containers_full_frame(2, [relabeled]))
         wait_for(
-            lambda: (
-                lambda cs: cs if cs and cs[0]["meta"]["hide"] is True else None
-            )(client.get("/api/v1/containers").json())
+            lambda: (lambda cs: cs if cs and cs[0]["meta"]["hide"] is True else None)(
+                client.get("/api/v1/containers").json()
+            )
         )
 
 
@@ -205,9 +203,9 @@ def test_container_stats_applied(client):
             )
         )
         romm = wait_for(
-            lambda: (
-                lambda cs: cs[0] if cs and cs[0]["cpu_pct"] is not None else None
-            )(client.get("/api/v1/containers").json())
+            lambda: (lambda cs: cs[0] if cs and cs[0]["cpu_pct"] is not None else None)(
+                client.get("/api/v1/containers").json()
+            )
         )
         assert romm["cpu_pct"] == 12.5
         assert romm["mem_bytes"] == 200 * 1024 * 1024

@@ -29,13 +29,17 @@ def test_create_endpoint_and_listing(client):
     assert endpoint["checks"][0]["kind"] == "http"
 
     # Agent-style nodes carry no checks.
-    assert client.post(
-        "/api/v1/nodes/endpoints", json={"name": "bad", "checks": []}
-    ).status_code == 422
-    assert client.post(
-        "/api/v1/nodes/endpoints",
-        json={"name": "bad", "checks": [{"kind": "smoke", "target": "x"}]},
-    ).status_code == 422
+    assert (
+        client.post("/api/v1/nodes/endpoints", json={"name": "bad", "checks": []}).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/api/v1/nodes/endpoints",
+            json={"name": "bad", "checks": [{"kind": "smoke", "target": "x"}]},
+        ).status_code
+        == 422
+    )
 
 
 def test_http_check_with_mock_transport():

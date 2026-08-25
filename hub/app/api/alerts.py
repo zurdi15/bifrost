@@ -78,9 +78,7 @@ class RulePatch(BaseModel):
 
 
 @router.patch("/alert-rules/{rule_id}")
-def patch_rule(
-    rule_id: int, body: RulePatch, session: Session = Depends(get_session)
-) -> dict:
+def patch_rule(rule_id: int, body: RulePatch, session: Session = Depends(get_session)) -> dict:
     rule = session.get(AlertRule, rule_id)
     if rule is None:
         raise HTTPException(status_code=404, detail="rule not found")

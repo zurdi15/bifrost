@@ -56,9 +56,7 @@ async def sweep_once(bus: EventBus | None = None) -> None:
         return
     try:
         if settings.tailnet_fixture is not None:
-            raw_devices, policy, tailnet_name = await client.load_fixture(
-                settings.tailnet_fixture
-            )
+            raw_devices, policy, tailnet_name = await client.load_fixture(settings.tailnet_fixture)
             source = "fixture"
         else:
             raw_devices, policy = await client.fetch(

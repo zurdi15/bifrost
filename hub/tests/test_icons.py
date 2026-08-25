@@ -47,9 +47,7 @@ def test_resolve_flattens_both_sides(client, monkeypatch):
 
 def test_resolve_survives_index_failure(client, monkeypatch):
     reset_cache()
-    monkeypatch.setattr(
-        icons, "transport", httpx.MockTransport(lambda r: httpx.Response(500))
-    )
+    monkeypatch.setattr(icons, "transport", httpx.MockTransport(lambda r: httpx.Response(500)))
     got = client.get("/api/v1/icons", params={"names": "romm"}).json()
     assert got == {"romm": None}
     assert client.get("/api/v1/icons", params={"names": ""}).json() == {}

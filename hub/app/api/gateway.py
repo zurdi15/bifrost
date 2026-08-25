@@ -48,9 +48,7 @@ def _diagnose(session: Session, domain: str | None) -> tuple[list[dict], list[di
         .join(Node, Container.node_id == Node.id)
         .order_by(Node.name, Container.name)
     ).all()
-    overrides = {
-        (o.node_id, o.container_name): o for o in session.scalars(select(ServiceOverride))
-    }
+    overrides = {(o.node_id, o.container_name): o for o in session.scalars(select(ServiceOverride))}
     ingress_hosts: set[str] = set()
     for hosts_json in session.scalars(select(K8sIngress.hosts_json)):
         ingress_hosts.update(json.loads(hosts_json or "[]"))
@@ -168,9 +166,7 @@ def gateway_routes(
 
 
 @router.get("/gateway/report")
-def gateway_report(
-    session: Session = Depends(get_session), domain: str | None = None
-) -> dict:
+def gateway_report(session: Session = Depends(get_session), domain: str | None = None) -> dict:
     """Routing diagnosis for the dashboard: the routes plus every container
     left out and why, and the cluster Ingresses the gateway's wildcard
     already serves — together, the full hostname → backend map."""

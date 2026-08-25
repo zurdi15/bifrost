@@ -111,9 +111,7 @@ def _portal_base(session, node) -> str | None:  # noqa: ANN001
     return None
 
 
-async def _fetch_favicon(
-    client: httpx.AsyncClient, base: str
-) -> tuple[bytes | None, str | None]:
+async def _fetch_favicon(client: httpx.AsyncClient, base: str) -> tuple[bytes | None, str | None]:
     """The favicon a web UI at `base` serves: the well-known root paths first,
     then whatever its shell page declares in <link rel=icon>."""
     for path in FAVICON_PATHS:

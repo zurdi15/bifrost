@@ -140,9 +140,7 @@ def sync_file_bookmarks(entries: list[dict]) -> bool:
                 "group": b.group_name,
             }
             for b in session.scalars(
-                select(Bookmark)
-                .where(Bookmark.source == "file")
-                .order_by(Bookmark.position)
+                select(Bookmark).where(Bookmark.source == "file").order_by(Bookmark.position)
             )
         ]
         if existing == entries:

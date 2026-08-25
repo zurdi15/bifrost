@@ -95,9 +95,7 @@ def test_acl_tag_to_tag_with_proto():
         dev("laptop", ip="100.64.0.3", user="odin@example.com"),
     ]
     policy = {
-        "acls": [
-            {"action": "accept", "proto": "tcp", "src": ["tag:web"], "dst": ["tag:db:5432"]}
-        ]
+        "acls": [{"action": "accept", "proto": "tcp", "src": ["tag:web"], "dst": ["tag:db:5432"]}]
     }
     edges, unresolved, internet = build_edges(policy, devices)
     assert edge_map(edges) == {("n-web", "n-db"): ["5432/tcp"]}
@@ -254,8 +252,15 @@ def test_sweep_error_keeps_stale_snapshot(client, monkeypatch):
         "transport",
         httpx.MockTransport(lambda request: httpx.Response(500)),
     )
-    poller.snapshot = {"source": "api", "tailnet": "old", "fetched_at": 1, "devices": [],
-                       "edges": [], "internet": False, "policy": None}
+    poller.snapshot = {
+        "source": "api",
+        "tailnet": "old",
+        "fetched_at": 1,
+        "devices": [],
+        "edges": [],
+        "internet": False,
+        "policy": None,
+    }
     asyncio.run(poller.sweep_once())
     state = client.get("/api/v1/tailnet").json()
     assert state["tailnet"] == "old"

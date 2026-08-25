@@ -1,4 +1,3 @@
-
 import json
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -14,15 +13,11 @@ router = APIRouter()
 
 
 def _overrides(session: Session) -> dict[tuple[int, str], ServiceOverride]:
-    return {
-        (o.node_id, o.container_name): o for o in session.scalars(select(ServiceOverride))
-    }
+    return {(o.node_id, o.container_name): o for o in session.scalars(select(ServiceOverride))}
 
 
 @router.get("/containers")
-def list_containers(
-    session: Session = Depends(get_session), node: str | None = None
-) -> list[dict]:
+def list_containers(session: Session = Depends(get_session), node: str | None = None) -> list[dict]:
     stmt = (
         select(Container, Node)
         .join(Node, Container.node_id == Node.id)
@@ -151,9 +146,7 @@ def put_container_meta(
         )
     )
     container = session.scalar(
-        select(Container).where(
-            Container.node_id == node.id, Container.name == container_name
-        )
+        select(Container).where(Container.node_id == node.id, Container.name == container_name)
     )
     label_meta = json.loads(container.bifrost_meta_json or "{}") if container else {}
     values = _body_values(body, label_meta)
