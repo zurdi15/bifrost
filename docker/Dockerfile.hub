@@ -10,6 +10,18 @@ COPY frontend/ ./
 RUN npm run build
 
 FROM python:3.13-slim AS runtime
+# git: the control plane keeps a clone of the GitOps repo under /data/gitops
+# (docs/control-plane.md); ssh for deploy-key remotes.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git openssh-client ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+# sops: encrypt-only secrets for new apps (the hub never holds the private
+# age key — see docs/control-plane.md, D5).
+ARG TARGETARCH
+ARG SOPS_VERSION=3.9.4
+RUN curl -fsSL -o /usr/local/bin/sops \
+      "https://github.com/getsops/sops/releases/download/v${SOPS_VERSION}/sops-v${SOPS_VERSION}.linux.${TARGETARCH}" \
+    && chmod +x /usr/local/bin/sops
 COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \

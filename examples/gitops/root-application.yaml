@@ -1,0 +1,25 @@
+# App-of-apps: the one Application applied by hand. It syncs every
+# Application under the applications folder, so from then on adding or
+# removing an app is a commit — which is how Bifrost's control plane does it.
+#
+#   kubectl apply -f root-application.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: applications
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/you/homelab
+    targetRevision: main
+    path: k8s/admin/argocd/applications
+    directory:
+      recurse: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

@@ -65,9 +65,7 @@ def derive_url(container: Container, meta: dict, domain: str) -> str | None:
     if not domain or meta.get("url") or meta.get("expose") is False:
         return None
     if not meta.get("port"):
-        ports = routable_tcp_ports(
-            json.loads(container.ports_json or "[]"), container.network_mode
-        )
+        ports = routable_tcp_ports(json.loads(container.ports_json or "[]"), container.network_mode)
         if len(ports) != 1:
             return None
     path = meta.get("path") or ""
@@ -112,9 +110,7 @@ def merge_override(meta: dict, override: ServiceOverride | None) -> dict:
 def overrides_for_node(session: Session, node_id: int) -> dict[str, ServiceOverride]:
     return {
         o.container_name: o
-        for o in session.scalars(
-            select(ServiceOverride).where(ServiceOverride.node_id == node_id)
-        )
+        for o in session.scalars(select(ServiceOverride).where(ServiceOverride.node_id == node_id))
     }
 
 
@@ -124,15 +120,25 @@ def serialize_container(
     node_name: str,
     override: ServiceOverride | None = None,
 ) -> dict:
-    from app.updates import watcher as updates
+    from app import registry
+    from app.gitops import worker as gitops
 
     label_meta = json.loads(container.bifrost_meta_json or "{}")
     meta = merge_override(dict(label_meta), override)
     derived = derive_url(container, meta, settings.service_domain)
     if derived:
         meta["url"] = derived
+    compose = json.loads(container.compose_json) if container.compose_json else None
+    update, update_kind = registry.latest_for(
+        container.image or "", f"docker:{node_uuid}:{container.name}", container.image_digest
+    )
     return {
-        "update": updates.results.get(container.image or ""),
+        "update": update,
+        "update_kind": update_kind,
+        "image_digest": container.image_digest,
+        # compose / clone / git / drift: where this container comes from in
+        # the GitOps repo and whether the host runs what the repo says.
+        **gitops.docker_card_fields(compose, container.image or "", node_uuid),
         "id": container.container_id,
         "name": container.name,
         "image": container.image,
@@ -178,6 +184,8 @@ def apply_containers_full(
         row.labels_json = json.dumps(info.labels)
         row.network_mode = info.network_mode or None
         row.bifrost_meta_json = json.dumps(extract_bifrost_meta(info.labels))
+        row.compose_json = json.dumps(info.compose.model_dump()) if info.compose else None
+        row.image_digest = info.image_digest or None
         row.started_at = info.started_at
         row.updated_at = ts
     for container_id, row in existing.items():
@@ -185,9 +193,7 @@ def apply_containers_full(
             session.delete(row)
 
 
-def apply_container_stats(
-    session: Session, node_id: int, stats: list[proto.ContainerStat]
-) -> None:
+def apply_container_stats(session: Session, node_id: int, stats: list[proto.ContainerStat]) -> None:
     """Update live cpu/mem on known containers; unknown ids are ignored
     (stats can race the next containers_full after a recreate)."""
     rows = {
@@ -250,9 +256,7 @@ def serialize_disk(disk: Disk, node_uuid: str = "", node_name: str = "") -> dict
 
 def apply_smart(session: Session, node_id: int, disks: list[proto.SmartDisk]) -> list[Disk]:
     """Upsert the node's disk set by serial; returns current rows."""
-    existing = {
-        d.serial: d for d in session.scalars(select(Disk).where(Disk.node_id == node_id))
-    }
+    existing = {d.serial: d for d in session.scalars(select(Disk).where(Disk.node_id == node_id))}
     seen: set[str] = set()
     ts = now_ts()
     for info in disks:
@@ -278,16 +282,13 @@ def apply_smart(session: Session, node_id: int, disks: list[proto.SmartDisk]) ->
         if serial not in seen:
             session.delete(row)
     session.flush()
-    return list(
-        session.scalars(select(Disk).where(Disk.node_id == node_id).order_by(Disk.device))
-    )
+    return list(session.scalars(select(Disk).where(Disk.node_id == node_id).order_by(Disk.device)))
 
 
 def apply_fs(session: Session, node_id: int, mounts: list[proto.FsMountInfo]) -> list[dict]:
     """Reconcile the node's mount snapshot; returns the serialized list."""
     existing = {
-        m.mountpoint: m
-        for m in session.scalars(select(FsMount).where(FsMount.node_id == node_id))
+        m.mountpoint: m for m in session.scalars(select(FsMount).where(FsMount.node_id == node_id))
     }
     seen: set[str] = set()
     ts = now_ts()

@@ -5,6 +5,8 @@ import { useRoute } from 'vue-router';
 
 import { api } from '@/api/client';
 import { mdiArrowLeft, mdiOpenInNew, mdiPencil } from '@mdi/js';
+import HostActions from '@/components/HostActions.vue';
+import NodeCompose from '@/components/NodeCompose.vue';
 import NodeFilesystems from '@/components/NodeFilesystems.vue';
 import NodeHistory from '@/components/NodeHistory.vue';
 import BfButton from '@/lib/primitives/BfButton.vue';
@@ -395,6 +397,8 @@ onMounted(async () => {
     </BfCard>
 
     <NodeFilesystems :uuid="node.uuid" />
+    <NodeCompose :uuid="node.uuid" />
+    <HostActions :node="node" />
     <NodeHistory :uuid="node.uuid" :interfaces="interfaces" />
   </section>
 

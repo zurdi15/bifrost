@@ -1,0 +1,12 @@
+# bifrost-deploy — the throwaway helper the agent starts for a Docker deploy
+# (docs/control-plane.md, D3): git pull → docker compose up -d, with exactly
+# the mounts of one compose project and the socket. The agent itself stays a
+# static binary; this image carries the tools the deploy needs and nothing
+# else. Multi-arch, ~30 MB.
+FROM alpine:3.21
+RUN apk add --no-cache ca-certificates git docker-cli docker-cli-compose
+# Clones on hosts belong to a user, and the agent runs this container as that
+# uid; git must not refuse the directory on ownership grounds.
+RUN git config --system safe.directory '*'
+WORKDIR /work
+ENTRYPOINT ["sh", "-c"]

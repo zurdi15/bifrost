@@ -13,8 +13,10 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/zurdi15/bifrost/agent/internal/gitclone"
 	"github.com/zurdi15/bifrost/agent/internal/protocol"
 )
 
@@ -27,14 +29,26 @@ const DefaultSocket = "/var/run/docker.sock"
 var healthRe = regexp.MustCompile(`\((healthy|unhealthy|health: starting)\)`)
 
 type Client struct {
-	httpc *http.Client
-	base  string
+	httpc  *http.Client
+	base   string
+	socket string
+	// HostRoot is where the host's filesystem is mounted (HOST_ROOT): compose
+	// projects are located there to read their Git clone.
+	HostRoot string
+
+	// image id → RepoDigests[0]. Ids are content-addressed, so an entry never
+	// goes stale; the map is reset when it grows past digestCacheMax.
+	digestMu sync.Mutex
+	digests  map[string]string
 }
+
+const digestCacheMax = 512
 
 // New builds a client for the unix socket at path.
 func New(path string) *Client {
 	return &Client{
-		base: "http://docker",
+		base:   "http://docker",
+		socket: path,
 		httpc: &http.Client{
 			Transport: &http.Transport{
 				DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
@@ -48,8 +62,12 @@ func New(path string) *Client {
 
 // NewForURL builds a client against an HTTP base (tests).
 func NewForURL(base string) *Client {
-	return &Client{base: strings.TrimSuffix(base, "/"), httpc: http.DefaultClient}
+	return &Client{base: strings.TrimSuffix(base, "/"), httpc: http.DefaultClient, socket: DefaultSocket}
 }
+
+// Socket is the daemon socket path this client dials — what a helper
+// container must bind to reach the same daemon.
+func (c *Client) Socket() string { return c.socket }
 
 func (c *Client) Available(ctx context.Context) bool {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
@@ -68,6 +86,7 @@ type apiContainer struct {
 	ID      string            `json:"Id"`
 	Names   []string          `json:"Names"`
 	Image   string            `json:"Image"`
+	ImageID string            `json:"ImageID"`
 	State   string            `json:"State"`
 	Status  string            `json:"Status"`
 	Created int64             `json:"Created"`
@@ -113,10 +132,87 @@ func (c *Client) List(ctx context.Context) ([]protocol.ContainerInfo, error) {
 				info.Ports = exposed
 			}
 		}
+		info.ImageDigest = c.repoDigest(ctx, ac.ImageID)
+		if info.Compose != nil {
+			if clone, ok := gitclone.Inspect(c.HostRoot, info.Compose.WorkingDir); ok {
+				info.Compose.Remote = clone.Remote
+				info.Compose.RelPath = clone.RelPath
+				info.Compose.Head = clone.Head
+				info.Compose.Branch = clone.Branch
+			}
+		}
 		out = append(out, info)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil
+}
+
+// repoDigest is the manifest digest the image was pulled by ("repo@sha256:…"),
+// what the hub compares against the registry for mutable tags. Empty for
+// locally built images, which have no RepoDigests.
+func (c *Client) repoDigest(ctx context.Context, imageID string) string {
+	if imageID == "" {
+		return ""
+	}
+	c.digestMu.Lock()
+	if cached, ok := c.digests[imageID]; ok {
+		c.digestMu.Unlock()
+		return cached
+	}
+	c.digestMu.Unlock()
+
+	req, err := http.NewRequestWithContext(
+		ctx, http.MethodGet, c.base+"/images/"+url.PathEscape(imageID)+"/json", nil,
+	)
+	if err != nil {
+		return ""
+	}
+	resp, err := c.httpc.Do(req)
+	if err != nil {
+		return ""
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return ""
+	}
+	var raw struct {
+		RepoDigests []string `json:"RepoDigests"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+		return ""
+	}
+	digest := ""
+	if len(raw.RepoDigests) > 0 {
+		digest = raw.RepoDigests[0]
+	}
+	c.digestMu.Lock()
+	if c.digests == nil || len(c.digests) >= digestCacheMax {
+		c.digests = map[string]string{}
+	}
+	c.digests[imageID] = digest
+	c.digestMu.Unlock()
+	return digest
+}
+
+// composeOf reads the labels Compose stamps on every container it creates.
+// Nil for containers started any other way.
+func composeOf(labels map[string]string) *protocol.ComposeInfo {
+	project := labels["com.docker.compose.project"]
+	if project == "" {
+		return nil
+	}
+	info := &protocol.ComposeInfo{
+		Project:     project,
+		Service:     labels["com.docker.compose.service"],
+		WorkingDir:  labels["com.docker.compose.project.working_dir"],
+		ConfigFiles: []string{},
+	}
+	for _, file := range strings.Split(labels["com.docker.compose.project.config_files"], ",") {
+		if file = strings.TrimSpace(file); file != "" {
+			info.ConfigFiles = append(info.ConfigFiles, file)
+		}
+	}
+	return info
 }
 
 func toInfo(ac apiContainer) protocol.ContainerInfo {
@@ -153,6 +249,7 @@ func toInfo(ac apiContainer) protocol.ContainerInfo {
 		Labels:      ac.Labels,
 		StartedAt:   ac.Created,
 		NetworkMode: ac.HostConfig.NetworkMode,
+		Compose:     composeOf(ac.Labels),
 	}
 }
 

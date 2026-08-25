@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import GitopsStatus from '@/components/GitopsStatus.vue';
 import BfButton from '@/lib/primitives/BfButton.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfCard from '@/lib/structural/BfCard.vue';
@@ -81,6 +82,8 @@ async function test(rule: AlertRule): Promise<void> {
 
 <template>
   <section>
+    <GitopsStatus class="gitops-card" />
+
     <header class="section-head">
       <h2 class="title">{{ t('alerts.title') }}</h2>
       <span v-if="feedback" class="feedback bf-metric">{{ feedback }}</span>
@@ -141,6 +144,9 @@ async function test(rule: AlertRule): Promise<void> {
 </template>
 
 <style scoped>
+.gitops-card {
+  margin-top: 1rem;
+}
 .section-head {
   display: flex;
   align-items: center;
