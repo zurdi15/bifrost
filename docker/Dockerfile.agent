@@ -14,6 +14,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     -o /out/bifrost-agent ./cmd/bifrost-agent
 
 FROM alpine:3.21
-RUN apk add --no-cache ca-certificates smartmontools
+# util-linux-misc: nsenter for host reboot/shutdown (host.control, opt-in).
+RUN apk add --no-cache ca-certificates smartmontools util-linux-misc
 COPY --from=build /out/bifrost-agent /usr/local/bin/bifrost-agent
 ENTRYPOINT ["bifrost-agent"]
