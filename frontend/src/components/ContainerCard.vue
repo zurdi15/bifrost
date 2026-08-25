@@ -1,20 +1,31 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { mdiOpenInNew, mdiPackageUp, mdiPencil, mdiServer } from '@mdi/js';
+import { useRouter } from 'vue-router';
+import {
+  mdiInformationOutline,
+  mdiOpenInNew,
+  mdiPackageUp,
+  mdiPencil,
+  mdiServer,
+} from '@mdi/js';
 
 import { api } from '@/api/client';
 import type { ContainerInfo } from '@/api/types';
+import ServiceMenu from '@/components/ServiceMenu.vue';
 import BfButton from '@/lib/primitives/BfButton.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import BfCard from '@/lib/structural/BfCard.vue';
 import BfStatusDot from '@/lib/data/BfStatusDot.vue';
 import { desyncMs } from '@/composables/useDesync';
+import { useControlStore } from '@/stores/control';
 import { useIconStore } from '@/stores/icons';
 import { useLiveStore } from '@/stores/live';
 import { useUiStore } from '@/stores/ui';
 import { formatBps, formatBytes } from '@/utils/format';
+import { argoLabel, argoQuiet, argoTone, formatDrift } from '@/utils/gitops';
+import { drawerPath, targetFor } from '@/utils/targets';
 
 const props = defineProps<{ container: ContainerInfo }>();
 
@@ -22,6 +33,41 @@ const { t } = useI18n();
 const live = useLiveStore();
 const icons = useIconStore();
 const ui = useUiStore();
+const control = useControlStore();
+const router = useRouter();
+
+// Control plane: every docker/k8s card has a drawer (details, logs, history);
+// the action menu only shows when this browser may act on it — control plane
+// on, and for docker the node's agent declaring docker.control.
+const target = computed(() => targetFor(props.container));
+const canAct = computed(() =>
+  control.canAct(props.container, live.nodes.get(props.container.node_uuid) ?? null),
+);
+function openDrawer(): void {
+  if (target.value) void router.push(drawerPath(target.value));
+}
+
+// GitOps (F10): the repo says one thing, the runtime another (drift); an
+// Argo Application that is not Synced+Healthy; a host clone behind main.
+// Quiet chips — the calm state shows nothing.
+const drift = computed(() => (props.container.drift ? formatDrift(props.container.drift) : null));
+const driftTip = computed(() =>
+  props.container.drift
+    ? t('service.driftTip', { git: props.container.drift.git, running: props.container.drift.running })
+    : undefined,
+);
+const argo = computed(() => (argoQuiet(props.container.argo) ? null : props.container.argo!));
+const behind = computed(() => {
+  const clone = props.container.clone;
+  return clone?.tracked && (clone.behind ?? 0) > 0 ? clone.behind! : 0;
+});
+// F13: hand edits on the host clone — a deploy refuses until reconciled.
+const dirty = computed(() => {
+  const clone = props.container.clone;
+  return clone?.tracked && clone.dirty ? (clone.changes ?? 0) : 0;
+});
+// F15: the live object differs from Git in a way ArgoCD does not report.
+const drifted = computed(() => !!props.container.drifted && argoQuiet(props.container.argo));
 
 // Container state/health → the shared node-status visual language.
 const status = computed(() => {
@@ -68,9 +114,9 @@ const stateLabel = computed(() => {
       ? t('service.staleReason', { reason: props.container.stale_reason })
       : t('service.stale');
   }
-  return props.container.health === 'unhealthy'
-    ? 'unhealthy'
-    : (props.container.state ?? 'unknown');
+  const state =
+    props.container.health === 'unhealthy' ? 'unhealthy' : (props.container.state ?? 'unknown');
+  return props.container.reason ? `${state} · ${props.container.reason}` : state;
 });
 
 // Live usage line: pct for docker, millicores for k8s, bytes for both.
@@ -132,6 +178,12 @@ const rackTip = computed(() => {
 });
 
 const displayName = computed(() => props.container.meta.name || props.container.name);
+// "5.4.0 · minor" — the class tells how big a step the registry proposes.
+const updateTip = computed(() => {
+  const c = props.container;
+  if (!c.update) return '';
+  return c.update_kind ? `${c.update} · ${t(`updates.kind.${c.update_kind}`)}` : c.update;
+});
 const iconIsImage = computed(() => /^(https?:\/\/|\/)/.test(props.container.meta.icon ?? ''));
 
 // No explicit icon → resolve one from the service name (selfh.st via hub).
@@ -219,6 +271,7 @@ async function save(): Promise<void> {
       :class="{
         'is-down': status === 'offline' || status === 'disabled',
         'node-ui': isMachine,
+        'has-tools': !!target && !ui.editing,
       }"
       :style="rackStyle"
     >
@@ -250,7 +303,7 @@ async function save(): Promise<void> {
         <span
           v-if="container.update"
           class="update-wrap bf-tip-bl"
-          :data-bf-tip="container.update"
+          :data-bf-tip="updateTip"
         >
           <BfIcon :path="mdiPackageUp" :size="14" />
         </span>
@@ -269,6 +322,21 @@ async function save(): Promise<void> {
         >
           <BfIcon :path="mdiPencil" :size="12" />
         </button>
+        <!-- Control plane: a details link to the service drawer for every
+             card that has a target, and the ⋯ action menu when this browser
+             may act on it. Quiet chrome — the corner lights up on hover. -->
+        <span v-if="target && !ui.editing" class="tools" @click.stop.prevent @pointerdown.stop>
+          <button
+            type="button"
+            class="tool bf-tip-bl"
+            :data-bf-tip="t('actions.details')"
+            :aria-label="t('actions.details')"
+            @click="openDrawer"
+          >
+            <BfIcon :path="mdiInformationOutline" :size="12" />
+          </button>
+          <ServiceMenu v-if="canAct" :card="container" />
+        </span>
         <div class="head">
           <span v-if="container.meta.icon && !metaIconBroken" class="icon">
             <img
@@ -302,6 +370,48 @@ async function save(): Promise<void> {
         <footer class="foot">
           <span v-if="usage && status === 'online'" class="usage bf-metric">{{ usage }}</span>
           <BfChip v-if="container.meta.hide" tone="unknown">{{ t('service.hidden') }}</BfChip>
+          <BfChip v-if="container.reason" tone="degraded" mono class="reason">
+            {{ container.reason }}
+          </BfChip>
+          <BfChip v-if="drift" tone="warn" mono class="reason bf-tip-bl" :data-bf-tip="driftTip">
+            {{ drift }}
+          </BfChip>
+          <BfChip
+            v-if="argo"
+            :tone="argoTone(argo)"
+            mono
+            class="reason bf-tip-bl"
+            :data-bf-tip="t('service.argoTip', { app: argo.name, sync: argo.sync ?? '?', health: argo.health ?? '?' })"
+          >
+            argo · {{ argoLabel(argo) }}
+          </BfChip>
+          <BfChip
+            v-if="behind"
+            tone="unknown"
+            mono
+            class="reason bf-tip-bl"
+            :data-bf-tip="t('service.behindTip', { n: behind })"
+          >
+            {{ t('service.behind', { n: behind }) }}
+          </BfChip>
+          <BfChip
+            v-if="dirty"
+            tone="degraded"
+            mono
+            class="reason bf-tip-bl"
+            :data-bf-tip="t('service.dirtyTip', { n: dirty, node: container.node_name })"
+          >
+            {{ t('service.dirty') }}
+          </BfChip>
+          <BfChip
+            v-if="drifted"
+            tone="warn"
+            mono
+            class="reason bf-tip-bl"
+            :data-bf-tip="t('service.driftedTip')"
+          >
+            {{ t('service.drifted') }}
+          </BfChip>
           <span class="node">{{ container.node_name }}</span>
         </footer>
         <!-- Machines get a front panel: a strip of activity LEDs where the
@@ -593,6 +703,57 @@ async function save(): Promise<void> {
 .edit:hover {
   color: var(--bf-ink);
   border-color: var(--bf-line-hover);
+}
+/* Control-plane corner: details + actions, faint until the card is hovered
+   or focused (touch: always at rest opacity, still tappable). */
+.tools {
+  position: absolute;
+  bottom: 0.45rem;
+  right: 0.5rem;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  opacity: 0.5;
+  transition: opacity var(--bf-dur-150);
+}
+.container-card:hover .tools,
+.container-card:focus-within .tools,
+.tools:has([aria-expanded='true']) {
+  opacity: 1;
+}
+.tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--bf-line);
+  border-radius: var(--bf-radius-ctl);
+  background: var(--bf-surface-raised);
+  color: var(--bf-ink-secondary);
+  cursor: pointer;
+  transition:
+    color var(--bf-dur-150),
+    border-color var(--bf-dur-150);
+}
+.tool:hover {
+  color: var(--bf-ink);
+  border-color: var(--bf-line-hover);
+}
+/* The footer keeps clear of the corner tools. */
+.container-card.has-tools .foot {
+  padding-right: 3.4rem;
+}
+/* An open action menu must float above sibling cards. */
+.container-card:has(.popover) {
+  z-index: 12;
+}
+.reason {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .edit-form {
   display: flex;

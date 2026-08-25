@@ -13,6 +13,8 @@ class AgentConn:
     last_heartbeat: float = field(default_factory=time.monotonic)
     degraded: bool = False
     last_seq: int = 0
+    # Capabilities the agent declared in hello ("docker", "docker.control", …).
+    caps: list[str] = field(default_factory=list)
     # Freshest sample per metric name, for node-list summaries without a DB read.
     latest: dict[str, float] = field(default_factory=dict)
     latest_ts: int = 0

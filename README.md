@@ -27,6 +27,7 @@ Bifrost is a self-hosted homelab dashboard built around two containers. **`bifro
 - **Service health checks** — routed URLs are probed every minute: status, latency and TLS certificate expiry (warning at ≤ 14 days).
 - **Image update watch** — running tags are compared against ghcr.io and Docker Hub every 6 h; cards grow a quiet package glyph when a newer semver tag exists.
 - **Speedtest** — per-node download/upload/latency, run by the agent on demand.
+- **Control plane** (opt-in) — restart, stop, pull, logs and more for every Docker container and Kubernetes workload from the dashboard, gated by an operator key; changes that must last (versions, replicas, new services) go through your GitOps repo, never around it ([docs/control-plane.md](docs/control-plane.md)).
 - **Alerts** — rules by event kind and severity, delivered via ntfy, webhook or Telegram, with cooldowns and a test button.
 - **Bookmarks & widgets** — YAML-synced bookmarks and an ambient rail (clock, weather, Home Assistant entities).
 - **The details** — dark-first hand-built design system, CSS-only animations, EN/ES, drag-to-reorder edit mode, status as dots + tooltips everywhere.
@@ -106,6 +107,8 @@ Hub (`BIFROST_*`):
 | `DATA_DIR` | `/data` | SQLite + bookmarks location |
 | `BOOKMARKS_FILE` | `<data>/bookmarks.yml` | Declarative bookmarks, synced both ways |
 | `METRICS_INTERVAL_S` … | `10/60/1800` | Agent cadences, pushed on connect |
+| `OPERATOR_KEY` | *(empty)* | Turns the control plane on: write actions ask for this key once per session ([docs/control-plane.md](docs/control-plane.md)) |
+| `GITOPS_REPO` / `GITOPS_TOKEN` | *(empty)* | Your GitOps repo: versions, replicas and new services become commits there; drift between Git and what runs is shown on every card |
 
 Agent (`BIFROST_AGENT_*`):
 
@@ -117,6 +120,8 @@ Agent (`BIFROST_AGENT_*`):
 | `UI_PORT` / `UI_URL` | *(empty)* | Declare the node's own web UI |
 | `SPEEDTEST_URL` | *(built-in)* | Download target for the speedtest (pick a mirror near you) |
 | `METRICS_INTERVAL` | *(from hub)* | Local sampling override |
+| `CONTROL` | `false` | Let the hub restart / stop / pull / deploy containers on this node |
+| `HOST_CONTROL` | `false` | Let the hub reboot or shut the host down (needs `privileged: true`) |
 
 ### Data
 

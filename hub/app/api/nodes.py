@@ -34,6 +34,8 @@ def node_to_dict(node: Node, registry: AgentRegistry, checks: list | None = None
         "live": (
             {"ts": conn.latest_ts, "samples": dict(conn.latest)} if conn is not None else None
         ),
+        # What the live agent can do ("docker.control" gates the action menus).
+        "caps": list(conn.caps) if conn is not None else [],
     }
 
 
@@ -60,9 +62,7 @@ def endpoint_services_list(session: Session) -> list[dict]:
     from app.ingest.handlers import merge_override
     from app.models import EndpointCheck, ServiceOverride
 
-    overrides = {
-        (o.node_id, o.container_name): o for o in session.scalars(select(ServiceOverride))
-    }
+    overrides = {(o.node_id, o.container_name): o for o in session.scalars(select(ServiceOverride))}
     out = []
     for node in session.scalars(select(Node).order_by(Node.name)):
         if node.kind == "endpoint":
@@ -125,9 +125,7 @@ def _checks_for(session: Session, node: Node) -> list | None:
             "last_latency_ms": c.last_latency_ms,
             "last_checked": c.last_checked,
         }
-        for c in session.scalars(
-            select(EndpointCheck).where(EndpointCheck.node_id == node.id)
-        )
+        for c in session.scalars(select(EndpointCheck).where(EndpointCheck.node_id == node.id))
     ]
 
 
@@ -256,9 +254,7 @@ def node_fs(uuid: str, session: Session = Depends(get_session)) -> list[dict]:
 
 
 @router.delete("/nodes/{uuid}", status_code=204)
-async def delete_node(
-    uuid: str, request: Request, session: Session = Depends(get_session)
-) -> None:
+async def delete_node(uuid: str, request: Request, session: Session = Depends(get_session)) -> None:
     """Forget a node for good: its row (children cascade), its history in
     metrics.db and its live socket.
 

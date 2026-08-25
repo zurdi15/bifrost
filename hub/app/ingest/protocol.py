@@ -80,6 +80,22 @@ class Fs(_Msg):
     mounts: list[FsMountInfo]
 
 
+class ComposeInfo(_Msg):
+    """Where a compose-managed container comes from: the project (from the
+    com.docker.compose.* labels) and the Git clone that holds it (the agent
+    walks up from working_dir on the host rootfs to .git). Lets the hub map a
+    container to a file in the GitOps repo with zero configuration."""
+
+    project: str = ""
+    service: str = ""
+    working_dir: str = ""  # absolute on the host
+    config_files: StrList = []  # absolute on the host
+    remote: str = ""  # origin url of the enclosing clone, "" when not a clone
+    rel_path: str = ""  # working_dir relative to the clone root
+    head: str = ""  # commit the clone is at
+    branch: str = ""
+
+
 class ContainerInfo(_Msg):
     container_id: str
     name: str
@@ -92,6 +108,11 @@ class ContainerInfo(_Msg):
     # "host" containers list their EXPOSE'd ports in `ports` (they listen on
     # the host directly); additive field, absent from older agents.
     network_mode: str = ""
+    # Additive (F10); None from agents that predate it.
+    compose: ComposeInfo | None = None
+    # Additive (F11): the image's RepoDigests[0] as pulled ("repo@sha256:…"),
+    # so a mutable tag (latest, stable) can be compared with the registry.
+    image_digest: str = ""
 
 
 class ContainersFull(_Msg):
@@ -183,6 +204,39 @@ class SpeedtestResult(_Msg):
     error: str = ""
 
 
+class ActionLog(_Msg):
+    """Agent→hub: a chunk of a running action's output. Unsequenced — it
+    bypasses the agent's ring and is dropped while disconnected; a log is
+    never replayed."""
+
+    t: Literal["action_log"]
+    id: str
+    ts: int = 0
+    chunk: str = ""
+
+
+class ActionBytes(_Msg):
+    """Agent→hub: raw output of an interactive action (a terminal), base64.
+    Unsequenced like action_log — a shell session is never replayed."""
+
+    t: Literal["action_bytes"]
+    id: str
+    data: str = ""  # base64
+
+
+class ActionResult(_Msg):
+    """Agent→hub: terminal outcome of an action. Sequenced, so it survives a
+    hub restart mid-action (the hub updating itself is the canonical case)."""
+
+    t: Literal["action_result"]
+    seq: int
+    ts: int
+    id: str
+    ok: bool = False
+    result: Annotated[dict, BeforeValidator(_none_to_dict)] = {}
+    error: str = ""
+
+
 AgentToHub = Annotated[
     Hello
     | Metrics
@@ -193,6 +247,9 @@ AgentToHub = Annotated[
     | Smart
     | K8sDetected
     | SpeedtestResult
+    | ActionLog
+    | ActionBytes
+    | ActionResult
     | Heartbeat,
     Field(discriminator="t"),
 ]
@@ -245,3 +302,29 @@ class ErrorMsg(_Msg):
 
 class Bye(_Msg):
     t: Literal["bye"] = "bye"
+
+
+class Action(_Msg):
+    """Hub→agent: run one control operation (docker.restart, docker.logs, …).
+    `id` is an opaque string the agent echoes in action_log/action_result."""
+
+    t: Literal["action"] = "action"
+    id: str
+    kind: str
+    params: dict = {}
+
+
+class ActionCancel(_Msg):
+    """Hub→agent: stop a long-running action (logs, exec, pull)."""
+
+    t: Literal["action_cancel"] = "action_cancel"
+    id: str
+
+
+class ActionInput(_Msg):
+    """Hub→agent: stdin bytes (base64) or a resize for an interactive action."""
+
+    t: Literal["action_input"] = "action_input"
+    id: str
+    data: str = ""  # base64; empty for a pure resize
+    resize: dict | None = None  # {"cols": n, "rows": n}

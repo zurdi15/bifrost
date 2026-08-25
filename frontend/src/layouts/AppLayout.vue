@@ -6,20 +6,25 @@ import {
   mdiBellOutline,
   mdiCalendarClock,
   mdiHarddisk,
+  mdiPackageVariantClosed,
   mdiPencilOutline,
   mdiRadar,
   mdiRouterNetwork,
   mdiServer,
+  mdiTimelineClockOutline,
   mdiViewDashboardOutline,
 } from '@mdi/js';
 
+import ActionTray from '@/components/ActionTray.vue';
 import ConnectionPill from '@/components/ConnectionPill.vue';
+import OperatorPrompt from '@/components/OperatorPrompt.vue';
 import TopbarWeather from '@/components/TopbarWeather.vue';
 import { LOCALES, persistLocale } from '@/i18n';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import { useLayoutStore } from '@/stores/layout';
 import { useLiveStore } from '@/stores/live';
 import { useUiStore } from '@/stores/ui';
+import { useUpdatesStore } from '@/stores/updates';
 import { formatClock } from '@/utils/format';
 
 const { t, locale } = useI18n({ useScope: 'global' });
@@ -35,8 +40,13 @@ function nextLocale(): void {
 const ui = useUiStore();
 const route = useRoute();
 
-// Saved drag orders are needed by every view — load once here.
-onMounted(() => void useLayoutStore().load());
+// Saved drag orders are needed by every view — load once here; so is the
+// registry's verdict, which the nav wears as a badge.
+const updates = useUpdatesStore();
+onMounted(() => {
+  void useLayoutStore().load();
+  void updates.load();
+});
 
 const NAV = [
   { to: '/', key: 'nav.dashboard', icon: mdiViewDashboardOutline, exact: true },
@@ -45,8 +55,14 @@ const NAV = [
   { to: '/jobs', key: 'nav.jobs', icon: mdiCalendarClock, exact: false },
   { to: '/gateway', key: 'nav.gateway', icon: mdiRouterNetwork, exact: false },
   { to: '/network', key: 'nav.tailnet', icon: mdiRadar, exact: false },
+  { to: '/events', key: 'nav.events', icon: mdiTimelineClockOutline, exact: false },
+  { to: '/updates', key: 'nav.updates', icon: mdiPackageVariantClosed, exact: false, badge: true },
   { to: '/settings', key: 'nav.settings', icon: mdiBellOutline, exact: false },
 ];
+
+// The one nav item with a number on it: services with an update waiting.
+const badgeFor = (item: (typeof NAV)[number]): number =>
+  'badge' in item && item.badge ? updates.count : 0;
 
 // Drives the sliding pill in both navs (items are fixed-width).
 const activeIndex = computed(() => {
@@ -89,6 +105,7 @@ const hubDown = computed(() => live.connection !== 'live');
           :aria-label="t(item.key)"
         >
           <BfIcon :path="item.icon" :size="19" />
+          <span v-if="badgeFor(item) > 0" class="badge bf-metric bf-pop-in">{{ badgeFor(item) }}</span>
         </RouterLink>
       </nav>
       <div class="right">
@@ -121,6 +138,11 @@ const hubDown = computed(() => live.connection !== 'live');
       <slot />
     </main>
 
+    <!-- Control plane chrome: the operator-key dialog and the action tray
+         live with the shell so any view can start an action. -->
+    <OperatorPrompt />
+    <ActionTray />
+
     <!-- Mobile: the topbar nav collapses into a floating glass dock.
          Icons only; the label lives in aria/title. -->
     <nav
@@ -140,6 +162,7 @@ const hubDown = computed(() => live.connection !== 'live');
         :title="t(item.key)"
       >
         <BfIcon :path="item.icon" :size="21" />
+        <span v-if="badgeFor(item) > 0" class="badge bf-metric">{{ badgeFor(item) }}</span>
       </RouterLink>
     </nav>
   </div>
@@ -221,6 +244,25 @@ const hubDown = computed(() => live.connection !== 'live');
 }
 .nav-link.active {
   color: var(--bf-brand);
+}
+/* Updates waiting: a small count riding the icon's shoulder. */
+.badge {
+  position: absolute;
+  top: 0.15rem;
+  right: 0.45rem;
+  min-width: 1rem;
+  height: 1rem;
+  padding: 0 0.28rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--bf-radius-pill);
+  background: var(--bf-brand);
+  color: var(--bf-bg);
+  font-size: 0.58rem;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
 }
 .right {
   display: flex;

@@ -22,6 +22,22 @@ type Config struct {
 	// Node UI declared at deploy time (a NAS dashboard, HAOS, …).
 	UIPort int
 	UIUrl  string
+	// Control is the explicit opt-in (BIFROST_AGENT_CONTROL) for hub-driven
+	// actions against the local Docker daemon. Off, the agent only observes:
+	// the :ro on the socket bind mount is cosmetic, so this flag is the gate.
+	Control bool
+	// HostControl (BIFROST_AGENT_HOST_CONTROL) additionally lets the hub
+	// reboot or shut down the host; needs pid: host and privileged.
+	HostControl bool
+}
+
+// envBool reads a yes/no env var: "1", "true" and "yes" (any case) are true.
+func envBool(name string) bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(name))) {
+	case "1", "true", "yes":
+		return true
+	}
+	return false
 }
 
 func FromEnv() (*Config, error) {
@@ -45,6 +61,8 @@ func FromEnv() (*Config, error) {
 		}
 	}
 	uiURL := os.Getenv("BIFROST_AGENT_UI_URL")
+	control := envBool("BIFROST_AGENT_CONTROL")
+	hostControl := envBool("BIFROST_AGENT_HOST_CONTROL")
 	name := os.Getenv("BIFROST_AGENT_NODE_NAME")
 	if name == "" {
 		name = hostHostname()
@@ -65,6 +83,8 @@ func FromEnv() (*Config, error) {
 		SpeedtestURL:    speedtestURL,
 		UIPort:          uiPort,
 		UIUrl:           uiURL,
+		Control:         control,
+		HostControl:     hostControl,
 		NodeName:        name,
 		MetricsInterval: interval,
 	}, nil

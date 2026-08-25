@@ -188,7 +188,9 @@ async def agent_ws(ws: WebSocket) -> None:
         ).model_dump_json()
     )
 
-    conn = AgentConn(node_id=node_id, node_uuid=node_uuid, ws=ws, last_seq=resume_from)
+    conn = AgentConn(
+        node_id=node_id, node_uuid=node_uuid, ws=ws, last_seq=resume_from, caps=list(hello.caps)
+    )
     registry.add(conn)
     logger.info("agent connected: %s (%s)", hello.hostname, node_uuid)
 
@@ -205,6 +207,14 @@ async def agent_ws(ws: WebSocket) -> None:
                 logger.warning("skipping unparseable frame from %s: %.200s", node_uuid, raw)
                 continue
             if isinstance(msg, proto.Hello):
+                continue
+            if isinstance(msg, proto.ActionLog):
+                # Unsequenced by design (never buffered, never replayed):
+                # route it before the duplicate check, which needs a seq.
+                ws.app.state.agent_rpc.on_log(msg.id, msg.chunk)
+                continue
+            if isinstance(msg, proto.ActionBytes):
+                ws.app.state.agent_rpc.on_bytes(msg.id, msg.data)
                 continue
 
             conn.last_heartbeat = time.monotonic()
@@ -240,6 +250,9 @@ async def agent_ws(ws: WebSocket) -> None:
                 if future is not None and not future.done():
                     future.set_result(result)
                 bus.publish("node.speedtest", result)
+            elif isinstance(msg, proto.ActionResult):
+                conn.last_seq = msg.seq
+                ws.app.state.agent_rpc.on_result(msg.id, msg.ok, msg.result, msg.error)
             elif isinstance(msg, proto.Fs):
                 with session_scope() as session:
                     serialized_mounts = handlers.apply_fs(session, node_id, msg.mounts)
@@ -281,9 +294,7 @@ async def agent_ws(ws: WebSocket) -> None:
                         session, node_id, node_uuid, db_node.name if db_node else ""
                     )
                 conn.last_seq = msg.seq
-                bus.publish(
-                    "containers.updated", {"uuid": node_uuid, "containers": serialized}
-                )
+                bus.publish("containers.updated", {"uuid": node_uuid, "containers": serialized})
             elif isinstance(msg, proto.ContainerStats):
                 with session_scope() as session:
                     handlers.apply_container_stats(session, node_id, msg.stats)
@@ -292,9 +303,7 @@ async def agent_ws(ws: WebSocket) -> None:
                         session, node_id, node_uuid, db_node.name if db_node else ""
                     )
                 conn.last_seq = msg.seq
-                bus.publish(
-                    "containers.updated", {"uuid": node_uuid, "containers": serialized}
-                )
+                bus.publish("containers.updated", {"uuid": node_uuid, "containers": serialized})
             elif isinstance(msg, proto.ContainerEvent):
                 conn.last_seq = msg.seq
                 bus.publish(

@@ -6,8 +6,10 @@ data_dir/k8s/<cluster_id>/.
 """
 
 import base64
+import json
 import ssl
 import tempfile
+from collections.abc import AsyncIterator
 from pathlib import Path
 
 import httpx
@@ -111,7 +113,12 @@ class K8sClient:
         )
 
     @classmethod
-    def from_cluster(cls, cluster, cert_dir: Path | None = None) -> "K8sClient":  # noqa: ANN001
+    def from_cluster(
+        cls,
+        cluster,  # noqa: ANN001
+        cert_dir: Path | None = None,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> "K8sClient":
         """Build from a K8sCluster row (manual token/URL or stored kubeconfig)."""
         if cluster.kubeconfig_content:
             parsed = parse_kubeconfig(cluster.kubeconfig_content)
@@ -123,6 +130,7 @@ class K8sClient:
                 client_key_pem=parsed["client_key_pem"],
                 insecure=cluster.insecure_skip_verify,
                 cert_dir=cert_dir,
+                transport=transport,
             )
         if cluster.kubeconfig_path:
             content = Path(cluster.kubeconfig_path).read_text()
@@ -135,6 +143,7 @@ class K8sClient:
                 client_key_pem=parsed["client_key_pem"],
                 insecure=cluster.insecure_skip_verify,
                 cert_dir=cert_dir,
+                transport=transport,
             )
         if not cluster.api_url:
             raise K8sAuthError("cluster has neither kubeconfig nor api_url")
@@ -143,15 +152,45 @@ class K8sClient:
             token=cluster.token,
             ca_pem=cluster.ca_pem,
             insecure=cluster.insecure_skip_verify,
+            transport=transport,
         )
 
-    async def get(self, path: str) -> dict:
-        response = await self._client.get(path)
+    async def get(self, path: str, params: dict | None = None) -> dict:
+        response = await self._client.get(path, params=params)
         response.raise_for_status()
         return response.json()
 
-    async def list_items(self, path: str) -> list[dict]:
-        return (await self.get(path)).get("items", [])
+    async def list_items(self, path: str, params: dict | None = None) -> list[dict]:
+        return (await self.get(path, params)).get("items", [])
+
+    async def post(self, path: str, body: dict) -> dict:
+        response = await self._client.post(path, json=body)
+        response.raise_for_status()
+        return response.json()
+
+    async def patch(
+        self, path: str, body: dict, content_type: str = "application/merge-patch+json"
+    ) -> dict:
+        response = await self._client.patch(
+            path, content=json.dumps(body), headers={"Content-Type": content_type}
+        )
+        response.raise_for_status()
+        return response.json()
+
+    async def delete(self, path: str) -> dict:
+        response = await self._client.delete(path)
+        response.raise_for_status()
+        return response.json() if response.content else {}
+
+    async def stream(self, path: str, params: dict | None = None) -> AsyncIterator[str]:
+        """Lines of a streaming GET (pods/log?follow=true, watch=true). No read
+        timeout: a quiet log is not an error."""
+        async with self._client.stream(
+            "GET", path, params=params, timeout=httpx.Timeout(10.0, read=None)
+        ) as response:
+            response.raise_for_status()
+            async for line in response.aiter_lines():
+                yield line
 
     async def version(self) -> str:
         data = await self.get("/version")

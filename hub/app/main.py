@@ -8,31 +8,48 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.actions import declarative as declarative_actions
+from app.actions import docker as docker_actions
+from app.actions import exec as exec_actions
+from app.actions import fileedit as file_actions
+from app.actions import gitops as gitops_actions
+from app.actions import host as host_actions
+from app.actions import k8s as k8s_actions
+from app.actions.runner import ActionRunner
+from app.agent_rpc import AgentRpc
 from app.alerts.engine import alerts_engine
+from app.api import actions as actions_api
 from app.api import alerts as alerts_api
 from app.api import bookmarks as bookmarks_api
 from app.api import containers as containers_api
+from app.api import diff as diff_api
 from app.api import disks as disks_api
 from app.api import events as events_api
 from app.api import gateway as gateway_api
+from app.api import gitops as gitops_api
 from app.api import health, nodes
 from app.api import icons as icons_api
 from app.api import k8s as k8s_api
 from app.api import metrics as metrics_api
 from app.api import tailnet as tailnet_api
+from app.api import updates as updates_api
 from app.api import widgets as widgets_api
 from app.bookmarks_file import bookmarks_file_watcher
 from app.bus import EventBus
 from app.checks.runner import checks_runner
 from app.checks.services import service_checks
 from app.config import settings
+from app.control import router as control_router
 from app.db import init_engine
 from app.events import events_recorder
+from app.gitops.worker import Gitops
+from app.k8s.live import drift_watch
 from app.k8s.watcher import K8sManager
 from app.metrics.store import MetricsStore
+from app.registry.sweep import registry_watch
 from app.tailnet.poller import tailnet_poll
-from app.updates.watcher import update_watch
-from app.ws import agent_ws, ui_ws
+from app.widgets.backups import backups_watch
+from app.ws import action_ws, agent_ws, exec_ws, logs_ws, ui_ws
 from app.ws.registry import AgentRegistry
 
 logger = logging.getLogger("bifrost")
@@ -72,17 +89,47 @@ def create_app() -> FastAPI:
         app.state.k8s_manager = K8sManager(app.state.bus)
         await app.state.k8s_manager.start()
 
+        from app.gitops import worker as gitops_worker
+
+        app.state.gitops = Gitops(app.state.bus)
+        gitops_worker.current = app.state.gitops
+        await app.state.gitops.start()
+
+        from app import registry
+
+        registry.load()
+
+        app.state.agent_rpc = AgentRpc()
+        app.state.actions = ActionRunner(app.state)
+        docker_actions.register(app.state.actions)
+        k8s_actions.register(app.state.actions)
+        gitops_actions.register(app.state.actions)
+        declarative_actions.register(app.state.actions)
+        exec_actions.register(app.state.actions)
+        file_actions.register(app.state.actions)
+        host_actions.register(app.state.actions)
+        # A result for an action the runner no longer awaits (hub restarted
+        # mid-flight) still closes its row.
+        app.state.agent_rpc.on_orphan_result = app.state.actions.adopt_result
+        await app.state.actions.start()
+
+        from app.gitops import clones as gitops_clones
+
+        app.state.clones = gitops_clones.CloneHealth(app.state)
+        gitops_clones.current = app.state.clones
+        await app.state.clones.start()
+
         tasks = [
             asyncio.create_task(events_recorder(app.state.bus), name="events-recorder"),
             asyncio.create_task(agent_ws.heartbeat_monitor(app.state), name="heartbeat-monitor"),
             asyncio.create_task(checks_runner(app.state), name="checks-runner"),
             asyncio.create_task(alerts_engine(app.state.bus), name="alerts-engine"),
             asyncio.create_task(service_checks(app.state.bus), name="service-checks"),
-            asyncio.create_task(update_watch(app.state.bus), name="update-watch"),
+            asyncio.create_task(registry_watch(app.state.bus), name="registry-watch"),
             asyncio.create_task(tailnet_poll(app.state.bus), name="tailnet-poll"),
-            asyncio.create_task(
-                bookmarks_file_watcher(app.state.bus), name="bookmarks-file"
-            ),
+            asyncio.create_task(bookmarks_file_watcher(app.state.bus), name="bookmarks-file"),
+            asyncio.create_task(backups_watch(app.state.bus), name="backups-watch"),
+            asyncio.create_task(drift_watch(app.state.bus), name="drift-watch"),
         ]
         logger.info("bifrost hub up — data dir %s", settings.data_dir)
         try:
@@ -93,6 +140,9 @@ def create_app() -> FastAPI:
             for task in tasks:
                 with contextlib.suppress(asyncio.CancelledError):
                     await task
+            await app.state.clones.stop()
+            await app.state.actions.stop()
+            await app.state.gitops.stop()
             await app.state.k8s_manager.stop()
             await app.state.metrics.stop()
 
@@ -112,8 +162,16 @@ def create_app() -> FastAPI:
     app.include_router(metrics_api.router, prefix=api_prefix)
     app.include_router(tailnet_api.router, prefix=api_prefix)
     app.include_router(events_api.router, prefix=api_prefix)
+    app.include_router(control_router, prefix=api_prefix)
+    app.include_router(actions_api.router, prefix=api_prefix)
+    app.include_router(updates_api.router, prefix=api_prefix)
+    app.include_router(gitops_api.router, prefix=api_prefix)
+    app.include_router(diff_api.router, prefix=api_prefix)
     app.include_router(agent_ws.router)
     app.include_router(ui_ws.router)
+    app.include_router(action_ws.router)
+    app.include_router(logs_ws.router)
+    app.include_router(exec_ws.router)
 
     dist = settings.frontend_dist
     if dist.is_dir() and (dist / "index.html").is_file():

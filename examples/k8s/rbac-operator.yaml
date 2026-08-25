@@ -1,0 +1,73 @@
+# Operator access for Bifrost's control plane (docs/control-plane.md) — a
+# second ServiceAccount, for clusters where you want write actions from the
+# dashboard. On top of the viewer role it adds exactly the ephemeral verbs:
+# nothing here can change what Git already governs (images, replicas,
+# suspend live in the repo; ArgoCD's selfHeal would revert them anyway).
+#
+# Apply, then create a token for the hub:
+#   kubectl -n bifrost get secret bifrost-operator-token -o jsonpath='{.data.token}' | base64 -d
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: bifrost-operator
+  namespace: bifrost
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: bifrost-operator-token
+  namespace: bifrost
+  annotations:
+    kubernetes.io/service-account.name: bifrost-operator
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: bifrost-operator
+rules:
+  # Everything the viewer can see.
+  - apiGroups: [""]
+    resources: [nodes, namespaces, pods, services, events, configmaps]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [deployments, daemonsets, statefulsets, replicasets]
+    verbs: [get, list, watch]
+  - apiGroups: [batch]
+    resources: [cronjobs, jobs]
+    verbs: [get, list, watch]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses]
+    verbs: [get, list, watch]
+  # Ephemeral actions: restart = delete pods; logs; terminal (F14).
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [delete]
+  - apiGroups: [""]
+    resources: [pods/log]
+    verbs: [get]
+  - apiGroups: [""]
+    resources: [pods/exec]
+    verbs: [create]
+  # "Run now" on a CronJob creates a Job from its template.
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [create, delete]
+  # ArgoCD: read sync/health, trigger refresh and sync (F10). Applications
+  # themselves are created and removed through Git (app-of-apps).
+  - apiGroups: [argoproj.io]
+    resources: [applications]
+    verbs: [get, list, watch, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: bifrost-operator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bifrost-operator
+subjects:
+  - kind: ServiceAccount
+    name: bifrost-operator
+    namespace: bifrost

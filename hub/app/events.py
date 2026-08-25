@@ -22,6 +22,15 @@ PERSISTED_TOPICS = {
     "k8s.cluster.discovered": "info",
     "tailnet.device.online": "info",
     "tailnet.device.offline": "info",
+    "action.started": "info",
+    "action.finished": "info",
+    "action.failed": "warning",
+    "gitops.commit": "info",
+    "backup.overdue": "warning",
+    "backup.recovered": "info",
+    "gitops.clone.dirty": "warning",
+    "gitops.clone.behind": "warning",
+    "gitops.clone.clean": "info",
 }
 
 
@@ -30,9 +39,7 @@ def _severity(topic: str, data: dict) -> str:
         return "warning"
     if topic == "k8s.cronjob.run" and not data.get("succeeded"):
         return "warning"
-    if topic == "endpoint.status" and (
-        not data.get("ok", True) or data.get("kind") == "cert"
-    ):
+    if topic == "endpoint.status" and (not data.get("ok", True) or data.get("kind") == "cert"):
         return "warning"
     if topic == "disk.updated" and any(
         d.get("smart_status") == "failed" for d in data.get("disks", [])

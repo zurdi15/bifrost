@@ -1,0 +1,200 @@
+import { createPinia, setActivePinia } from 'pinia';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { ActionInfo, ContainerInfo, NodeInfo } from '@/api/types';
+
+vi.mock('@/api/client', async () => {
+  const actual = await vi.importActual<typeof import('@/api/client')>('@/api/client');
+  return {
+    ApiError: actual.ApiError,
+    api: {
+      control: vi.fn(),
+      verifyOperator: vi.fn(),
+      submitAction: vi.fn(),
+      listActions: vi.fn(),
+      getAction: vi.fn(),
+      cancelAction: vi.fn(),
+    },
+  };
+});
+
+import { ApiError, api } from '@/api/client';
+import { getOperatorKey, setOperatorKey } from '@/api/operator';
+
+import { useControlStore } from './control';
+
+function action(overrides: Partial<ActionInfo> = {}): ActionInfo {
+  return {
+    id: 1,
+    kind: 'docker.restart',
+    target: 'docker:node-1:romm',
+    label: 'restart romm',
+    params: {},
+    status: 'queued',
+    requested_ip: null,
+    created_at: 100,
+    started_at: null,
+    finished_at: null,
+    result: null,
+    error: null,
+    log_bytes: 0,
+    ...overrides,
+  };
+}
+
+function card(overrides: Partial<ContainerInfo> = {}): ContainerInfo {
+  return {
+    id: 'c1',
+    name: 'romm',
+    image: null,
+    state: 'running',
+    health: null,
+    ports: [],
+    meta: {},
+    started_at: 0,
+    updated_at: 0,
+    node_uuid: 'node-1',
+    node_name: 'pi',
+    source: 'docker',
+    ...overrides,
+  };
+}
+
+const node = (caps: string[]): NodeInfo => ({
+  uuid: 'node-1',
+  name: 'pi',
+  kind: 'agent',
+  status: 'online',
+  url: null,
+  os: null,
+  arch: null,
+  agent_version: null,
+  boot_ts: null,
+  labels: {},
+  last_seen: null,
+  created_at: 0,
+  live: null,
+  caps,
+});
+
+describe('control store', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    setOperatorKey(null);
+    vi.mocked(api.control).mockReset();
+    vi.mocked(api.verifyOperator).mockReset();
+    vi.mocked(api.submitAction).mockReset();
+    vi.mocked(api.listActions).mockReset().mockResolvedValue([]);
+  });
+
+  it('is off until the hub says otherwise', async () => {
+    const store = useControlStore();
+    expect(store.enabled).toBe(false);
+    vi.mocked(api.control).mockResolvedValue({ mode: 'open' });
+    await store.load();
+    expect(store.enabled).toBe(true);
+    expect(store.unlocked).toBe(true);
+  });
+
+  it('re-verifies a stored key on load and drops a stale one', async () => {
+    setOperatorKey('old');
+    vi.mocked(api.control).mockResolvedValue({ mode: 'key' });
+    vi.mocked(api.verifyOperator).mockResolvedValue(false);
+    const store = useControlStore();
+    await store.load();
+    expect(store.unlocked).toBe(false);
+    expect(getOperatorKey()).toBeNull();
+  });
+
+  it('prompts once, verifies the key and unlocks', async () => {
+    vi.mocked(api.control).mockResolvedValue({ mode: 'key' });
+    vi.mocked(api.verifyOperator).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const store = useControlStore();
+    await store.load();
+
+    const first = store.ensureUnlocked();
+    const second = store.ensureUnlocked(); // concurrent callers share the prompt
+    expect(store.prompt).not.toBeNull();
+
+    await store.submitKey('nope');
+    expect(store.prompt?.error).toBe('wrong');
+    expect(store.unlocked).toBe(false);
+
+    await store.submitKey('right');
+    await expect(first).resolves.toBe(true);
+    await expect(second).resolves.toBe(true);
+    expect(store.unlocked).toBe(true);
+    expect(getOperatorKey()).toBe('right');
+    expect(store.prompt).toBeNull();
+  });
+
+  it('resolves false when the prompt is cancelled', async () => {
+    vi.mocked(api.control).mockResolvedValue({ mode: 'key' });
+    const store = useControlStore();
+    await store.load();
+    const pending = store.ensureUnlocked();
+    store.cancelPrompt();
+    await expect(pending).resolves.toBe(false);
+    expect(store.unlocked).toBe(false);
+  });
+
+  it('runs an action and tracks it', async () => {
+    vi.mocked(api.control).mockResolvedValue({ mode: 'open' });
+    vi.mocked(api.submitAction).mockResolvedValue(action({ id: 7 }));
+    const store = useControlStore();
+    await store.load();
+    const submitted = await store.run('docker.restart', 'docker:node-1:romm', 'restart romm');
+    expect(submitted?.id).toBe(7);
+    expect(api.submitAction).toHaveBeenCalledWith({
+      kind: 'docker.restart',
+      target: 'docker:node-1:romm',
+      params: {},
+    });
+    expect(store.isBusy('docker:node-1:romm')).toBe(true);
+  });
+
+  it('turns a 409 into a notice instead of throwing', async () => {
+    vi.mocked(api.control).mockResolvedValue({ mode: 'open' });
+    vi.mocked(api.submitAction).mockRejectedValue(new ApiError(409, 'POST /actions → 409', 'no docker.control'));
+    const store = useControlStore();
+    await store.load();
+    await expect(store.run('docker.restart', 'docker:node-1:romm')).resolves.toBeNull();
+    expect(store.notices).toHaveLength(1);
+    expect(store.notices[0].key).toBe('control.notice.noCapability');
+  });
+
+  it('upserts actions from bus events', async () => {
+    const store = useControlStore();
+    store.applyEvent('action.started', {
+      id: 3,
+      kind: 'k8s.restart',
+      target: 'k8s:1:deployment:apps:romm',
+      label: 'restart romm',
+      status: 'running',
+    });
+    expect(store.actions.get(3)?.status).toBe('running');
+    expect(store.running).toHaveLength(1);
+
+    store.applyEvent('action.failed', { id: 3, status: 'failed', error: 'timeout' });
+    const failed = store.actions.get(3)!;
+    expect(failed.status).toBe('failed');
+    expect(failed.error).toBe('timeout');
+    expect(failed.kind).toBe('k8s.restart'); // kept from the started frame
+    expect(failed.finished_at).not.toBeNull();
+    expect(store.running).toHaveLength(0);
+
+    store.applyEvent('metrics.live', { id: 9 }); // ignored
+    expect(store.actions.has(9)).toBe(false);
+  });
+
+  it('gates canAct on mode, target and agent capability', async () => {
+    const store = useControlStore();
+    expect(store.canAct(card(), node(['docker', 'docker.control']))).toBe(false); // off
+    vi.mocked(api.control).mockResolvedValue({ mode: 'key' });
+    await store.load();
+    expect(store.canAct(card(), node(['docker']))).toBe(false);
+    expect(store.canAct(card(), node(['docker', 'docker.control']))).toBe(true);
+    expect(store.canAct(card({ source: 'node' }), node(['docker.control']))).toBe(false);
+    expect(store.canAct(card({ id: 'k8s:1:deployment:apps:romm', source: 'k8s' }), null)).toBe(true);
+  });
+});

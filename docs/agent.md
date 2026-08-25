@@ -11,6 +11,9 @@ See [examples/docker-compose.agent.yml](../examples/docker-compose.agent.yml).
 | `BIFROST_AGENT_ENROLL_TOKEN` | Must match the hub's `BIFROST_ENROLL_TOKEN` |
 | `BIFROST_AGENT_NODE_NAME` | Optional friendly name (default: the host's hostname, read from `HOST_ROOT/etc/hostname`, else `os.Hostname()` — correct under `uts: host`) |
 | `BIFROST_AGENT_METRICS_INTERVAL` | Seconds between metric batches (default 10) |
+| `BIFROST_AGENT_HOST_CONTROL` | `true` lets the hub reboot / shut down this host (`nsenter` into pid 1 → `systemctl reboot\|poweroff`); needs `pid: host` + `privileged: true`. Capability `host.control`. |
+| `BIFROST_AGENT_DEPLOY_IMAGE` | Helper image for Docker deploys (`git pull --ff-only && docker compose up -d` in a throwaway container with the project's mounts and the clone owner's git credentials). Defaults to `ghcr.io/zurdi15/bifrost-deploy:<agent version>`. |
+| `BIFROST_AGENT_CONTROL` | `true` lets the hub run Docker actions on this node (restart, logs, pull, deploy…) — advertised as the `docker.control` capability. Off by default. Note that `:ro` on the socket bind mount does not prevent writes: connecting to a unix socket never consults the mount flag, so this switch is the real guard. |
 
 ## Container permissions, least → most
 

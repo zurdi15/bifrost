@@ -11,6 +11,10 @@ services:
       BIFROST_AGENT_HUB_URL: http://hub.example:8000
       BIFROST_AGENT_ENROLL_TOKEN: change-me
       #BIFROST_AGENT_NODE_NAME: my-nas
+      # Let the hub restart/stop/pull/deploy containers here (control plane):
+      #BIFROST_AGENT_CONTROL: "true"
+      # …and reboot/shut down the host (needs privileged: true below):
+      #BIFROST_AGENT_HOST_CONTROL: "true"
       HOST_PROC: /host/proc
       HOST_SYS: /host/sys
       HOST_ROOT: /host/rootfs
@@ -19,7 +23,9 @@ services:
       - /sys:/host/sys:ro
       - /:/host/rootfs:ro
       - /etc/machine-id:/etc/machine-id:ro
-      # Docker autodiscovery (phase 2):
+      # Docker autodiscovery (phase 2). Control actions (BIFROST_AGENT_CONTROL)
+      # need the same mount — ":ro" does not block socket writes, the env
+      # switch is the guard.
       #- /var/run/docker.sock:/var/run/docker.sock:ro
     labels:
       bifrost.hide: true

@@ -42,6 +42,28 @@ const router = createRouter({
     // The section used to live at /tailnet — keep old bookmarks working.
     { path: "/tailnet", redirect: "/network" },
     {
+      path: "/events",
+      name: "events",
+      component: () => import("@/views/EventsView.vue"),
+    },
+    {
+      path: "/updates",
+      name: "updates",
+      component: () => import("@/views/UpdatesView.vue"),
+    },
+    {
+      // Static first: "new" must never be read as a target.
+      path: "/services/new",
+      name: "service-new",
+      component: () => import("@/views/NewServiceView.vue"),
+    },
+    {
+      // :target is the encoded action target (docker:<node>:<name>, k8s:…).
+      path: "/services/:target",
+      name: "service",
+      component: () => import("@/views/ServiceDrawer.vue"),
+    },
+    {
       path: "/settings",
       name: "settings",
       component: () => import("@/views/SettingsView.vue"),

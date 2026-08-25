@@ -65,7 +65,12 @@ export class UiSocket {
   }
 }
 
-function defaultUrl(): string {
+/** ws(s):// URL for a hub WebSocket path, same origin as the page. */
+export function wsUrl(path: string): string {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${proto}//${location.host}/api/ws/ui`;
+  return `${proto}//${location.host}${path}`;
+}
+
+function defaultUrl(): string {
+  return wsUrl('/api/ws/ui');
 }

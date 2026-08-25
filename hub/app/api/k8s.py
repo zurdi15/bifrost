@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.db import get_session
 from app.k8s.watcher import is_stale
 from app.models import (
+    K8sArgoApp,
     K8sCluster,
     K8sCronJob,
     K8sIngress,
@@ -49,8 +50,7 @@ def _refresh_manager(request: Request) -> None:
 @router.get("/clusters")
 def list_clusters(session: Session = Depends(get_session)) -> list[dict]:
     return [
-        _cluster_to_dict(c)
-        for c in session.scalars(select(K8sCluster).order_by(K8sCluster.name))
+        _cluster_to_dict(c) for c in session.scalars(select(K8sCluster).order_by(K8sCluster.name))
     ]
 
 
@@ -157,8 +157,51 @@ def k8s_services_list(session: Session) -> list[dict]:
     plumbing unless they carry explicit bifrost.* meta. The URL falls out of
     the workload's ingress (backend service or ingress named like it), with
     the bifrost.url annotation as override."""
+    from app import registry
+    from app.gitops import worker as gitops
+    from app.gitops.files import parse_ref
     from app.ingest.handlers import merge_override
+    from app.k8s.live import drifted_for
+    from app.k8s.mapper import pod_reason, workload_of_pod
     from app.models import ServiceOverride
+
+    argo_by_cluster: dict[int, list[dict]] = {}
+    for app in session.scalars(select(K8sArgoApp)):
+        argo_by_cluster.setdefault(app.cluster_id, []).append(
+            {
+                "name": app.name,
+                "namespace": app.namespace,
+                "path": app.path,
+                "sync_status": app.sync_status,
+                "health_status": app.health_status,
+                "revision": app.revision,
+            }
+        )
+
+    # Why a workload is short of ready replicas, from its pods' container
+    # states: "CrashLoopBackOff" reads better than "unhealthy".
+    reasons: dict[tuple[int, str, str, str], str] = {}
+    for pod in session.scalars(select(K8sPod).where(K8sPod.ready.is_(False))):
+        owner = workload_of_pod(
+            {"owner_kind": pod.owner_kind, "owner_name": pod.owner_name, "namespace": pod.namespace}
+        )
+        reason = pod_reason(json.loads(pod.container_states_json or "[]"))
+        if owner is not None and reason and (pod.cluster_id, *owner) not in reasons:
+            reasons[(pod.cluster_id, *owner)] = reason
+
+    # image name → digest as pulled, per workload, from its pods (F11).
+    digests: dict[tuple[int, str, str, str], dict[str, str]] = {}
+    for pod in session.scalars(select(K8sPod)):
+        owner = workload_of_pod(
+            {"owner_kind": pod.owner_kind, "owner_name": pod.owner_name, "namespace": pod.namespace}
+        )
+        if owner is None:
+            continue
+        for state in json.loads(pod.container_states_json or "[]"):
+            if state.get("image") and state.get("image_digest"):
+                digests.setdefault((pod.cluster_id, *owner), {}).setdefault(
+                    parse_ref(state["image"])[0], state["image_digest"]
+                )
 
     rows = session.execute(
         select(K8sWorkload, K8sCluster)
@@ -188,9 +231,7 @@ def k8s_services_list(session: Session) -> list[dict]:
                     break
         meta = merge_override(
             meta,
-            overrides.get(
-                (cluster.id, f"{workload.kind}:{workload.namespace}:{workload.name}")
-            ),
+            overrides.get((cluster.id, f"{workload.kind}:{workload.namespace}:{workload.name}")),
         )
         desired = workload.replicas_desired or 0
         ready = workload.replicas_ready or 0
@@ -205,21 +246,55 @@ def k8s_services_list(session: Session) -> list[dict]:
             # Replica counts from before the outage are not health.
             state, health = "unknown", None
         images = json.loads(workload.images_json or "[]")
+        card_id = f"k8s:{cluster.id}:{workload.kind}:{workload.namespace}:{workload.name}"
+        image_digest = (
+            digests.get((cluster.id, workload.kind, workload.namespace, workload.name), {}).get(
+                parse_ref(images[0])[0]
+            )
+            if images
+            else None
+        )
+        update, update_kind = registry.latest_for(
+            images[0] if images else "", card_id, image_digest
+        )
         services.append(
             {
-                "id": f"k8s:{cluster.id}:{workload.kind}:{workload.namespace}:{workload.name}",
+                "id": card_id,
                 "name": workload.name,
                 "image": images[0] if images else None,
+                "image_digest": image_digest,
+                "update": update,
+                "update_kind": update_kind,
                 "state": state,
                 "health": health,
                 "stale": stale,
                 "stale_reason": cluster.status if stale else None,
+                "reason": (
+                    reasons.get((cluster.id, workload.kind, workload.namespace, workload.name))
+                    if health == "unhealthy"
+                    else None
+                ),
                 "ports": [],
                 "meta": meta,
                 "label_meta": label_meta,
                 "started_at": None,
                 "cpu_millis": workload.cpu_millis,
                 "mem_bytes": workload.mem_bytes,
+                # The restart confirmation warns about downtime at 1 replica.
+                "replicas": workload.replicas_desired,
+                # Live object differs from the manifest beyond what ArgoCD
+                # tracks (F15 sweep); None until evaluated.
+                "drifted": drifted_for(card_id),
+                # Where the workload lives in the GitOps repo, its ArgoCD app
+                # and whether the cluster runs what the repo says (F10).
+                **gitops.k8s_card_fields(
+                    cluster.id,
+                    workload.kind,
+                    workload.namespace,
+                    workload.name,
+                    images,
+                    argo_by_cluster.get(cluster.id, []),
+                ),
                 "updated_at": workload.updated_at,
                 "node_uuid": f"k8s:{cluster.id}",
                 "node_name": cluster.name,
@@ -227,6 +302,27 @@ def k8s_services_list(session: Session) -> list[dict]:
             }
         )
     return services
+
+
+@router.get("/argo")
+def list_argo_apps(session: Session = Depends(get_session)) -> list[dict]:
+    return [
+        {
+            "cluster_id": a.cluster_id,
+            "namespace": a.namespace,
+            "name": a.name,
+            "path": a.path,
+            "repo_url": a.repo_url,
+            "target_revision": a.target_revision,
+            "sync_status": a.sync_status,
+            "health_status": a.health_status,
+            "revision": a.revision,
+            "operation": json.loads(a.operation_json or "{}"),
+            "conditions": json.loads(a.conditions_json or "[]"),
+            "updated_at": a.updated_at,
+        }
+        for a in session.scalars(select(K8sArgoApp).order_by(K8sArgoApp.name))
+    ]
 
 
 @router.get("/workloads")
@@ -258,6 +354,9 @@ def list_pods(session: Session = Depends(get_session)) -> list[dict]:
             "ready": p.ready,
             "restarts": p.restarts,
             "node_name": p.node_name,
+            "owner_kind": p.owner_kind,
+            "owner_name": p.owner_name,
+            "container_states": json.loads(p.container_states_json or "[]"),
         }
         for p in session.scalars(select(K8sPod).order_by(K8sPod.namespace, K8sPod.name))
     ]
@@ -274,9 +373,7 @@ def list_services(session: Session = Depends(get_session)) -> list[dict]:
             "cluster_ip": s.cluster_ip,
             "ports": json.loads(s.ports_json or "[]"),
         }
-        for s in session.scalars(
-            select(K8sService).order_by(K8sService.namespace, K8sService.name)
-        )
+        for s in session.scalars(select(K8sService).order_by(K8sService.namespace, K8sService.name))
     ]
 
 
@@ -290,9 +387,7 @@ def list_ingresses(session: Session = Depends(get_session)) -> list[dict]:
             "hosts": json.loads(i.hosts_json or "[]"),
             "tls": i.tls,
         }
-        for i in session.scalars(
-            select(K8sIngress).order_by(K8sIngress.namespace, K8sIngress.name)
-        )
+        for i in session.scalars(select(K8sIngress).order_by(K8sIngress.namespace, K8sIngress.name))
     ]
 
 
@@ -310,9 +405,7 @@ def list_cronjobs(session: Session = Depends(get_session)) -> list[dict]:
             "last_result": c.last_result,
             "last_duration_s": c.last_duration_s,
         }
-        for c in session.scalars(
-            select(K8sCronJob).order_by(K8sCronJob.namespace, K8sCronJob.name)
-        )
+        for c in session.scalars(select(K8sCronJob).order_by(K8sCronJob.namespace, K8sCronJob.name))
     ]
 
 

@@ -28,6 +28,20 @@ TOPIC_CATEGORY = {
     "k8s.cronjob.run": "k8s",
     "k8s.cluster.discovered": "k8s",
     "k8s.synced": "k8s",
+    "action.started": "events",
+    "action.finished": "events",
+    "action.failed": "events",
+    "gitops.commit": "events",
+    "gitops.status": "events",
+    "gitops.clone.dirty": "events",
+    "gitops.clone.behind": "events",
+    "gitops.clone.clean": "events",
+    "k8s.argo.updated": "k8s",
+    "updates.swept": "events",
+    "image.update": "events",
+    "backup.overdue": "events",
+    "backup.recovered": "events",
+    "k8s.drift.updated": "k8s",
 }
 
 

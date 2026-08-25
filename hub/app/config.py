@@ -47,8 +47,57 @@ class Settings(BaseSettings):
     retention_1m_d: int = 14
     retention_1h_d: int = 730
 
+    # Control plane (docs/control-plane.md). The operator key gates every
+    # write action (sent as X-Bifrost-Operator); control="open" allows writes
+    # with no key at all. Neither set → the control plane does not exist and
+    # every control endpoint answers 404.
+    operator_key: str = ""
+    control: str = ""  # "" | "open"
+
+    # GitOps repo the declarative layer commits to (docs/control-plane.md,
+    # F10). https URL + token, or ssh URL + private key file. Unset → only
+    # the ephemeral layer exists; cards show no drift, no versions.
+    gitops_repo: str = ""
+    gitops_branch: str = "main"
+    gitops_token: str = ""
+    gitops_ssh_key: Path | None = None
+    gitops_author: str = "bifrost <bifrost@localhost>"
+    # Where an app's kustomize folder and its ArgoCD Application live, as
+    # templates over {namespace} and {app}. Compose files need no layout:
+    # agents report the clone path of every compose project they run.
+    gitops_k8s_layout: str = "k8s/{namespace}/{app}"
+    gitops_argo_layout: str = "k8s/admin/argocd/applications/{namespace}/{app}.yaml"
+    # How often the clone is fetched to compute drift (seconds).
+    gitops_fetch_interval_s: int = 300
+    # Scaffold conventions (F12): where a new app's hostPath volumes go, how
+    # its Ingress is classed and annotated, what repoURL its ArgoCD
+    # Application names (defaults to the gitops repo without credentials),
+    # and where template overrides are read from.
+    gitops_volumes_base: str = "/srv/volumes/{namespace}/{app}"
+    gitops_ingress_class: str = "traefik"
+    gitops_ingress_annotations: str = (
+        "traefik.ingress.kubernetes.io/router.entrypoints: web,websecure"
+    )
+    gitops_argo_repo_url: str = ""
+    gitops_templates_dir: Path | None = None
+
     # Path to the built SPA; served when present.
     frontend_dist: Path = Path(__file__).resolve().parent.parent / "static"
+
+    @property
+    def gitops_dir(self) -> Path:
+        return self.data_dir / "gitops"
+
+    @property
+    def gitops_templates_path(self) -> Path:
+        return self.gitops_templates_dir or self.gitops_dir / "templates"
+
+    @property
+    def control_mode(self) -> str:
+        """'key' with an operator key, 'open' when explicitly unlocked, else 'off'."""
+        if self.operator_key:
+            return "key"
+        return "open" if self.control.strip().lower() == "open" else "off"
 
     @property
     def state_db_path(self) -> Path:

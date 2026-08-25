@@ -62,6 +62,14 @@ of the agent process) and a `ts` (epoch seconds).
 | h→a | `resync` | `{}` — asks for full snapshots | after gap detection |
 | h→a | `error` | `{code, msg}` | on protocol/auth errors |
 | h→a | `bye` | `{}` | graceful shutdown |
+| h→a | `action` | `{id, kind, params}` | control plane (docs/control-plane.md): run one operation on the node |
+| h→a | `action_cancel` | `{id}` | stop a long-running action (logs, exec, pull) |
+| a→h | `action_log` | `{id, ts, chunk}` — **no `seq`** | output of a running action; never buffered, dropped while disconnected |
+| a→h | `action_result` | `{id, ok, result, error}` | terminal outcome; sequenced so it survives a hub restart |
+
+`hello.caps` advertises what the node can do: `system`, `docker`, `smart`, and —
+only with `BIFROST_AGENT_CONTROL=true` — `docker.control` (F9) / `host.control`
+(F14). The hub never sends an `action` to a node without the matching cap.
 
 ## Reliability
 

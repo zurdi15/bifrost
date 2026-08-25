@@ -41,6 +41,36 @@ All planned phases are built:
   reachability with ports, exit-node internet gate, device dossier. Optional
   (`BIFROST_TAILSCALE_API_KEY`); a fixture document drives the seeded demo.
 
+## Control plane (F9–F15, shipped)
+
+Design, decisions and the API/protocol contract: [control-plane.md](control-plane.md).
+Git is the truth: ephemeral actions go straight to the runtime, everything that
+must last is a commit in the GitOps repo. Every phase is opt-in
+(`BIFROST_OPERATOR_KEY`, `BIFROST_AGENT_CONTROL`, `BIFROST_GITOPS_REPO`) and
+additive — without them the hub behaves exactly as before.
+
+- **F9 — Control base**: actions framework + operator key, agent
+  `docker.control` (start/stop/restart/pause/kill/pull/inspect/logs), k8s
+  ephemeral ops (rolling restart, run CronJob now, delete pod, describe,
+  logs), operator RBAC, card menus, service drawer, action tray, events
+  timeline.
+- **F10 — GitOps**: repo clone + worker, image bump/pin/rollback for k8s and
+  Docker, compose metadata from the agent, `bifrost-deploy` helper, drift
+  (deploy from Git / adopt into Git), ArgoCD Application watch + refresh/sync,
+  commit → sync → healthy follow-up.
+- **F11 — Updates**: persistent registry (tags + digests, Docker and k8s),
+  per-service policies, `/updates` with multi-select and a single commit.
+- **F12 — New service**: wizard with diff preview, configurable templates,
+  scale/suspend/ConfigMap through Git, remove app, encrypt-only secrets.
+- **F13 — Automation**: host clone health (dirty / behind) as events and
+  alerts, rollback offered after a failed deploy, `requested_by` on actions so
+  a Telegram bot (or any client) shows up in the timeline.
+- **F14 — Terminal and host**: web terminal (`docker exec`, `pods/exec`),
+  config editor in Git, host reboot/shutdown through the agent.
+- **F15 — Beyond**: backups widget (last run, size, next run, overdue),
+  live-vs-Git diff and live YAML viewer for any k8s workload, "drifted" chip
+  for drift ArgoCD ignores.
+
 ## Future ideas
 
 - Streaming Kubernetes watches (resourceVersion resume) instead of the 30s poll.
@@ -51,7 +81,6 @@ All planned phases are built:
 - Endpoint latency history (checks already record it — chart it like node metrics).
 - Dashboard widgets for storage/backup summaries.
 - Light theme (`html.bf-light` redefinition — tokens are ready).
-- Events timeline view in the UI (the `events` table and API already exist).
 
 There is deliberately **no auth phase**: the dashboard is open by design; protection
 belongs to the network layer.

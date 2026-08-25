@@ -21,6 +21,9 @@ const (
 	backoffBase = 1 * time.Second
 	backoffCap  = 60 * time.Second
 	ringSize    = 2048
+	// directSize bounds unsequenced frames (log chunks) waiting for the
+	// socket; past it, SendDirect drops — logs are never worth a backlog.
+	directSize = 256
 )
 
 var errPendingApproval = errors.New("node pending approval on the hub")
@@ -43,12 +46,22 @@ type Client struct {
 	// ring's graceful thinning).
 	Out    chan protocol.Sequenced
 	notify chan struct{}
+	// direct carries unsequenced frames (action_log) straight to the socket:
+	// no seq, no ring, dropped when nobody is listening.
+	direct chan []byte
 
 	// OnConfig fires on hello_ack and on live config pushes from the hub.
 	OnConfig func(protocol.AgentConfig)
 	// OnSpeedtest fires when the hub asks for a speedtest; runs in its own
 	// goroutine so a slow test never blocks the read loop.
 	OnSpeedtest func(id int64)
+	// OnAction / OnActionCancel receive hub-issued control actions; the
+	// handler must return quickly (it runs the action in its own goroutine).
+	OnAction       func(protocol.Action)
+	OnActionCancel func(id string)
+	// OnActionInput feeds an interactive action (a terminal): stdin bytes
+	// and resizes. Must not block.
+	OnActionInput func(protocol.ActionInput)
 
 	heartbeatInterval atomic.Int64 // seconds
 }
@@ -66,6 +79,7 @@ func NewClient(hubURL, enrollToken, fingerprint string, hello protocol.Hello) (*
 		ring:        NewRing(ringSize),
 		Out:         make(chan protocol.Sequenced, 64),
 		notify:      make(chan struct{}, 1),
+		direct:      make(chan []byte, directSize),
 	}
 	c.heartbeatInterval.Store(15)
 	return c, nil
@@ -137,6 +151,31 @@ func (c *Client) pump(ctx context.Context) {
 	}
 }
 
+// SendDirect queues an unsequenced frame for the live socket. It never
+// blocks: with no session, or a full buffer, the frame is dropped.
+func (c *Client) SendDirect(v any) {
+	frame, err := json.Marshal(v)
+	if err != nil {
+		return
+	}
+	select {
+	case c.direct <- frame:
+	default:
+	}
+}
+
+// discardDirect empties the direct buffer: whatever piled up while
+// disconnected is stale log output nobody asked to have replayed.
+func (c *Client) discardDirect() {
+	for {
+		select {
+		case <-c.direct:
+		default:
+			return
+		}
+	}
+}
+
 func (c *Client) token() string {
 	if t := c.agentToken.Load(); t != nil {
 		return *t
@@ -191,6 +230,8 @@ func (c *Client) session(ctx context.Context) error {
 	}
 	slog.Info("connected to hub", "node_uuid", ack.NodeUUID, "resume_from", ack.ResumeFromSeq)
 
+	c.discardDirect()
+
 	sent := ack.ResumeFromSeq
 	flush := func() error {
 		for _, entry := range c.ring.After(sent) {
@@ -229,6 +270,10 @@ func (c *Client) session(ctx context.Context) error {
 			return err
 		case <-c.notify:
 			if err := flush(); err != nil {
+				return err
+			}
+		case frame := <-c.direct:
+			if err := conn.Write(ctx, websocket.MessageText, frame); err != nil {
 				return err
 			}
 		case <-heartbeat.C:
@@ -312,6 +357,21 @@ func (c *Client) handleMessage(data []byte) error {
 		}
 		if json.Unmarshal(data, &req) == nil && c.OnSpeedtest != nil {
 			go c.OnSpeedtest(req.ID)
+		}
+	case "action":
+		var action protocol.Action
+		if json.Unmarshal(data, &action) == nil && c.OnAction != nil {
+			c.OnAction(action)
+		}
+	case "action_cancel":
+		var cancel protocol.ActionCancel
+		if json.Unmarshal(data, &cancel) == nil && c.OnActionCancel != nil {
+			c.OnActionCancel(cancel.ID)
+		}
+	case "action_input":
+		var input protocol.ActionInput
+		if json.Unmarshal(data, &input) == nil && c.OnActionInput != nil {
+			c.OnActionInput(input)
 		}
 	case "resync":
 		// Full-snapshot messages (containers, smart) arrive in later phases.

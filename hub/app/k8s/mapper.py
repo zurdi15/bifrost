@@ -42,6 +42,59 @@ def map_workload(kind: str, obj: dict) -> dict:
     }
 
 
+def map_argo_app(obj: dict) -> dict:
+    """An argoproj.io Application → k8s_argo_apps row. `path` is the link to
+    the kustomize folder; multi-source apps keep their first path."""
+    from app.k8s.argo import trim_operation
+
+    meta = obj.get("metadata", {})
+    spec = obj.get("spec", {})
+    source = spec.get("source") or (spec.get("sources") or [{}])[0]
+    status = obj.get("status", {})
+    return {
+        "namespace": meta.get("namespace") or "argocd",
+        "name": meta.get("name", ""),
+        "path": (source.get("path") or "").strip("/") or None,
+        "repo_url": source.get("repoURL"),
+        "target_revision": source.get("targetRevision"),
+        "sync_status": status.get("sync", {}).get("status"),
+        "health_status": status.get("health", {}).get("status"),
+        "revision": status.get("sync", {}).get("revision"),
+        "operation_json": json.dumps(trim_operation(status.get("operationState"))),
+        "conditions_json": json.dumps(status.get("conditions") or []),
+    }
+
+
+def map_container_states(status: dict) -> list[dict]:
+    """Per-container state from a pod status: the reason a card can show
+    (CrashLoopBackOff, ImagePullBackOff, OOMKilled…) instead of "unhealthy"."""
+    out = []
+    for c in status.get("containerStatuses", []):
+        state = c.get("state", {})
+        if "waiting" in state:
+            kind, detail = "waiting", state["waiting"] or {}
+        elif "terminated" in state:
+            kind, detail = "terminated", state["terminated"] or {}
+        else:
+            kind, detail = "running", state.get("running") or {}
+        out.append(
+            {
+                "name": c.get("name", ""),
+                "ready": bool(c.get("ready")),
+                "restarts": c.get("restartCount", 0),
+                "state": kind,
+                "reason": detail.get("reason"),
+                "message": detail.get("message"),
+                "exit_code": detail.get("exitCode"),
+                "image": c.get("image"),
+                # "repo@sha256:…" as pulled — the digest a registry HEAD is
+                # compared with (F11); the kubelet prefixes some runtimes.
+                "image_digest": (c.get("imageID") or "").removeprefix("docker-pullable://") or None,
+            }
+        )
+    return out
+
+
 def map_pod(obj: dict) -> dict:
     meta = obj.get("metadata", {})
     status = obj.get("status", {})
@@ -58,7 +111,16 @@ def map_pod(obj: dict) -> dict:
         "node_name": spec.get("nodeName"),
         "owner_kind": owner.get("kind"),
         "owner_name": owner.get("name"),
+        "container_states": map_container_states(status),
     }
+
+
+def pod_reason(container_states: list[dict]) -> str | None:
+    """First waiting/terminated reason worth showing, None when all is well."""
+    for c in container_states:
+        if c.get("state") in ("waiting", "terminated") and c.get("reason"):
+            return c["reason"]
+    return None
 
 
 def map_service(obj: dict) -> dict:
@@ -99,8 +161,14 @@ def map_ingress(obj: dict) -> dict:
 
 
 _MEM_UNITS = {
-    "Ki": 1024, "Mi": 1024**2, "Gi": 1024**3, "Ti": 1024**4,
-    "k": 1000, "M": 1000**2, "G": 1000**3, "T": 1000**4,
+    "Ki": 1024,
+    "Mi": 1024**2,
+    "Gi": 1024**3,
+    "Ti": 1024**4,
+    "k": 1000,
+    "M": 1000**2,
+    "G": 1000**3,
+    "T": 1000**4,
 }
 
 
@@ -142,12 +210,10 @@ def map_pod_metrics(obj: dict) -> tuple[str, str, int, int]:
     """PodMetrics → (namespace, pod name, cpu millis, mem bytes)."""
     meta = obj.get("metadata", {})
     cpu = sum(
-        parse_cpu_millis(c.get("usage", {}).get("cpu", ""))
-        for c in obj.get("containers", [])
+        parse_cpu_millis(c.get("usage", {}).get("cpu", "")) for c in obj.get("containers", [])
     )
     mem = sum(
-        parse_mem_bytes(c.get("usage", {}).get("memory", ""))
-        for c in obj.get("containers", [])
+        parse_mem_bytes(c.get("usage", {}).get("memory", "")) for c in obj.get("containers", [])
     )
     return meta.get("namespace", ""), meta.get("name", ""), cpu, mem
 

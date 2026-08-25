@@ -17,6 +17,11 @@ services:
       # reachability; see env.template)
       # BIFROST_TAILSCALE_API_KEY: tskey-api-…
       # BIFROST_TAILSCALE_TAILNET: "-"
+      # Control plane: operator key for write actions (see env.template)
+      # BIFROST_OPERATOR_KEY: change-me-too
+      # GitOps repo the control plane commits to (see env.template)
+      # BIFROST_GITOPS_REPO: https://github.com/you/homelab
+      # BIFROST_GITOPS_TOKEN: ghp_…
     volumes:
       - ./data:/data
       # Declarative bookmarks: with /data bind-mounted like above, just drop

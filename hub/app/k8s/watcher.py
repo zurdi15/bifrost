@@ -22,6 +22,7 @@ from app.k8s import mapper
 from app.k8s.client import K8sClient
 from app.k8s.discovery import resolve_node_name
 from app.models import (
+    K8sArgoApp,
     K8sCluster,
     K8sCronJob,
     K8sIngress,
@@ -98,6 +99,7 @@ async def heal_api_url(cluster_id: int) -> str | None:
         return new_url
     return None
 
+
 WORKLOAD_PATHS = {
     "deployment": "/apis/apps/v1/deployments",
     "daemonset": "/apis/apps/v1/daemonsets",
@@ -106,7 +108,11 @@ WORKLOAD_PATHS = {
 
 
 def _sync_table(
-    session, model, cluster_id: int, rows: list[dict], keys: tuple[str, ...]  # noqa: ANN001
+    session,
+    model,
+    cluster_id: int,
+    rows: list[dict],
+    keys: tuple[str, ...],  # noqa: ANN001
 ) -> bool:
     """Reconcile one inventory table. Returns whether anything changed, so the
     caller can tell the UI without spamming an event every sync cycle."""
@@ -145,6 +151,8 @@ async def sync_cluster_once(cluster_id: int, client: K8sClient, bus: EventBus) -
         for obj in await client.list_items(path):
             workloads.append(mapper.map_workload(kind, obj))
     pods = [mapper.map_pod(o) for o in await client.list_items("/api/v1/pods")]
+    for pod in pods:
+        pod["container_states_json"] = json.dumps(pod.pop("container_states", []))
 
     # Live usage via metrics-server; clusters without it just skip stats.
     pod_usage: dict[tuple[str, str], tuple[int, int]] = {}
@@ -164,9 +172,7 @@ async def sync_cluster_once(cluster_id: int, client: K8sClient, bus: EventBus) -
         totals[0] += usage[0]
         totals[1] += usage[1]
     for workload in workloads:
-        totals = workload_usage.get(
-            (workload["kind"], workload["namespace"], workload["name"])
-        )
+        totals = workload_usage.get((workload["kind"], workload["namespace"], workload["name"]))
         workload["cpu_millis"] = totals[0] if totals else None
         workload["mem_bytes"] = totals[1] if totals else None
     services = [mapper.map_service(o) for o in await client.list_items("/api/v1/services")]
@@ -180,6 +186,18 @@ async def sync_cluster_once(cluster_id: int, client: K8sClient, bus: EventBus) -
         for o in await client.list_items("/apis/batch/v1/jobs")
         if (run := mapper.map_job_run(o)) is not None
     ]
+    # ArgoCD Applications, when the cluster has ArgoCD (and the token may
+    # read them); anything else is "no GitOps view", not an error.
+    argo_apps: list[dict] | None
+    try:
+        argo_apps = [
+            mapper.map_argo_app(o)
+            for o in await client.list_items("/apis/argoproj.io/v1alpha1/applications")
+        ]
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code not in (403, 404):
+            raise
+        argo_apps = None
 
     new_runs: list[dict] = []
     inventory_changed = False
@@ -193,13 +211,14 @@ async def sync_cluster_once(cluster_id: int, client: K8sClient, bus: EventBus) -
         ):
             if _sync_table(session, model, cluster_id, rows, keys):
                 inventory_changed = True
+        argo_changed = argo_apps is not None and _sync_table(
+            session, K8sArgoApp, cluster_id, argo_apps, ("name",)
+        )
         session.flush()
 
         cronjob_rows = {
             (c.namespace, c.name): c
-            for c in session.scalars(
-                select(K8sCronJob).where(K8sCronJob.cluster_id == cluster_id)
-            )
+            for c in session.scalars(select(K8sCronJob).where(K8sCronJob.cluster_id == cluster_id))
         }
         for run in job_runs:
             cronjob = cronjob_rows.get((run["namespace"], run["cronjob_name"]))
@@ -265,6 +284,8 @@ async def sync_cluster_once(cluster_id: int, client: K8sClient, bus: EventBus) -
 
     if inventory_changed or recovered:
         bus.publish("k8s.synced", {"cluster_id": cluster_id})
+    if argo_changed:
+        bus.publish("k8s.argo.updated", {"cluster_id": cluster_id})
     for run in new_runs:
         bus.publish("k8s.cronjob.run", run)
 

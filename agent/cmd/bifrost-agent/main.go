@@ -19,6 +19,7 @@ import (
 	"github.com/zurdi15/bifrost/agent/internal/collectors/speedtest"
 	"github.com/zurdi15/bifrost/agent/internal/collectors/system"
 	"github.com/zurdi15/bifrost/agent/internal/config"
+	"github.com/zurdi15/bifrost/agent/internal/control"
 	"github.com/zurdi15/bifrost/agent/internal/protocol"
 	"github.com/zurdi15/bifrost/agent/internal/transport"
 )
@@ -46,6 +47,7 @@ func main() {
 
 	caps := []string{"system"}
 	docker := dockermon.New(dockermon.DefaultSocket)
+	docker.HostRoot = os.Getenv("HOST_ROOT")
 	dockerAvailable := docker.Available(ctx)
 	if dockerAvailable {
 		caps = append(caps, "docker")
@@ -54,6 +56,13 @@ func main() {
 	smartAvailable := smart.Available(ctx)
 	if smartAvailable {
 		caps = append(caps, "smart")
+	}
+	controlOn := cfg.Control && dockerAvailable
+	if controlOn {
+		caps = append(caps, "docker.control")
+	}
+	if cfg.HostControl {
+		caps = append(caps, "host.control")
 	}
 
 	hello := protocol.NewHello(
@@ -101,6 +110,25 @@ func main() {
 		}
 	}
 
+	deployImage := os.Getenv("BIFROST_AGENT_DEPLOY_IMAGE")
+	if deployImage == "" {
+		deployImage = control.DeployImageFor(version)
+	}
+	if controlOn || cfg.HostControl {
+		handler := control.New(docker,
+			func(msg protocol.Sequenced) { send(client, msg) },
+			client.SendDirect,
+		)
+		handler.DeployImage = deployImage
+		handler.HostRoot = docker.HostRoot
+		handler.HostControl = cfg.HostControl
+		client.OnAction = func(a protocol.Action) { handler.Handle(ctx, a) }
+		client.OnActionCancel = handler.Cancel
+		client.OnActionInput = handler.Input
+		slog.Info("control plane enabled",
+			"docker", controlOn, "host_control", cfg.HostControl, "deploy_image", deployImage)
+	}
+
 	go collectLoop(ctx, client, &intervalSecs)
 	go fsLoop(ctx, client, &fsIntervalSecs)
 	if dockerAvailable {
@@ -114,7 +142,8 @@ func main() {
 
 	slog.Info("bifrost-agent starting",
 		"version", version, "node", cfg.NodeName, "hub", cfg.HubURL,
-		"docker", dockerAvailable, "smart", smartAvailable)
+		"docker", dockerAvailable, "smart", smartAvailable, "control", controlOn,
+		"host_control", cfg.HostControl)
 	client.Run(ctx)
 	slog.Info("bifrost-agent stopped")
 }

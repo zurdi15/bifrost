@@ -19,6 +19,11 @@ protocol: [docs/protocol.md](docs/protocol.md), roadmap: [docs/roadmap.md](docs/
   to it from request handlers.
 - **All state changes go through the EventBus** (`hub/app/bus.py`) — that's what feeds the
   UI WebSocket, the `events` table, and future alerting.
+- **Control plane: Git is the truth** ([docs/control-plane.md](docs/control-plane.md)). Ephemeral
+  actions (restart, logs, run job) may hit the runtime directly; anything ArgoCD's selfHeal or
+  `compose up` would revert (images, replicas, suspend, config, new services) is a commit in
+  the GitOps repo. Every write is an `Action` row, gated by `require_operator`, published as
+  `action.*` on the bus. Docker is only ever touched by the node's own agent.
 
 ## Frontend rules
 

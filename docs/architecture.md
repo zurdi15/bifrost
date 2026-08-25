@@ -78,6 +78,19 @@ Assistant OS box (which can't easily run arbitrary containers) is monitored; dee
 integration is a widget over the HA REST API (phase 7), and a HAOS add-on wrapping the
 agent image is documented as a community path in [haos.md](haos.md).
 
+### Control plane (F9+)
+
+Off unless `BIFROST_OPERATOR_KEY` (or `BIFROST_CONTROL=open`) is set. Every
+write is an `Action` row driven by `app/actions/`: ephemeral operations go
+straight to the runtime — Docker through the node's agent (`action` frames on
+the same WebSocket, `docker.control` capability), Kubernetes through the hub's
+API client (operator RBAC) — and everything that must last is a commit in the
+GitOps repo that ArgoCD or the node's agent then applies: the hub keeps a
+clone under `/data/gitops` (`BIFROST_GITOPS_REPO`), maps every card to its
+manifest or compose file (ArgoCD `Application` paths, repo scan, the compose
+clone each agent reports) and shows drift between Git and what runs. Actions
+publish `action.*` on the EventBus. Design: [control-plane.md](control-plane.md).
+
 ## Storage
 
 Two SQLite files, deliberately separate so metric churn (checkpoints, retention deletes,

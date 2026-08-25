@@ -41,5 +41,12 @@ monitoring case); networking.k8s.io/: ingresses.
 
 ## RBAC
 
+Two roles, pick per cluster. The viewer is enough for everything the dashboard
+shows; the operator adds exactly the ephemeral verbs the control plane needs
+([examples/k8s/rbac-operator.yaml](../examples/k8s/rbac-operator.yaml):
+`pods: delete`, `pods/log`, `pods/exec`, `jobs: create`, ArgoCD `applications:
+patch`) and deliberately nothing that Git already governs — images and replicas
+live in the repo, and selfHeal would revert them anyway.
+
 [examples/k8s/rbac.yaml](../examples/k8s/rbac.yaml): `ServiceAccount bifrost-viewer` +
 ClusterRole with `get,list,watch` only, and a long-lived token Secret. No write verbs.

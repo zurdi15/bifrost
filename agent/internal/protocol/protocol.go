@@ -3,7 +3,10 @@
 // by both sides.
 package protocol
 
-import "encoding/json"
+import (
+	"encoding/base64"
+	"encoding/json"
+)
 
 const Version = 1
 
@@ -61,6 +64,20 @@ type Fs struct {
 	Mounts []FsMountInfo `json:"mounts"`
 }
 
+// ComposeInfo mirrors the hub's ComposeInfo schema: the compose project a
+// container belongs to and the Git clone that holds it, so the hub can map
+// the container to a file in the GitOps repo with zero configuration.
+type ComposeInfo struct {
+	Project     string   `json:"project"`
+	Service     string   `json:"service"`
+	WorkingDir  string   `json:"working_dir"`
+	ConfigFiles []string `json:"config_files"`
+	Remote      string   `json:"remote,omitempty"`
+	RelPath     string   `json:"rel_path,omitempty"`
+	Head        string   `json:"head,omitempty"`
+	Branch      string   `json:"branch,omitempty"`
+}
+
 // ContainerInfo mirrors the hub's ContainerInfo schema.
 type ContainerInfo struct {
 	ContainerID string            `json:"container_id"`
@@ -74,6 +91,11 @@ type ContainerInfo struct {
 	// "host" containers list their EXPOSE'd ports in Ports — they listen on
 	// the host directly. Additive field; the hub defaults it to empty.
 	NetworkMode string `json:"network_mode,omitempty"`
+	// Additive (F10): nil for containers not managed by compose.
+	Compose *ComposeInfo `json:"compose,omitempty"`
+	// Additive (F11): RepoDigests[0] of the image as pulled, so the hub can
+	// tell whether a mutable tag has a newer build upstream.
+	ImageDigest string `json:"image_digest,omitempty"`
 }
 
 type ContainersFull struct {
@@ -155,6 +177,37 @@ type SpeedtestResult struct {
 	Error        string  `json:"error,omitempty"`
 }
 
+// ActionLog carries a chunk of a running action's output. It has no seq: the
+// transport writes it straight to the socket and drops it while disconnected —
+// a log is never replayed.
+type ActionLog struct {
+	T     string `json:"t"`
+	ID    string `json:"id"`
+	TS    int64  `json:"ts"`
+	Chunk string `json:"chunk"`
+}
+
+// ActionBytes carries raw output of an interactive action (a terminal),
+// base64-encoded. Unsequenced like ActionLog: a shell session is never
+// replayed.
+type ActionBytes struct {
+	T    string `json:"t"`
+	ID   string `json:"id"`
+	Data string `json:"data"`
+}
+
+// ActionResult is the terminal outcome of an action. Sequenced: it must
+// survive a hub restart mid-action (the hub updating itself).
+type ActionResult struct {
+	T      string         `json:"t"`
+	Seq    uint64         `json:"seq"`
+	TS     int64          `json:"ts"`
+	ID     string         `json:"id"`
+	OK     bool           `json:"ok"`
+	Result map[string]any `json:"result"`
+	Error  string         `json:"error,omitempty"`
+}
+
 // Sequenced is any agent→hub data frame the transport numbers and buffers.
 type Sequenced interface{ SetSeq(seq uint64) }
 
@@ -166,6 +219,7 @@ func (m *ContainerStats) SetSeq(seq uint64)  { m.Seq = seq }
 func (m *Smart) SetSeq(seq uint64)           { m.Seq = seq }
 func (m *K8sDetected) SetSeq(seq uint64)     { m.Seq = seq }
 func (m *SpeedtestResult) SetSeq(seq uint64) { m.Seq = seq }
+func (m *ActionResult) SetSeq(seq uint64)    { m.Seq = seq }
 
 func NewHello(agentVersion, hostname, osName, arch string, bootTS int64, caps []string) Hello {
 	return Hello{
@@ -218,6 +272,21 @@ func NewK8sDetected(ts int64, distro, apiEndpoint, kubeconfig string, addresses 
 	}
 }
 
+func NewActionLog(id string, ts int64, chunk string) ActionLog {
+	return ActionLog{T: "action_log", ID: id, TS: ts, Chunk: chunk}
+}
+
+func NewActionBytes(id string, data []byte) ActionBytes {
+	return ActionBytes{T: "action_bytes", ID: id, Data: base64.StdEncoding.EncodeToString(data)}
+}
+
+func NewActionResult(ts int64, id string, ok bool, result map[string]any, errText string) *ActionResult {
+	if result == nil {
+		result = map[string]any{}
+	}
+	return &ActionResult{T: "action_result", TS: ts, ID: id, OK: ok, Result: result, Error: errText}
+}
+
 func NewHeartbeat(seq uint64, ts int64) Heartbeat {
 	return Heartbeat{T: "heartbeat", Seq: seq, TS: ts}
 }
@@ -248,6 +317,37 @@ type Ack struct {
 type ConfigUpdate struct {
 	T      string      `json:"t"`
 	Config AgentConfig `json:"config"`
+}
+
+// Action is a hub→agent request to run one control operation
+// (docker.restart, docker.logs, …). ID is opaque and echoed back in
+// ActionLog/ActionResult frames.
+type Action struct {
+	T      string          `json:"t"`
+	ID     string          `json:"id"`
+	Kind   string          `json:"kind"`
+	Params json.RawMessage `json:"params"`
+}
+
+// ActionCancel stops a long-running action (logs, exec, pull).
+type ActionCancel struct {
+	T  string `json:"t"`
+	ID string `json:"id"`
+}
+
+// ActionInput feeds an interactive action: stdin bytes (base64) and/or a
+// terminal resize.
+type ActionInput struct {
+	T      string  `json:"t"`
+	ID     string  `json:"id"`
+	Data   string  `json:"data"`
+	Resize *Resize `json:"resize,omitempty"`
+}
+
+// Resize is a terminal size for an interactive action.
+type Resize struct {
+	Cols int `json:"cols"`
+	Rows int `json:"rows"`
 }
 
 type ErrorMsg struct {

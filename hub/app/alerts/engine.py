@@ -77,6 +77,37 @@ def render_message(event: Event) -> tuple[str, str]:
             f"Update available: {data.get('image')}",
             f"latest {data.get('latest')}",
         )
+    if event.topic == "gitops.commit":
+        return (f"GitOps commit: {data.get('message', '?')}", data.get("sha", "")[:7])
+    if event.topic.startswith("gitops.clone."):
+        node = data.get("node_name", "?")
+        where = f"{node}:{data.get('working_dir', '?')}"
+        if event.topic.endswith(".dirty"):
+            return (
+                f"Clone on {node} has local changes",
+                f"{where} — {data.get('changes', 0)} file(s) not in Git",
+            )
+        if event.topic.endswith(".behind"):
+            return (
+                f"Clone on {node} is behind",
+                f"{where} — {data.get('behind', '?')} commit(s) not pulled",
+            )
+        return (f"Clone on {node} is clean again", where)
+    if event.topic.startswith("action."):
+        label = data.get("label") or data.get("kind", "?")
+        if event.topic == "action.started":
+            return (f"Action started: {label}", data.get("target", ""))
+        if event.topic == "action.finished":
+            duration = data.get("duration_s")
+            return (f"Action done: {label}", f"in {duration}s" if duration is not None else "")
+        return (f"Action FAILED: {label}", data.get("error") or "no error reported")
+    if event.topic == "backup.overdue":
+        return (
+            f"Backup {data.get('name', '?')} OVERDUE",
+            f"no successful run in {data.get('expect_every_h')}h",
+        )
+    if event.topic == "backup.recovered":
+        return (f"Backup {data.get('name', '?')} back on schedule", "")
     if event.topic.startswith("tailnet.device."):
         online = event.topic.endswith(".online")
         return (
@@ -125,9 +156,7 @@ async def send_notification(rule: AlertRule, event: Event) -> None:
 
 
 def _subject(event: Event) -> str:
-    return str(
-        event.data.get("uuid") or event.data.get("cronjob") or event.data.get("name") or ""
-    )
+    return str(event.data.get("uuid") or event.data.get("cronjob") or event.data.get("name") or "")
 
 
 class AlertEngine:

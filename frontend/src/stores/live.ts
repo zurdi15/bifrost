@@ -4,7 +4,11 @@ import { computed, reactive, ref, shallowRef } from 'vue';
 import { api } from '@/api/client';
 import type { ConnectionState, ContainerInfo, DiskInfo, FsMount, NodeInfo, WsEvent } from '@/api/types';
 import { UiSocket } from '@/api/ws';
+import { useControlStore } from '@/stores/control';
 import { useMetricsStore } from '@/stores/metrics';
+
+/** Bus events kept for the timeline view; live metric frames never qualify. */
+const FEED_SIZE = 300;
 
 export const useLiveStore = defineStore('live', () => {
   const connection = ref<ConnectionState>('connecting');
@@ -21,9 +25,21 @@ export const useLiveStore = defineStore('live', () => {
   const bookmarksVersion = ref(0);
   // Bumped on any tailnet.* event so the Tailnet view refetches its graph.
   const tailnetVersion = ref(0);
+  // Bumped on any gitops.* event (commits, fetch status) so GitOps panels refetch.
+  const gitopsVersion = ref(0);
+  // Bumped when what the registry knows may have changed: a sweep ended, a
+  // new candidate appeared, a commit moved a version, a batch update finished.
+  const updatesVersion = ref(0);
+  // Bumped only on updates.swept — "checking…" ends here.
+  const sweepVersion = ref(0);
+  // Bumped when a backup ran, went overdue or recovered (F15 widget).
+  const backupsVersion = ref(0);
   const socket = shallowRef<UiSocket | null>(null);
+  // Newest first. The Events view seeds itself from REST and prepends these.
+  const feed = shallowRef<WsEvent[]>([]);
 
   const metrics = useMetricsStore();
+  const control = useControlStore();
 
   const nodeList = computed(() =>
     [...nodes.values()].sort((a, b) => a.created_at - b.created_at),
@@ -76,8 +92,24 @@ export const useLiveStore = defineStore('live', () => {
       void snapshot();
     }
     lastSeq.value = Math.max(lastSeq.value, event.seq);
+    if (event.topic !== 'metrics.live') {
+      feed.value = [event, ...feed.value].slice(0, FEED_SIZE);
+    }
 
-    if (event.topic === 'node.status') {
+    if (event.topic.startsWith('action.')) {
+      control.applyEvent(event.topic, event.data);
+      if (event.topic !== 'action.started' && event.data.kind === 'gitops.update') {
+        updatesVersion.value += 1;
+      }
+    } else if (event.topic === 'updates.swept') {
+      sweepVersion.value += 1;
+      updatesVersion.value += 1;
+      // k8s cards carry their update glyph in the snapshot payload only;
+      // docker cards ride containers.updated, which the sweep re-publishes.
+      void snapshot();
+    } else if (event.topic === 'image.update') {
+      updatesVersion.value += 1;
+    } else if (event.topic === 'node.status') {
       const uuid = event.data.uuid as string;
       const status = event.data.status as string;
       const node = nodes.get(uuid);
@@ -104,8 +136,30 @@ export const useLiveStore = defineStore('live', () => {
     } else if (event.topic.startsWith('k8s.')) {
       k8sVersion.value += 1;
       // Inventory changed, or the cluster stopped answering (its cards
-      // degrade to unknown): refresh the k8s services on the dashboard.
-      if (event.topic === 'k8s.synced' || event.topic === 'k8s.stale') void snapshot();
+      // degrade to unknown), or Argo sync/health moved: refresh the k8s
+      // services on the dashboard.
+      if (
+        event.topic === 'k8s.synced' ||
+        event.topic === 'k8s.stale' ||
+        event.topic === 'k8s.argo.updated' ||
+        event.topic === 'k8s.drift.updated'
+      ) {
+        void snapshot();
+      }
+      if (event.topic === 'k8s.cronjob.run') backupsVersion.value += 1;
+    } else if (event.topic.startsWith('gitops.')) {
+      gitopsVersion.value += 1;
+      // A commit changes what the repo says → drift chips move, and the
+      // version a service runs may have just been bumped.
+      if (event.topic === 'gitops.commit') {
+        updatesVersion.value += 1;
+        void snapshot();
+      }
+      // A host clone turned dirty / fell behind / came back: the cards'
+      // clone chips live in the snapshot payload.
+      if (event.topic.startsWith('gitops.clone.')) void snapshot();
+    } else if (event.topic.startsWith('backup.')) {
+      backupsVersion.value += 1;
     } else if (event.topic === 'bookmarks.updated') {
       bookmarksVersion.value += 1;
     } else if (event.topic.startsWith('tailnet.')) {
@@ -162,9 +216,14 @@ export const useLiveStore = defineStore('live', () => {
     upCount,
     downNodes,
     lastSeq,
+    feed,
     k8sVersion,
     bookmarksVersion,
     tailnetVersion,
+    gitopsVersion,
+    updatesVersion,
+    sweepVersion,
+    backupsVersion,
     connect,
     disconnect,
     applyEvent,

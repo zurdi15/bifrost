@@ -61,6 +61,12 @@ class Container(Base):
     labels_json: Mapped[str | None]
     network_mode: Mapped[str | None]  # "host" → EXPOSE'd ports are host ports
     bifrost_meta_json: Mapped[str | None]  # {icon,url,group,hide} from bifrost.* labels
+    # Compose project + enclosing Git clone (protocol ComposeInfo); NULL when
+    # the container is not compose-managed or the agent predates F10.
+    compose_json: Mapped[str | None]
+    # RepoDigests[0] of the image as pulled (F11): lets a mutable tag be
+    # compared with what the registry serves now.
+    image_digest: Mapped[str | None]
     started_at: Mapped[int | None]
     cpu_pct: Mapped[float | None]
     mem_pct: Mapped[float | None]
@@ -187,6 +193,9 @@ class K8sPod(Base):
     node_name: Mapped[str | None]
     owner_kind: Mapped[str | None]
     owner_name: Mapped[str | None]
+    # Per-container state (waiting/terminated reason, exit code, restarts) so
+    # a card can say "CrashLoopBackOff" instead of just "unhealthy".
+    container_states_json: Mapped[str | None]
     updated_at: Mapped[int] = mapped_column(default=now_ts)
 
 
@@ -215,6 +224,29 @@ class K8sIngress(Base):
     hosts_json: Mapped[str | None]
     tls: Mapped[bool] = mapped_column(default=False)
     backends_json: Mapped[str | None]  # backend service names
+    updated_at: Mapped[int] = mapped_column(default=now_ts)
+
+
+class K8sArgoApp(Base):
+    """An ArgoCD Application as the watcher sees it. `path` is what links a
+    workload to its kustomize folder in the GitOps repo (docs/control-plane.md,
+    F10); sync/health are the chips on the card."""
+
+    __tablename__ = "k8s_argo_apps"
+    __table_args__ = (UniqueConstraint("cluster_id", "name"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    cluster_id: Mapped[int] = mapped_column(ForeignKey("k8s_clusters.id", ondelete="CASCADE"))
+    namespace: Mapped[str] = mapped_column(default="argocd")
+    name: Mapped[str]
+    path: Mapped[str | None]
+    repo_url: Mapped[str | None]
+    target_revision: Mapped[str | None]
+    sync_status: Mapped[str | None]  # Synced | OutOfSync | Unknown
+    health_status: Mapped[str | None]  # Healthy | Progressing | Degraded | Missing | …
+    revision: Mapped[str | None]  # commit the live state was synced from
+    operation_json: Mapped[str | None]  # trimmed status.operationState
+    conditions_json: Mapped[str | None]
     updated_at: Mapped[int] = mapped_column(default=now_ts)
 
 
@@ -333,3 +365,74 @@ class DbEvent(Base):
     node_id: Mapped[int | None]
     subject: Mapped[str | None]
     payload_json: Mapped[str | None]
+
+
+class ImageTag(Base):
+    """A tag the registry lists for an image, and — for tags that run
+    somewhere — its manifest digest. Refreshed by the registry sweep."""
+
+    __tablename__ = "image_tags"
+    __table_args__ = (UniqueConstraint("image", "tag"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    image: Mapped[str]  # registry/repo, no tag
+    tag: Mapped[str]
+    digest: Mapped[str | None]
+    first_seen: Mapped[int] = mapped_column(default=now_ts)
+    last_seen: Mapped[int] = mapped_column(default=now_ts)
+
+
+class UpdatePolicy(Base):
+    """What the registry may propose for one service (`subject` = its target
+    string) or for everything (`*`)."""
+
+    __tablename__ = "update_policies"
+
+    subject: Mapped[str] = mapped_column(primary_key=True)
+    track: Mapped[str] = mapped_column(default="major")  # pinned|patch|minor|major|digest
+    ignore_re: Mapped[str | None]
+    updated_at: Mapped[int] = mapped_column(default=now_ts)
+
+
+class GitopsCommit(Base):
+    """A commit the hub made in the GitOps repo, tied to the action that asked
+    for it. What makes one-click rollback possible: revert the sha, mark the
+    row `reverted_by`."""
+
+    __tablename__ = "gitops_commits"
+    __table_args__ = (Index("ix_gitops_commits_target", "target"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    sha: Mapped[str] = mapped_column(unique=True)
+    message: Mapped[str]
+    kind: Mapped[str]  # 'image.set' | 'revert' | …
+    target: Mapped[str]
+    files_json: Mapped[str] = mapped_column(default="[]")
+    action_id: Mapped[int | None]
+    created_at: Mapped[int] = mapped_column(default=now_ts)
+    reverted_by: Mapped[str | None]  # sha of the revert commit
+
+
+class Action(Base):
+    """One control-plane operation (docs/control-plane.md): a docker restart,
+    a k8s rolling restart, a CronJob run… Rows are the timeline and the thing
+    the UI subscribes to; the live log streams from memory while it runs and
+    lands here (tail-truncated) when it finishes."""
+
+    __tablename__ = "actions"
+    __table_args__ = (Index("ix_actions_target", "target"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str]  # 'docker.restart' | 'k8s.restart' | 'k8s.cronjob.run' | …
+    target: Mapped[str]  # 'docker:<node uuid>:<name>' | 'k8s:<cluster>:<kind>:<ns>:<name>'
+    label: Mapped[str] = mapped_column(default="")
+    params_json: Mapped[str] = mapped_column(default="{}")
+    # queued | running | succeeded | failed | cancelled | unknown
+    status: Mapped[str] = mapped_column(default="queued")
+    requested_ip: Mapped[str | None]
+    created_at: Mapped[int] = mapped_column(default=now_ts)
+    started_at: Mapped[int | None]
+    finished_at: Mapped[int | None]
+    result_json: Mapped[str | None]
+    error: Mapped[str | None]
+    log: Mapped[str | None]
