@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: $name
+  namespace: $namespace
+$annotations_block
+spec:
+  replicas: $replicas
+  revisionHistoryLimit: 1
+  selector:
+    matchLabels:
+      app: $name
+  template:
+    metadata:
+      labels:
+        app: $name
+        app.kubernetes.io/name: $name
+    spec:
+      containers:
+      - name: $name
+        image: $image
+        ports:
+        - containerPort: $port
+          name: http
+$env_from_block
+$resources_block
+$volume_mounts_block
+$volumes_block

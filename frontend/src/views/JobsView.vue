@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { mdiPauseCircleOutline, mdiPlayCircleOutline } from '@mdi/js';
 
 import SortableList from '@/components/SortableList.vue';
+import BfButton from '@/lib/primitives/BfButton.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
+import BfIcon from '@/lib/primitives/BfIcon.vue';
 import BfCard from '@/lib/structural/BfCard.vue';
 import BfStatusDot from '@/lib/data/BfStatusDot.vue';
+import { useControlStore } from '@/stores/control';
 import { useLayoutStore } from '@/stores/layout';
 import { useLiveStore } from '@/stores/live';
 import { formatClock } from '@/utils/format';
@@ -42,6 +46,7 @@ interface JobRun {
 const { t } = useI18n();
 const live = useLiveStore();
 const layout = useLayoutStore();
+const control = useControlStore();
 
 const clusters = ref<Cluster[]>([]);
 const cronjobs = ref<CronJob[]>([]);
@@ -97,6 +102,37 @@ function clusterStatus(cluster: Cluster): string {
 function clusterTip(cluster: Cluster): string {
   const state = t(`status.${clusterStatus(cluster)}`);
   return cluster.has_credentials ? state : `${state} · ${t('jobs.needsCreds')}`;
+}
+
+// ── control plane: run now (ephemeral), suspend/resume (a commit) ──
+function targetOf(cronjob: CronJob): string {
+  return `k8s:${cronjob.cluster_id}:cronjob:${cronjob.namespace}:${cronjob.name}`;
+}
+const confirming = ref<string | null>(null);
+function busy(cronjob: CronJob): boolean {
+  return control.isBusy(targetOf(cronjob));
+}
+async function runNow(cronjob: CronJob): Promise<void> {
+  await control.run(
+    'k8s.cronjob.run',
+    targetOf(cronjob),
+    t('jobs.runLabel', { name: cronjob.name }),
+  );
+}
+async function toggleSuspend(cronjob: CronJob): Promise<void> {
+  const target = targetOf(cronjob);
+  if (confirming.value !== target) {
+    confirming.value = target;
+    return;
+  }
+  confirming.value = null;
+  const suspended = !cronjob.suspended;
+  await control.run(
+    'k8s.cronjob.suspend',
+    target,
+    t(suspended ? 'jobs.suspendLabel' : 'jobs.resumeLabel', { name: cronjob.name }),
+    { suspended },
+  );
 }
 
 function formatDuration(seconds: number | null): string {
@@ -171,6 +207,43 @@ function formatDuration(seconds: number | null): string {
               · {{ formatDuration(cronjob.last_duration_s) }}
             </BfChip>
             <BfChip v-else tone="unknown">{{ t('jobs.noRuns') }}</BfChip>
+            <!-- Buttons inside a <summary> would toggle it: stop the click here. -->
+            <span v-if="control.enabled" class="controls" @click.stop.prevent>
+              <span v-if="confirming === targetOf(cronjob)" class="confirm-row">
+                <span class="confirm-text">
+                  {{ t(cronjob.suspended ? 'jobs.resumeConfirm' : 'jobs.suspendConfirm') }}
+                </span>
+                <BfButton size="sm" variant="primary" type="button" @click="toggleSuspend(cronjob)">
+                  {{ t('actions.yes') }}
+                </BfButton>
+                <BfButton size="sm" type="button" @click="confirming = null">{{ t('actions.no') }}</BfButton>
+              </span>
+              <template v-else>
+                <BfButton
+                  size="sm"
+                  type="button"
+                  :disabled="busy(cronjob)"
+                  class="bf-tip-bl"
+                  :data-bf-tip="t('jobs.runNow')"
+                  :aria-label="t('jobs.runNow')"
+                  @click="runNow(cronjob)"
+                >
+                  <BfIcon :path="mdiPlayCircleOutline" :size="14" />
+                </BfButton>
+                <BfButton
+                  size="sm"
+                  type="button"
+                  :disabled="busy(cronjob)"
+                  class="bf-tip-bl"
+                  :data-bf-tip="cronjob.suspended ? t('jobs.resume') : t('jobs.suspend')"
+                  :aria-label="cronjob.suspended ? t('jobs.resume') : t('jobs.suspend')"
+                  @click="toggleSuspend(cronjob)"
+                >
+                  <BfIcon :path="cronjob.suspended ? mdiPlayCircleOutline : mdiPauseCircleOutline" :size="14" />
+                  {{ cronjob.suspended ? t('jobs.resume') : t('jobs.suspend') }}
+                </BfButton>
+              </template>
+            </span>
           </summary>
 
           <ul class="runs bf-metric">
@@ -301,5 +374,19 @@ function formatDuration(seconds: number | null): string {
 }
 .reason {
   color: var(--bf-status-down);
+}
+.controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.confirm-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.confirm-text {
+  font-size: 0.74rem;
+  color: var(--bf-ink-secondary);
 }
 </style>

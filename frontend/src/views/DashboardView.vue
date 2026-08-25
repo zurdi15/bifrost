@@ -9,6 +9,7 @@ import ContainerCard from '@/components/ContainerCard.vue';
 import ExpandingSearch from '@/components/ExpandingSearch.vue';
 import ServicesSection from '@/components/ServicesSection.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
+import { useControlStore } from '@/stores/control';
 import { GROUP_MODES, useDashboardStore } from '@/stores/dashboard';
 import { useLiveStore } from '@/stores/live';
 import { useUiStore } from '@/stores/ui';
@@ -94,6 +95,7 @@ function alignRail(): void {
 const ui = useUiStore();
 const live = useLiveStore();
 const dash = useDashboardStore();
+const control = useControlStore();
 // Machines live in their own right-hand rail — node-UI cards AND endpoint
 // cards (an endpoint is a node too); every count and grid below is services
 // only.
@@ -227,6 +229,14 @@ const railHidden = computed(() => tab.value !== 'services');
           :placeholder="searchPlaceholder"
           :label="t('services.search')"
         />
+        <!-- The control plane's front door: a new service is a commit. -->
+        <RouterLink
+          v-if="tab === 'services' && control.enabled"
+          to="/services/new"
+          class="action new"
+        >
+          + {{ t('services.new') }}
+        </RouterLink>
 
         <!-- Floating option panels: anchored here so opening one never
              reflows the content below. Same chip language for both. -->
@@ -403,6 +413,15 @@ const railHidden = computed(() => tab.value !== 'services');
 /* A filter is applied while its panel is closed: keep the button lit. */
 .action.engaged {
   color: var(--bf-brand);
+  border-color: var(--bf-brand);
+  background: var(--bf-brand-tint);
+}
+.action.new {
+  text-decoration: none;
+  color: var(--bf-brand);
+  border-color: color-mix(in srgb, var(--bf-brand) 35%, transparent);
+}
+.action.new:hover {
   border-color: var(--bf-brand);
   background: var(--bf-brand-tint);
 }
