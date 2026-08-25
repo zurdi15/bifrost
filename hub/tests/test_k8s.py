@@ -524,3 +524,25 @@ def test_patch_cluster_api_url(client):
         f"/api/v1/k8s/clusters/{cluster_id}", json={"api_url": "https://10.0.0.7:6443/"}
     ).json()
     assert got["api_url"] == "https://10.0.0.7:6443"
+
+
+def test_manager_starts_sync_tasks_for_existing_clusters(client):
+    """Regression: 0.33.0 shadowed the per-cluster `_loop` task method with
+    the event-loop attribute and the hub could not start with a cluster in
+    the DB — the exact state of every deployment that had one."""
+    from app.bus import EventBus
+    from app.k8s.watcher import K8sManager
+
+    cluster_id = _seed_cluster_with_workload(None)
+
+    async def scenario() -> set[int]:
+        manager = K8sManager(EventBus())
+        await manager.start()
+        try:
+            manager.request_refresh()
+            await asyncio.sleep(0)
+            return set(manager._tasks)
+        finally:
+            await manager.stop()
+
+    assert asyncio.run(scenario()) == {cluster_id}

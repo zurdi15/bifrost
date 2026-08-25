@@ -278,10 +278,12 @@ class K8sManager:
         self._tasks: dict[int, asyncio.Task] = {}
         # Clusters already announced as stale: one k8s.stale per outage.
         self._stale: set[int] = set()
-        self._loop: asyncio.AbstractEventLoop | None = None
+        # The loop the manager runs on; request_refresh() hops onto it from
+        # request-handler threads. (Not `_loop`: that is the per-cluster task.)
+        self._event_loop: asyncio.AbstractEventLoop | None = None
 
     async def start(self) -> None:
-        self._loop = asyncio.get_running_loop()
+        self._event_loop = asyncio.get_running_loop()
         await self.refresh()
 
     async def refresh(self) -> None:
@@ -300,7 +302,7 @@ class K8sManager:
         """Reconcile soon. Called from sync request handlers, which FastAPI
         runs in a worker thread with no event loop of its own — so hand the
         task to the loop the manager started on, thread-safely."""
-        loop = self._loop
+        loop = self._event_loop
         if loop is None or loop.is_closed():
             return
         loop.call_soon_threadsafe(lambda: loop.create_task(self.refresh()))
