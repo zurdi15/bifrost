@@ -103,8 +103,9 @@ export const useLiveStore = defineStore('live', () => {
       disks.set(event.data.uuid as string, event.data.disks as DiskInfo[]);
     } else if (event.topic.startsWith('k8s.')) {
       k8sVersion.value += 1;
-      // Inventory changed: refresh the k8s services on the dashboard.
-      if (event.topic === 'k8s.synced') void snapshot();
+      // Inventory changed, or the cluster stopped answering (its cards
+      // degrade to unknown): refresh the k8s services on the dashboard.
+      if (event.topic === 'k8s.synced' || event.topic === 'k8s.stale') void snapshot();
     } else if (event.topic === 'bookmarks.updated') {
       bookmarksVersion.value += 1;
     } else if (event.topic.startsWith('tailnet.')) {

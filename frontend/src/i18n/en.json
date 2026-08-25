@@ -72,7 +72,8 @@
     "byNode": "node",
     "byState": "status",
     "running": "active",
-    "stopped": "inactive"
+    "stopped": "inactive",
+    "staleNotice": "{cluster} has not synced for a while — its cards show the last known inventory as unknown. {reason}"
   },
   "service": {
     "edit": "customize",
@@ -84,7 +85,11 @@
     "save": "save",
     "cancel": "cancel",
     "hidden": "hidden",
-    "showHidden": "{count} hidden"
+    "showHidden": "{count} hidden",
+    "stale": "stale — cluster not answering",
+    "staleReason": "stale · {reason}",
+    "inherits": "inherits: {value}",
+    "inheritHint": "Empty fields fall back to the bifrost.* labels on the workload ({keys})."
   },
   "nav": {
     "dashboard": "Dashboard",

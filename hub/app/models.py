@@ -148,6 +148,10 @@ class K8sCluster(Base):
     enabled: Mapped[bool] = mapped_column(default=True)
     status: Mapped[str | None]
     last_sync: Mapped[int | None]
+    # Discovered clusters: every address the API server might answer on, best
+    # first (resolved node name, agent-reported host IPs, WebSocket peer). The
+    # sync loop falls back through them when api_url stops connecting.
+    api_candidates_json: Mapped[str] = mapped_column(default="[]", server_default="[]")
 
 
 class K8sWorkload(Base):

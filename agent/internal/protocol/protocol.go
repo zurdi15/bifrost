@@ -138,6 +138,9 @@ type K8sDetected struct {
 	Version     string `json:"version"`
 	APIEndpoint string `json:"api_endpoint"`
 	Kubeconfig  string `json:"kubeconfig"`
+	// Host IPv4 addresses as the host sees them, kernel order: the hub probes
+	// them for the API server when the node name does not resolve there.
+	Addresses []string `json:"addresses,omitempty"`
 }
 
 // SpeedtestResult answers a hub-triggered speedtest request.
@@ -208,10 +211,10 @@ func NewSmart(ts int64, disks []SmartDisk) *Smart {
 	return &Smart{T: "smart", TS: ts, Disks: disks}
 }
 
-func NewK8sDetected(ts int64, distro, apiEndpoint, kubeconfig string) *K8sDetected {
+func NewK8sDetected(ts int64, distro, apiEndpoint, kubeconfig string, addresses []string) *K8sDetected {
 	return &K8sDetected{
 		T: "k8s_detected", TS: ts, Distro: distro,
-		APIEndpoint: apiEndpoint, Kubeconfig: kubeconfig,
+		APIEndpoint: apiEndpoint, Kubeconfig: kubeconfig, Addresses: addresses,
 	}
 }
 

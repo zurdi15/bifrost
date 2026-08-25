@@ -136,7 +136,7 @@ For containers running with `network_mode: host` the agent additionally inspects
 
 ### Kubernetes
 
-The agent recognizes k3s / kubeadm / k0s on the node and hands the hub a kubeconfig when it can read one. The hub then talks to the API server directly: **Ingresses** define service URLs, **Services** map workloads, **CronJobs** feed the Jobs view with run history. System namespaces (`kube-system`, `argocd`, `cert-manager`, …) are hidden by default; per-workload annotations (below) tune the rest.
+The agent recognizes k3s / kubeadm / k0s on the node and hands the hub a kubeconfig when it can read one, plus the addresses the host answers on; the hub picks the first it can reach (resolved node name, reported IPs, WebSocket peer) and falls back through the rest if the API ever stops connecting. Cards of a cluster that has not synced for a while turn grey (**unknown**) with a notice, instead of reporting stale replica counts as health. The hub then talks to the API server directly: **Ingresses** define service URLs, **Services** map workloads, **CronJobs** feed the Jobs view with run history. System namespaces (`kube-system`, `argocd`, `cert-manager`, …) are hidden by default; per-workload annotations (below) tune the rest.
 
 ### Route derivation (the zero-label philosophy)
 

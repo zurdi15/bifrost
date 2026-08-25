@@ -8,8 +8,11 @@ watch is a documented roadmap optimization.
 
 import asyncio
 import contextlib
+import json
 import logging
+from urllib.parse import urlsplit, urlunsplit
 
+import httpx
 from sqlalchemy import delete, select
 
 from app.bus import EventBus
@@ -17,6 +20,7 @@ from app.config import settings
 from app.db import session_scope
 from app.k8s import mapper
 from app.k8s.client import K8sClient
+from app.k8s.discovery import resolve_node_name
 from app.models import (
     K8sCluster,
     K8sCronJob,
@@ -25,6 +29,7 @@ from app.models import (
     K8sPod,
     K8sService,
     K8sWorkload,
+    Node,
     now_ts,
 )
 
@@ -32,6 +37,66 @@ logger = logging.getLogger("bifrost.k8s")
 
 SYNC_INTERVAL_S = 30
 JOB_RUNS_KEPT_PER_CRONJOB = 50
+# No successful sync for this long and the inventory is a snapshot from
+# before the outage: cards degrade to "unknown" instead of reporting the last
+# replica counts as live health.
+STALE_AFTER_S = 4 * SYNC_INTERVAL_S
+PROBE_TIMEOUT_S = 2.0
+
+
+def is_stale(cluster: K8sCluster) -> bool:
+    return cluster.last_sync is None or now_ts() - cluster.last_sync > STALE_AFTER_S
+
+
+def is_connect_error(exc: BaseException) -> bool:
+    return isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout, OSError))
+
+
+async def _reachable(host: str, port: int) -> bool:
+    try:
+        _, writer = await asyncio.wait_for(asyncio.open_connection(host, port), PROBE_TIMEOUT_S)
+    except (OSError, TimeoutError):
+        return False
+    writer.close()
+    with contextlib.suppress(Exception):
+        await writer.wait_closed()
+    return True
+
+
+async def heal_api_url(cluster_id: int) -> str | None:
+    """A discovered cluster whose api_url stopped connecting: re-resolve the
+    node name and probe the other known candidates, switching to the first
+    that answers on the API port. Returns the new URL, None when nothing else
+    is reachable (or the cluster was configured by hand)."""
+    with session_scope() as session:
+        cluster = session.get(K8sCluster, cluster_id)
+        if cluster is None or cluster.source != "discovered" or not cluster.api_url:
+            return None
+        node = (
+            session.get(Node, cluster.discovered_node_id)
+            if cluster.discovered_node_id is not None
+            else None
+        )
+        node_name = node.name if node is not None else None
+        stored = json.loads(cluster.api_candidates_json or "[]")
+        current = cluster.api_url
+    parts = urlsplit(current)
+    port = parts.port or (443 if parts.scheme == "https" else 80)
+    fresh = resolve_node_name(node_name) if node_name else None
+    for host in dict.fromkeys(a for a in (fresh, *stored) if a):
+        if host == parts.hostname or not await _reachable(host, port):
+            continue
+        netloc = f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
+        new_url = urlunsplit((parts.scheme, netloc, parts.path, parts.query, parts.fragment))
+        with session_scope() as session:
+            cluster = session.get(K8sCluster, cluster_id)
+            if cluster is not None:
+                cluster.api_url = new_url
+        logger.info(
+            "cluster %s: API unreachable at %s, switched to %s", cluster_id, parts.hostname, host
+        )
+        return new_url
+    return None
 
 WORKLOAD_PATHS = {
     "deployment": "/apis/apps/v1/deployments",
@@ -190,11 +255,15 @@ async def sync_cluster_once(cluster_id: int, client: K8sClient, bus: EventBus) -
                 session.execute(delete(K8sJobRun).where(K8sJobRun.id.in_(stale_ids)))
 
         cluster = session.get(K8sCluster, cluster_id)
+        recovered = False
         if cluster is not None:
+            # First good sync after an outage: the UI holds cards flagged
+            # stale, so it must refresh even if nothing in the inventory moved.
+            recovered = cluster.status != "ok"
             cluster.status = "ok"
             cluster.last_sync = now_ts()
 
-    if inventory_changed:
+    if inventory_changed or recovered:
         bus.publish("k8s.synced", {"cluster_id": cluster_id})
     for run in new_runs:
         bus.publish("k8s.cronjob.run", run)
@@ -207,8 +276,12 @@ class K8sManager:
     def __init__(self, bus: EventBus) -> None:
         self._bus = bus
         self._tasks: dict[int, asyncio.Task] = {}
+        # Clusters already announced as stale: one k8s.stale per outage.
+        self._stale: set[int] = set()
+        self._loop: asyncio.AbstractEventLoop | None = None
 
     async def start(self) -> None:
+        self._loop = asyncio.get_running_loop()
         await self.refresh()
 
     async def refresh(self) -> None:
@@ -224,7 +297,13 @@ class K8sManager:
             self._tasks.pop(cluster_id).cancel()
 
     def request_refresh(self) -> None:
-        asyncio.get_running_loop().create_task(self.refresh())
+        """Reconcile soon. Called from sync request handlers, which FastAPI
+        runs in a worker thread with no event loop of its own — so hand the
+        task to the loop the manager started on, thread-safely."""
+        loop = self._loop
+        if loop is None or loop.is_closed():
+            return
+        loop.call_soon_threadsafe(lambda: loop.create_task(self.refresh()))
 
     async def stop(self) -> None:
         for task in self._tasks.values():
@@ -237,6 +316,7 @@ class K8sManager:
     async def _loop(self, cluster_id: int) -> None:
         while True:
             client: K8sClient | None = None
+            healed = False
             try:
                 with session_scope() as session:
                     cluster = session.get(K8sCluster, cluster_id)
@@ -246,15 +326,26 @@ class K8sManager:
                         cluster, cert_dir=settings.data_dir / "k8s" / str(cluster_id)
                     )
                 await sync_cluster_once(cluster_id, client, self._bus)
+                self._stale.discard(cluster_id)
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
                 logger.warning("cluster %s sync failed: %s", cluster_id, exc)
+                error = f"error: {str(exc)[:200]}"
+                stale = False
                 with session_scope() as session:
                     cluster = session.get(K8sCluster, cluster_id)
                     if cluster is not None:
-                        cluster.status = f"error: {str(exc)[:200]}"
+                        cluster.status = error
+                        stale = is_stale(cluster)
+                if stale and cluster_id not in self._stale:
+                    self._stale.add(cluster_id)
+                    self._bus.publish("k8s.stale", {"cluster_id": cluster_id, "error": error})
+                if is_connect_error(exc):
+                    healed = await heal_api_url(cluster_id) is not None
             finally:
                 if client is not None:
                     await client.close()
+            if healed:
+                continue  # retry right away on the address that answered
             await asyncio.sleep(SYNC_INTERVAL_S)

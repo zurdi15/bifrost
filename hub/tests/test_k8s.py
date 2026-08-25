@@ -379,3 +379,148 @@ def test_node_api_address(monkeypatch):
 
     monkeypatch.setattr(discovery.socket, "gethostbyname", boom)
     assert discovery.node_api_address("gg", "10.0.0.5") == "10.0.0.5"
+
+
+def _seed_cluster_with_workload(last_sync: int | None, status: str = "ok") -> int:
+    from app.db import session_scope
+    from app.models import K8sCluster, K8sWorkload
+
+    with session_scope() as session:
+        cluster = K8sCluster(
+            name="k3s@stale", source="discovered", api_url="https://10.0.0.9:6443",
+            status=status, last_sync=last_sync, api_candidates_json='["10.0.0.9"]',
+        )
+        session.add(cluster)
+        session.flush()
+        session.add(
+            K8sWorkload(
+                cluster_id=cluster.id, kind="deployment", namespace="apps", name="romm",
+                replicas_desired=1, replicas_ready=0, images_json='["romm:1"]',
+                labels_json="{}", meta_json='{"icon": "https://x/romm.svg"}',
+                updated_at=1, cpu_millis=None, mem_bytes=None,
+            )
+        )
+        return cluster.id
+
+
+def test_stale_cluster_cards_read_unknown_not_unhealthy(client):
+    from app.k8s.watcher import STALE_AFTER_S
+    from app.models import now_ts
+
+    # A cluster that stopped answering: its last replica counts say
+    # "0/1 ready", but that is a snapshot, not health → unknown + flagged.
+    _seed_cluster_with_workload(now_ts() - STALE_AFTER_S - 5, status="error: boom")
+    cards = client.get("/api/v1/snapshot").json()["service_cards"]
+    card = next(c for c in cards if c["name"] == "romm")
+    assert card["state"] == "unknown" and card["health"] is None
+    assert card["stale"] is True and card["stale_reason"] == "error: boom"
+    # The annotation meta is exposed apart from the merged meta.
+    assert card["label_meta"] == {"icon": "https://x/romm.svg"}
+    assert client.get("/api/v1/k8s/clusters").json()[0]["stale"] is True
+
+
+def test_fresh_cluster_cards_keep_health(client):
+    from app.models import now_ts
+
+    _seed_cluster_with_workload(now_ts())
+    cards = client.get("/api/v1/snapshot").json()["service_cards"]
+    card = next(c for c in cards if c["name"] == "romm")
+    assert card["state"] == "running" and card["health"] == "unhealthy"
+    assert card["stale"] is False
+
+
+def test_api_candidates_prefer_name_then_reported_then_peer(monkeypatch):
+    from app.k8s import discovery
+
+    monkeypatch.setattr(discovery.socket, "gethostbyname", lambda n: "100.64.0.9")
+    assert discovery.api_candidates("gg", "172.20.0.1", ["192.168.1.5", "172.17.0.1"]) == [
+        "100.64.0.9",
+        "192.168.1.5",
+        "172.17.0.1",
+        "172.20.0.1",
+    ]
+
+    def boom(_name):
+        raise OSError("no dns")
+
+    # No DNS: the agent's own addresses beat the NAT-mangled peer, loopback
+    # entries are dropped and duplicates collapse.
+    monkeypatch.setattr(discovery.socket, "gethostbyname", boom)
+    reported = ["127.0.0.1", "192.168.1.5", "192.168.1.5"]
+    assert discovery.api_candidates("gg", "172.20.0.1", reported) == [
+        "192.168.1.5",
+        "172.20.0.1",
+    ]
+    assert discovery.node_api_address("gg", "172.20.0.1", ["192.168.1.5"]) == "192.168.1.5"
+
+
+def test_k8s_detected_stores_candidates(client, monkeypatch):
+    from app.k8s import discovery
+
+    def boom(_name):
+        raise OSError("no dns")
+
+    monkeypatch.setattr(discovery.socket, "gethostbyname", boom)
+    with client.websocket_connect("/api/ws/agent", headers=agent_headers()) as ws:
+        ws.send_text(hello_frame(hostname="mimir"))
+        ws.receive_text()
+        ws.send_text(
+            json.dumps(
+                {
+                    "t": "k8s_detected",
+                    "seq": 1,
+                    "ts": int(time.time()),
+                    "distro": "k3s",
+                    "api_endpoint": "https://127.0.0.1:6443",
+                    "kubeconfig": KUBECONFIG,
+                    "addresses": ["192.168.1.5", "172.17.0.1"],
+                }
+            )
+        )
+        clusters = wait_for(lambda: client.get("/api/v1/k8s/clusters").json() or None)
+    cluster = clusters[0]
+    # The agent-reported address wins over the peer when the name does not
+    # resolve, and every candidate is kept for the sync loop to fall back on.
+    assert cluster["api_url"] == "https://192.168.1.5:6443"
+    assert cluster["api_candidates"][:2] == ["192.168.1.5", "172.17.0.1"]
+
+
+def test_heal_api_url_switches_to_a_candidate_that_answers(client, monkeypatch):
+    from app.db import session_scope
+    from app.k8s import discovery, watcher
+    from app.models import K8sCluster
+
+    async def scenario() -> tuple[str | None, int]:
+        server = await asyncio.start_server(lambda r, w: w.close(), "127.0.0.1", 0)
+        port = server.sockets[0].getsockname()[1]
+        with session_scope() as session:
+            cluster = K8sCluster(
+                name="k3s@heal", source="discovered", status="error: nope",
+                # Nothing listens on the first two; the third is our server.
+                api_url=f"https://192.0.2.1:{port}",
+                api_candidates_json=json.dumps(["192.0.2.1", "192.0.2.2", "127.0.0.1"]),
+            )
+            session.add(cluster)
+            session.flush()
+            cluster_id = cluster.id
+        try:
+            return await watcher.heal_api_url(cluster_id), port
+        finally:
+            server.close()
+            await server.wait_closed()
+
+    monkeypatch.setattr(watcher, "PROBE_TIMEOUT_S", 0.3)
+    monkeypatch.setattr(discovery.socket, "gethostbyname", lambda n: "127.0.0.1")
+    new_url, port = asyncio.run(scenario())
+    assert new_url == f"https://127.0.0.1:{port}"
+    assert client.get("/api/v1/k8s/clusters").json()[0]["api_url"] == new_url
+
+
+def test_patch_cluster_api_url(client):
+    cluster_id = _seed_cluster_with_workload(None)
+    bad = client.patch(f"/api/v1/k8s/clusters/{cluster_id}", json={"api_url": "nope"})
+    assert bad.status_code == 422
+    got = client.patch(
+        f"/api/v1/k8s/clusters/{cluster_id}", json={"api_url": "https://10.0.0.7:6443/"}
+    ).json()
+    assert got["api_url"] == "https://10.0.0.7:6443"

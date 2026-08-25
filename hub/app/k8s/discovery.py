@@ -1,5 +1,6 @@
 """Auto-registration of clusters reported by agents via k8s_detected."""
 
+import json
 import logging
 import socket
 
@@ -13,20 +14,40 @@ from app.models import K8sCluster, Node
 logger = logging.getLogger("bifrost.k8s")
 
 
-def node_api_address(node_name: str, peer_address: str) -> str:
-    """Address to substitute for a localhost API server URL.
-
-    Prefer resolving the node's name: the WebSocket peer address is mangled to
-    a docker bridge gateway IP when the hub's published port goes through the
-    userland proxy, and an API URL pointing at the hub's own bridge is
-    unreachable. Fall back to the peer address when the name doesn't resolve."""
+def resolve_node_name(node_name: str) -> str | None:
+    """The node's name as seen from the hub, or None when it does not resolve
+    (or resolves to loopback — a hosts-file artifact, never a route)."""
     try:
         addr = socket.gethostbyname(node_name)
-        if not addr.startswith("127."):
-            return addr
     except OSError:
-        pass
-    return peer_address
+        return None
+    return None if addr.startswith("127.") else addr
+
+
+def api_candidates(
+    node_name: str, peer_address: str, reported: list[str] | None = None
+) -> list[str]:
+    """Addresses a discovered API server may answer on, best first.
+
+    The resolved node name goes first: a DNS/MagicDNS route survives address
+    changes. Then the host IPs the agent reported from its own network
+    namespace. The WebSocket peer address comes last — when the hub's
+    published port goes through Docker's userland proxy it is the hub's own
+    bridge gateway, which nothing outside that bridge can reach."""
+    out: list[str] = []
+    for addr in (resolve_node_name(node_name), *(reported or []), peer_address):
+        if addr and not addr.startswith("127.") and addr not in out:
+            out.append(addr)
+    return out
+
+
+def node_api_address(
+    node_name: str, peer_address: str, reported: list[str] | None = None
+) -> str:
+    """Address to substitute for a localhost API server URL: the best of
+    api_candidates(), the peer address when there is nothing better."""
+    candidates = api_candidates(node_name, peer_address, reported)
+    return candidates[0] if candidates else peer_address
 
 
 def register_discovered_cluster(
@@ -38,7 +59,8 @@ def register_discovered_cluster(
     localhost API server URL is rewritten to the address the agent connected
     from. Without one, the row waits for credentials from the UI."""
     name = f"{msg.distro or 'k8s'}@{node.name}"
-    node_address = node_api_address(node.name, node_address)
+    candidates = api_candidates(node.name, node_address, msg.addresses)
+    node_address = candidates[0] if candidates else node_address
     cluster = session.scalar(
         select(K8sCluster).where(
             K8sCluster.source == "discovered", K8sCluster.discovered_node_id == node.id
@@ -67,5 +89,6 @@ def register_discovered_cluster(
             logger.warning("discovered kubeconfig from %s unparseable: %s", node.name, exc)
     if api_url:
         cluster.api_url = rewrite_localhost(api_url, node_address)
+    cluster.api_candidates_json = json.dumps(candidates)
     session.flush()
     return cluster, created

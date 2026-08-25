@@ -42,6 +42,16 @@ const filtered = computed(() =>
   ),
 );
 
+// Clusters whose inventory stopped syncing: one notice per cluster, above
+// the grids, so grey cards read as "hub can't see it", not "service is off".
+const staleClusters = computed(() => {
+  const map = new Map<string, string>();
+  for (const card of live.serviceCards) {
+    if (card.stale && !map.has(card.node_name)) map.set(card.node_name, card.stale_reason ?? '');
+  }
+  return [...map.entries()].map(([cluster, reason]) => ({ cluster, reason }));
+});
+
 // node name → its UI link, for the by-node bucket headers.
 const nodeUiUrls = computed(() => {
   const map = new Map<string, string>();
@@ -120,6 +130,11 @@ const groups = computed<Bucket[]>(() => {
       {{ t('services.noMatches') }}
     </p>
 
+    <p v-for="item in staleClusters" :key="item.cluster" class="stale-notice" role="status">
+      <span class="stale-dot" aria-hidden="true" />
+      {{ t('services.staleNotice', { cluster: item.cluster, reason: item.reason }) }}
+    </p>
+
     <div v-for="(bucket, gi) in groups" :key="bucket.key || '_'" class="group">
       <h3 v-if="bucket.label" class="group-title">
         {{ bucket.label }}
@@ -176,6 +191,25 @@ const groups = computed<Bucket[]>(() => {
 .empty {
   color: var(--bf-ink-muted);
   font-size: 0.85rem;
+}
+.stale-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.8rem;
+  color: var(--bf-ink);
+  background: var(--bf-status-warn-tint);
+  border: 1px solid var(--bf-status-warn);
+  border-radius: var(--bf-radius-ctl);
+}
+.stale-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--bf-status-warn);
 }
 /* Breathing room between a group and the next (incl. the ungrouped tail). */
 .group + .group {

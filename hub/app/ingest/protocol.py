@@ -153,6 +153,10 @@ class K8sDetected(_Msg):
     version: str = ""
     api_endpoint: str = ""
     kubeconfig: str = ""  # content, when readable
+    # Host IPv4 addresses as the host itself sees them (read from HOST_PROC),
+    # kernel order. Discovery probes them when the node name does not resolve
+    # from the hub — the WebSocket peer address is not reliable for that.
+    addresses: StrList = []
 
 
 class Heartbeat(_Msg):

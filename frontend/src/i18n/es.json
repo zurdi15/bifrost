@@ -72,7 +72,8 @@
     "byNode": "nodo",
     "byState": "estado",
     "running": "activos",
-    "stopped": "inactivos"
+    "stopped": "inactivos",
+    "staleNotice": "{cluster} lleva un rato sin sincronizar: sus tarjetas muestran el último inventario conocido como desconocido. {reason}"
   },
   "service": {
     "edit": "personalizar",
@@ -84,7 +85,11 @@
     "save": "guardar",
     "cancel": "cancelar",
     "hidden": "oculto",
-    "showHidden": "{count} ocultos"
+    "showHidden": "{count} ocultos",
+    "stale": "obsoleto — el cluster no responde",
+    "staleReason": "obsoleto · {reason}",
+    "inherits": "hereda: {value}",
+    "inheritHint": "Los campos vacíos heredan las etiquetas bifrost.* del workload ({keys})."
   },
   "nav": {
     "dashboard": "Dashboard",

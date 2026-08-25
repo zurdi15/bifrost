@@ -55,7 +55,7 @@ of the agent process) and a `ts` (epoch seconds).
 | a→h | `containers_full` | full container list | on connect + reconcile (phase 2) |
 | a→h | `container_event` | start/die/health_status | real time (phase 2) |
 | a→h | `smart` | per-disk parsed smartctl | every `smart_interval_s` (phase 4) |
-| a→h | `k8s_detected` | distro, api endpoint, kubeconfig? | on start + on change (phase 5) |
+| a→h | `k8s_detected` | distro, api endpoint, kubeconfig?, addresses (host IPv4s, kernel order) | on start + on change (phase 5) |
 | a→h | `heartbeat` | `{}` | every 15s |
 | h→a | `ack` | `{upto_seq}` | every ~10 data messages |
 | h→a | `config` | new intervals | on change from UI |

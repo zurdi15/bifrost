@@ -51,8 +51,10 @@ host whose agent is still running re-enrolls right after as a brand-new node.
 ### Kubernetes (phase 5)
 
 Agents *detect* clusters on their node (k3s/kubeadm/k0s kubeconfig markers, port 6443) and
-report `k8s_detected`; the hub auto-registers the cluster, rewriting a localhost API server
-URL to the node address seen on the agent's WebSocket connection. The hub — not the agents —
+report `k8s_detected` (with the host's own addresses); the hub auto-registers the cluster,
+rewriting a localhost API server URL to the first reachable candidate — resolved node name,
+agent-reported IPs, WebSocket peer — and falls back through the rest when the API stops
+answering (see docs/k8s.md). The hub — not the agents —
 runs one watcher per cluster (httpx streaming watch + full relist every 5min) over
 read-only RBAC. Manually-added clusters (kubeconfig mount or url+token+ca) are equally
 supported for clusters with no agent.

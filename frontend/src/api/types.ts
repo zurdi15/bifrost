@@ -63,6 +63,13 @@ export interface ContainerInfo {
   source?: 'docker' | 'k8s' | 'endpoint' | 'node';
   /** Newer semver tag available upstream, when the update watch found one. */
   update?: string | null;
+  /** What the bifrost.* labels/annotations say — an empty override field
+   * falls back to these, so the editor can show which values are inherited. */
+  label_meta?: ContainerMeta;
+  /** k8s: the cluster has not synced for a while, so state is a stale
+   * snapshot (rendered as unknown), not live health. */
+  stale?: boolean;
+  stale_reason?: string | null;
 }
 
 export interface BookmarkInfo {

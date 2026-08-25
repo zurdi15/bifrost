@@ -67,6 +67,24 @@ describe('icon store', () => {
     vi.useRealTimers();
   });
 
+  it('reports a miss only once every candidate answered null', async () => {
+    vi.useFakeTimers();
+    const store = useIconStore();
+    const nolink = { name: 'myapp', image: 'ghcr.io/me/myapp:1' };
+    expect(store.isMiss(nolink)).toBe(false); // not asked yet
+    vi.mocked(api.resolveIcons).mockResolvedValue({ myapp: null });
+    store.ensure(nolink);
+    await vi.runAllTimersAsync();
+    expect(store.isMiss(nolink)).toBe(true);
+    // A hit on any candidate is not a miss.
+    vi.mocked(api.resolveIcons).mockResolvedValue({ romm: 'https://cdn.example/romm.svg' });
+    const romm = { name: 'romm', image: null };
+    store.ensure(romm);
+    await vi.runAllTimersAsync();
+    expect(store.isMiss(romm)).toBe(false);
+    vi.useRealTimers();
+  });
+
   it('leaves names unset on failure so they retry later', async () => {
     vi.useFakeTimers();
     const store = useIconStore();

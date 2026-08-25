@@ -46,5 +46,11 @@ export const useIconStore = defineStore('icons', () => {
     return null;
   }
 
-  return { resolved, ensure, iconFor, flush };
+  /** Every candidate answered, none matched: the index has nothing for this
+   * service (as opposed to "not asked yet"), so a fallback may take over. */
+  function isMiss(subject: IconSubject): boolean {
+    return iconCandidates(subject).every((name) => resolved.get(name) === null);
+  }
+
+  return { resolved, ensure, iconFor, isMiss, flush };
 });

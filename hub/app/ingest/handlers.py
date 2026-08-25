@@ -126,7 +126,8 @@ def serialize_container(
 ) -> dict:
     from app.updates import watcher as updates
 
-    meta = merge_override(json.loads(container.bifrost_meta_json or "{}"), override)
+    label_meta = json.loads(container.bifrost_meta_json or "{}")
+    meta = merge_override(dict(label_meta), override)
     derived = derive_url(container, meta, settings.service_domain)
     if derived:
         meta["url"] = derived
@@ -139,6 +140,9 @@ def serialize_container(
         "health": container.health,
         "ports": json.loads(container.ports_json or "[]"),
         "meta": meta,
+        # What the bifrost.* labels say, so the UI can tell inherited values
+        # (which an empty override field falls back to) from custom ones.
+        "label_meta": label_meta,
         "started_at": container.started_at,
         "cpu_pct": container.cpu_pct,
         "mem_pct": container.mem_pct,

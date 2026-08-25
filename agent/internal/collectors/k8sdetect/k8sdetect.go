@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"os"
 	"regexp"
+	"strings"
 
 	"github.com/zurdi15/bifrost/agent/internal/protocol"
 )
@@ -30,7 +31,10 @@ type Detection struct {
 	Distro      string
 	APIEndpoint string
 	Kubeconfig  string
-	Hash        string
+	// The host's own IPv4 addresses (see hostAddresses): the kubeconfig says
+	// 127.0.0.1, and the hub has to reach the API server from elsewhere.
+	Addresses []string
+	Hash      string
 }
 
 // Detect scans the host rootfs for cluster markers. Returns nil when no
@@ -51,7 +55,11 @@ func Detect(hostRoot string) *Detection {
 				detection.APIEndpoint = match[1]
 			}
 		}
-		sum := sha256.Sum256([]byte(detection.Distro + detection.APIEndpoint + detection.Kubeconfig))
+		detection.Addresses = hostAddresses(os.Getenv("HOST_PROC"))
+		// Addresses are part of the fingerprint: a host that moves network
+		// (DHCP, new tailnet IP) re-announces so the hub's candidates follow.
+		sum := sha256.Sum256([]byte(detection.Distro + detection.APIEndpoint +
+			detection.Kubeconfig + strings.Join(detection.Addresses, ",")))
 		detection.Hash = hex.EncodeToString(sum[:])
 		return detection
 	}
@@ -59,5 +67,5 @@ func Detect(hostRoot string) *Detection {
 }
 
 func (d *Detection) Message(ts int64) *protocol.K8sDetected {
-	return protocol.NewK8sDetected(ts, d.Distro, d.APIEndpoint, d.Kubeconfig)
+	return protocol.NewK8sDetected(ts, d.Distro, d.APIEndpoint, d.Kubeconfig, d.Addresses)
 }

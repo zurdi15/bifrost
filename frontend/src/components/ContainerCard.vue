@@ -25,6 +25,8 @@ const ui = useUiStore();
 
 // Container state/health → the shared node-status visual language.
 const status = computed(() => {
+  // A cluster the hub cannot reach: whatever the card says is a snapshot.
+  if (props.container.stale) return 'unknown';
   if (props.container.health === 'unhealthy') return 'degraded';
   switch (props.container.state) {
     case 'running':
@@ -34,6 +36,8 @@ const status = computed(() => {
       return 'pending';
     case 'paused':
       return 'disabled';
+    case 'unknown':
+      return 'unknown';
     default:
       return 'offline';
   }
@@ -47,6 +51,7 @@ const tone = computed(
         degraded: 'degraded',
         pending: 'warn',
         disabled: 'unknown',
+        unknown: 'unknown',
         offline: 'down',
       } as const
     )[status.value] ?? 'unknown'),
@@ -57,9 +62,16 @@ const shortImage = computed(() => {
   return image.split('/').pop()?.split('@')[0] ?? image;
 });
 
-const stateLabel = computed(() =>
-  props.container.health === 'unhealthy' ? 'unhealthy' : (props.container.state ?? 'unknown'),
-);
+const stateLabel = computed(() => {
+  if (props.container.stale) {
+    return props.container.stale_reason
+      ? t('service.staleReason', { reason: props.container.stale_reason })
+      : t('service.stale');
+  }
+  return props.container.health === 'unhealthy'
+    ? 'unhealthy'
+    : (props.container.state ?? 'unknown');
+});
 
 // Live usage line: pct for docker, millicores for k8s, bytes for both.
 const usage = computed(() => {
@@ -131,8 +143,16 @@ watchEffect(() => {
 const autoIcon = computed(() =>
   props.container.meta.icon ? null : icons.iconFor(props.container),
 );
+// Index miss and the service has a URL → its own favicon, via the hub.
+const faviconUrl = computed(() =>
+  !props.container.meta.icon && props.container.meta.url && icons.isMiss(props.container)
+    ? `/api/v1/icons/service/${encodeURIComponent(props.container.id)}`
+    : null,
+);
 const autoIconBroken = ref(false);
+const faviconBroken = ref(false);
 const metaIconBroken = ref(false);
+watch(faviconUrl, () => (faviconBroken.value = false));
 watch(
   () => props.container.meta.icon,
   () => (metaIconBroken.value = false),
@@ -143,6 +163,18 @@ watch(autoIcon, () => (autoIconBroken.value = false));
 const editing = ref(false);
 const busy = ref(false);
 const form = reactive({ name: '', icon: '', url: '', group: '', hide: false });
+// Values the bifrost.* labels/annotations set: an empty field inherits them,
+// so the editor says so instead of silently reverting on save.
+const inherited = computed(() => props.container.label_meta ?? {});
+const inheritedKeys = computed(() =>
+  (['name', 'icon', 'url', 'group', 'hide'] as const).filter(
+    (key) => inherited.value[key] !== undefined && inherited.value[key] !== '',
+  ),
+);
+const placeholderFor = (key: 'name' | 'icon' | 'url' | 'group'): string =>
+  inherited.value[key]
+    ? t('service.inherits', { value: inherited.value[key] })
+    : t(`service.${key}`);
 
 function openEdit(eventArg: Event): void {
   eventArg.preventDefault();
@@ -191,14 +223,17 @@ async function save(): Promise<void> {
       :style="rackStyle"
     >
       <form v-if="editing" class="edit-form" @submit.prevent="save" @click.stop>
-        <input v-model="form.name" class="field" :placeholder="t('service.name')" />
-        <input v-model="form.icon" class="field bf-metric" :placeholder="t('service.icon')" />
-        <input v-model="form.url" class="field bf-metric" :placeholder="t('service.url')" />
-        <input v-model="form.group" class="field" :placeholder="t('service.group')" />
+        <input v-model="form.name" class="field" :placeholder="placeholderFor('name')" />
+        <input v-model="form.icon" class="field bf-metric" :placeholder="placeholderFor('icon')" />
+        <input v-model="form.url" class="field bf-metric" :placeholder="placeholderFor('url')" />
+        <input v-model="form.group" class="field" :placeholder="placeholderFor('group')" />
         <label class="hide-row">
           <input v-model="form.hide" type="checkbox" />
           {{ t('service.hide') }}
         </label>
+        <p v-if="inheritedKeys.length > 0" class="inherit-hint">
+          {{ t('service.inheritHint', { keys: inheritedKeys.join(', ') }) }}
+        </p>
         <span class="edit-actions">
           <BfButton size="sm" variant="ghost" type="button" @click="editing = false">
             {{ t('service.cancel') }}
@@ -250,6 +285,9 @@ async function save(): Promise<void> {
           </span>
           <span v-else-if="autoIcon && !autoIconBroken" class="icon">
             <img :src="autoIcon" alt="" loading="lazy" @error="autoIconBroken = true" />
+          </span>
+          <span v-else-if="faviconUrl && !faviconBroken" class="icon">
+            <img :src="faviconUrl" alt="" loading="lazy" @error="faviconBroken = true" />
           </span>
           <div class="id">
             <span class="name" :data-bf-tip="container.name">
@@ -560,6 +598,12 @@ async function save(): Promise<void> {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
+}
+.inherit-hint {
+  margin: 0;
+  font-size: 0.7rem;
+  line-height: 1.35;
+  color: var(--bf-ink-muted);
 }
 .field {
   font: inherit;

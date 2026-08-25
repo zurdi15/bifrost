@@ -11,9 +11,19 @@ kubeconfigs at `/etc/rancher/k3s/k3s.yaml` (k3s), `/etc/kubernetes/admin.conf` (
 with distro, version, API endpoint and — when readable — the kubeconfig content.
 
 The hub then creates the cluster as *discovered*: if a kubeconfig arrived, it rewrites
-`server: https://127.0.0.1:6443` to the node address seen on the agent's WebSocket
-connection and starts watching immediately. Otherwise the UI shows "cluster detected on
-<node> — add credentials". If TLS verification fails because the reachable IP is not in
+`server: https://127.0.0.1:6443` to an address it can actually reach and starts watching
+immediately. The candidates, best first: the node's name as the hub resolves it (a
+DNS/MagicDNS route survives address changes), the host IPv4 addresses the agent reports in
+`k8s_detected` (read from the host network namespace under `HOST_PROC`), and last the
+WebSocket peer address — which, when the hub's published port goes through Docker's
+userland proxy, is the hub's own bridge gateway and reachable from nowhere else. The whole
+list is kept on the cluster (`api_candidates`); if the API stops connecting, the sync loop
+re-resolves the name, probes the other candidates and switches to the first that answers.
+`PATCH /api/v1/k8s/clusters/{id}` with `api_url` is the manual override.
+
+While a cluster has not synced for a couple of minutes its cards degrade to **unknown**
+(grey) and the dashboard says so — the last replica counts are a snapshot from before the
+outage, not health. Otherwise the UI shows "cluster detected on <node> — add credentials". If TLS verification fails because the reachable IP is not in
 the API server cert SANs (typical with Tailscale IPs), the UI explains k3s `tls-san` and
 offers a per-cluster `insecure_skip_verify` toggle.
 

@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_session
+from app.k8s.watcher import is_stale
 from app.models import (
     K8sCluster,
     K8sCronJob,
@@ -34,6 +35,8 @@ def _cluster_to_dict(cluster: K8sCluster) -> dict:
         "enabled": cluster.enabled,
         "status": cluster.status,
         "last_sync": cluster.last_sync,
+        "api_candidates": json.loads(cluster.api_candidates_json or "[]"),
+        "stale": is_stale(cluster),
     }
 
 
@@ -83,6 +86,9 @@ class ClusterPatch(BaseModel):
     enabled: bool | None = None
     insecure_skip_verify: bool | None = None
     token: str | None = None
+    # Escape hatch when discovery guessed a wrong address and no candidate
+    # answers; the sync loop still self-heals from the candidate list.
+    api_url: str | None = None
 
 
 @router.patch("/clusters/{cluster_id}")
@@ -99,6 +105,11 @@ def patch_cluster(
         value = getattr(body, field)
         if value is not None:
             setattr(cluster, field, value)
+    if body.api_url is not None:
+        api_url = body.api_url.strip().rstrip("/")
+        if not api_url.startswith(("http://", "https://")):
+            raise HTTPException(status_code=422, detail="api_url must be http(s)://host:port")
+        cluster.api_url = api_url
     session.flush()
     _refresh_manager(request)
     return _cluster_to_dict(cluster)
@@ -162,8 +173,10 @@ def k8s_services_list(session: Session) -> list[dict]:
         )
     }
     services = []
+    stale_clusters = {cluster.id: is_stale(cluster) for _, cluster in rows}
     for workload, cluster in rows:
-        meta = json.loads(workload.meta_json or "{}")
+        label_meta = json.loads(workload.meta_json or "{}")
+        meta = dict(label_meta)
         if workload.namespace in SYSTEM_NAMESPACES and not meta:
             continue
         if workload.kind != "deployment" and not meta:
@@ -187,6 +200,10 @@ def k8s_services_list(session: Session) -> list[dict]:
             state, health = "running", None
         else:
             state, health = "running", "unhealthy"
+        stale = stale_clusters[cluster.id]
+        if stale:
+            # Replica counts from before the outage are not health.
+            state, health = "unknown", None
         images = json.loads(workload.images_json or "[]")
         services.append(
             {
@@ -195,8 +212,11 @@ def k8s_services_list(session: Session) -> list[dict]:
                 "image": images[0] if images else None,
                 "state": state,
                 "health": health,
+                "stale": stale,
+                "stale_reason": cluster.status if stale else None,
                 "ports": [],
                 "meta": meta,
+                "label_meta": label_meta,
                 "started_at": None,
                 "cpu_millis": workload.cpu_millis,
                 "mem_bytes": workload.mem_bytes,
