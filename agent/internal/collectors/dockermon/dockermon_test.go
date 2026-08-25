@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 )
 
@@ -148,5 +149,41 @@ func TestListFetchesExposedPortsForHostNetwork(t *testing.T) {
 	// EXPOSE'd ports stand in for published ones — the app listens on the host.
 	if len(zerobyte.Ports) != 2 || zerobyte.Ports[0] != "4096/tcp" {
 		t.Fatalf("exposed ports wrong: %v", zerobyte.Ports)
+	}
+}
+
+func TestListReportsImageDigestOnce(t *testing.T) {
+	var inspects int32
+	mux := http.NewServeMux()
+	mux.HandleFunc("/containers/json", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`[{"Id":"c1","Names":["/romm"],"Image":"rommapp/romm:latest",` +
+			`"ImageID":"sha256:abc","State":"running","Status":"Up"},` +
+			`{"Id":"c2","Names":["/local"],"Image":"mybuild","ImageID":"sha256:def","State":"running","Status":"Up"}]`))
+	})
+	mux.HandleFunc("/images/sha256:abc/json", func(w http.ResponseWriter, _ *http.Request) {
+		atomic.AddInt32(&inspects, 1)
+		_, _ = w.Write([]byte(`{"RepoDigests":["rommapp/romm@sha256:1111"]}`))
+	})
+	mux.HandleFunc("/images/sha256:def/json", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"RepoDigests":[]}`))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	client := NewForURL(srv.URL)
+
+	for i := 0; i < 2; i++ {
+		list, err := client.List(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if list[0].Name != "local" || list[0].ImageDigest != "" {
+			t.Fatalf("locally built image must have no digest: %+v", list[0])
+		}
+		if list[1].ImageDigest != "rommapp/romm@sha256:1111" {
+			t.Fatalf("digest = %q", list[1].ImageDigest)
+		}
+	}
+	if n := atomic.LoadInt32(&inspects); n != 1 {
+		t.Fatalf("image inspected %d times, want 1 (cached by image id)", n)
 	}
 }
