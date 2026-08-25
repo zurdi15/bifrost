@@ -259,7 +259,7 @@ class Gitops:
         location = mapper.k8s(kind, namespace, name, argo_apps) if mapper is not None else None
         git = None
         if location is not None:
-            entry = _pick_image(location["images"], container)
+            entry = _pick_image(location["images"], container, images)
             git = {
                 "path": location["path"],
                 "file": location["file"],
@@ -286,11 +286,21 @@ class Gitops:
         }
 
 
-def _pick_image(images: list[dict], container: str | None) -> dict | None:
+def _pick_image(
+    images: list[dict], container: str | None, running: list[str] | None = None
+) -> dict | None:
+    """The image line a card is about: the named container's, else the line
+    whose repository is one the workload actually runs — an initContainer
+    (busybox fixing permissions) usually comes first in the manifest and is
+    never the app — else the first."""
     if not images:
         return None
     if container:
         return next((i for i in images if i["container"] == container), None)
+    running_names = {files.parse_ref(r)[0] for r in running or () if r}
+    for entry in images:
+        if files.parse_ref(entry["image"])[0] in running_names:
+            return entry
     return images[0]
 
 

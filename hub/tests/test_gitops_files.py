@@ -127,3 +127,37 @@ def test_image_drift():
     assert files.image_drift("romm:1", "romm@sha256:abc") is None  # digest-pinned
     assert files.image_drift("romm:${TAG}", "romm:5.2.0") is None  # templated
     assert files.image_drift(None, "romm:5.2.0") is None
+
+
+INIT_FIRST = """apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jellyfin
+spec:
+  template:
+    spec:
+      initContainers:
+      - name: fix-perms
+        image: busybox:1.37
+      containers:
+      - name: jellyfin
+        image: jellyfin/jellyfin:10.10.3
+"""
+
+
+def test_card_and_update_pick_the_app_image_not_the_init_container():
+    from app.actions.gitops import select_image_entry
+    from app.gitops.worker import _pick_image
+
+    images = files.find_images(INIT_FIRST, "k8s")
+    assert [i["image"] for i in images] == ["busybox:1.37", "jellyfin/jellyfin:10.10.3"]
+    # The card compares against what the workload runs: the app's line, not busybox.
+    running = ["jellyfin/jellyfin:10.10.3"]
+    assert _pick_image(images, None, running)["image"].startswith("jellyfin/")
+    assert _pick_image(images, None, [])["image"] == "busybox:1.37"  # nothing better known
+    assert _pick_image(images, "fix-perms", running)["image"] == "busybox:1.37"
+    # A bump targets the line of the same repository, never the init container.
+    bump = select_image_entry(images, None, "jellyfin/jellyfin:10.11.0")
+    assert bump["line"] == images[1]["line"]
+    assert select_image_entry(images, "fix-perms", "busybox:1.38")["line"] == images[0]["line"]
+    assert select_image_entry(images, None, "ghcr.io/other/app:1")["line"] == images[0]["line"]

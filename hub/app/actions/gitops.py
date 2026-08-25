@@ -203,6 +203,22 @@ async def _follow(ctx: ActionContext, sha: str, compose: dict | None) -> dict | 
 # ── executors ────────────────────────────────────────────────────────────────
 
 
+def select_image_entry(images: list[dict], match: str | None, new_image: str) -> dict | None:
+    """Which image line an update rewrites: the named container's; else the
+    line with the new image's repository (a bump never crosses repositories,
+    so an initContainer's busybox is never mistaken for the app); else the
+    first."""
+    if not images:
+        return None
+    if match:
+        entry = next((i for i in images if i["container"] == match), None)
+        if entry is not None:
+            return entry
+    wanted = files.parse_ref(new_image)[0]
+    entry = next((i for i in images if files.parse_ref(i["image"])[0] == wanted), None)
+    return entry or images[0]
+
+
 async def image_set(ctx: ActionContext) -> dict:
     facade = _gitops()
     new_image = str(ctx.params["image"]).strip()
@@ -241,8 +257,7 @@ async def image_set(ctx: ActionContext) -> dict:
         images = files.find_images(text, fmt)
         if fmt == "k8s":
             images = [i for i in images if _same_doc(i, location)] or images
-        entry = next((i for i in images if i["container"] == match), None) if match else None
-        entry = entry or (images[0] if images else None)
+        entry = select_image_entry(images, match, new_image)
         if entry is None:
             raise LookupError(f"no image line in {location['file']}")
         if "$" in entry["image"]:
