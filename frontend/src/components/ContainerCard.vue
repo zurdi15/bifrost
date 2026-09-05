@@ -459,14 +459,21 @@ async function save(): Promise<void> {
   color: var(--bf-ink-muted);
   white-space: nowrap;
 }
+/* The corner rail grows LEFTWARD along the name row (dot anchored in the
+   corner): stacking downward collided with the footer and the tools on a
+   three-icon card. */
 .corner {
   position: absolute;
   top: 0.65rem;
   right: 0.7rem;
   display: flex;
-  flex-direction: column;
+  flex-direction: row-reverse;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.45rem;
+}
+/* With glyphs beside the dot, the name row yields them the room. */
+.container-card:has(.corner .glyph) .head {
+  padding-right: 3.8rem;
 }
 .dot-wrap {
   display: inline-flex;
