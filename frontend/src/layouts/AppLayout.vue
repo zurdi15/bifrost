@@ -330,7 +330,8 @@ const hubDown = computed(() => live.connection !== 'live');
 .content {
   flex: 1;
   padding: 0.5rem 1.5rem 2.5rem;
-  max-width: 1400px;
+  /* Wide enough that the service grid breathes next to the nodes rail. */
+  max-width: 1600px;
   width: 100%;
   margin: 0 auto;
   box-sizing: border-box;

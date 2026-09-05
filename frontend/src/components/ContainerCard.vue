@@ -6,6 +6,7 @@ import {
   mdiInformationOutline,
   mdiOpenInNew,
   mdiPackageUp,
+  mdiVectorDifference,
   mdiPencil,
   mdiServer,
 } from '@mdi/js';
@@ -298,17 +299,28 @@ async function save(): Promise<void> {
       </form>
 
       <template v-else>
-        <!-- The dot IS the state — top-right, details on hover. An update
-             upstream is a quiet package glyph beside it. -->
-        <span
-          v-if="container.update"
-          class="update-wrap bf-tip-bl"
-          :data-bf-tip="updateTip"
-        >
-          <BfIcon :path="mdiPackageUp" :size="14" />
-        </span>
-        <span class="dot-wrap bf-tip-bl" :data-bf-tip="stateLabel">
-          <BfStatusDot :status="status" :desync-id="container.id" :size="9" />
+        <!-- The dot IS the state — top-right, details on hover. Everything
+             else that deserves a glance without costing card height stacks
+             under it as a quiet glyph: an update upstream, drift ArgoCD
+             ignores. -->
+        <span class="corner">
+          <span class="dot-wrap bf-tip-bl" :data-bf-tip="stateLabel">
+            <BfStatusDot :status="status" :desync-id="container.id" :size="9" />
+          </span>
+          <span
+            v-if="container.update"
+            class="glyph update-glyph bf-tip-bl"
+            :data-bf-tip="updateTip"
+          >
+            <BfIcon :path="mdiPackageUp" :size="14" />
+          </span>
+          <span
+            v-if="drifted"
+            class="glyph drift-glyph bf-tip-bl"
+            :data-bf-tip="t('service.driftedTip')"
+          >
+            <BfIcon :path="mdiVectorDifference" :size="13" />
+          </span>
         </span>
         <!-- Every card customizes here — docker, machine and k8s (whose
              overrides layer on top of its annotations). Customization is an
@@ -403,15 +415,6 @@ async function save(): Promise<void> {
           >
             {{ t('service.dirty') }}
           </BfChip>
-          <BfChip
-            v-if="drifted"
-            tone="warn"
-            mono
-            class="reason bf-tip-bl"
-            :data-bf-tip="t('service.driftedTip')"
-          >
-            {{ t('service.drifted') }}
-          </BfChip>
           <span class="node">{{ container.node_name }}</span>
         </footer>
         <!-- Machines get a front panel: a strip of activity LEDs where the
@@ -448,7 +451,7 @@ async function save(): Promise<void> {
   z-index: 5;
 }
 /* Down services fade back; the dot stays at full strength. */
-.is-down > :not(.dot-wrap) {
+.is-down > :not(.corner) {
   opacity: 0.55;
 }
 .usage {
@@ -456,18 +459,26 @@ async function save(): Promise<void> {
   color: var(--bf-ink-muted);
   white-space: nowrap;
 }
-.update-wrap {
-  position: absolute;
-  top: 2rem;
-  right: 0.6rem;
-  display: inline-flex;
-  color: var(--bf-status-warn);
-}
-.dot-wrap {
+.corner {
   position: absolute;
   top: 0.65rem;
   right: 0.7rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+}
+.dot-wrap {
   display: inline-flex;
+}
+.glyph {
+  display: inline-flex;
+}
+.update-glyph {
+  color: var(--bf-status-warn);
+}
+.drift-glyph {
+  color: var(--bf-status-warn);
 }
 .head {
   display: flex;
