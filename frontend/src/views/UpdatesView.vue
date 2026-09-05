@@ -336,7 +336,7 @@ function kindTone(kind: UpdateKind): 'warn' | 'degraded' | 'brand' | 'neutral' {
                 <td class="c-git">
                   <span
                     v-if="!row.git"
-                    class="lock bf-tip-bl"
+                    class="lock bf-tip-tr"
                     :data-bf-tip="t('updates.notInGit')"
                     :aria-label="t('updates.notInGit')"
                   >

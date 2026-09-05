@@ -135,15 +135,32 @@ body {
 .bf-tip-bl:focus-visible::after {
   translate: 0 0;
 }
-/* Cards trap their tooltips inside a stacking context (view-transition-name,
-   hover transforms): a tip's z-index can never beat a *sibling* card on its
-   own. Lift the whole card stack — the tip holder plus up to two ancestor
-   levels, enough to reach the grid/flex item — whenever a tip is hovered.
-   On ancestors where z-index doesn't apply it's simply ignored. */
+/* Above, right-aligned: for cells near the bottom-right of a scroll
+   container, where opening downward would be clipped away. */
+.bf-tip-tr::after {
+  bottom: calc(100% + 7px);
+  top: auto;
+  left: auto;
+  right: 0;
+  translate: 0 4px;
+}
+.bf-tip-tr:hover::after,
+.bf-tip-tr:focus-visible::after {
+  translate: 0 0;
+}
+/* Cards trap their tooltips inside stacking contexts (view-transition-name,
+   hover transforms, the stagger's transform on grid items): a tip's z-index
+   can never beat a *sibling* card on its own. Lift the whole stack — the tip
+   holder plus up to four ancestor levels, enough to clear the grid item —
+   whenever a tip is hovered. !important is deliberate: this is the one
+   cross-cutting rule no component-local z-index (a card's own :hover lift,
+   say) may sink; on ancestors where z-index doesn't apply it's ignored. */
 [data-bf-tip]:hover,
 *:has(> [data-bf-tip]:hover),
-*:has(> * > [data-bf-tip]:hover) {
-  z-index: 45;
+*:has(> * > [data-bf-tip]:hover),
+*:has(> * > * > [data-bf-tip]:hover),
+*:has(> * > * > * > [data-bf-tip]:hover) {
+  z-index: 45 !important;
 }
 
 /* During a view transition every named group renders in the browser's top
