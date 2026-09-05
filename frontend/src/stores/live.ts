@@ -66,6 +66,38 @@ export const useLiveStore = defineStore('live', () => {
       .sort((a, b) => a.name.localeCompare(b.name)),
   );
 
+  // Bus bursts hit every open tab at once; one coalesced snapshot per burst
+  // is enough (the hub caches server-side too, but not asking is cheaper).
+  const SNAPSHOT_DEBOUNCE_MS = 400;
+  let snapshotTimer: ReturnType<typeof setTimeout> | null = null;
+  let snapshotInFlight = false;
+  let snapshotQueued = false;
+
+  function requestSnapshot(): void {
+    if (snapshotTimer !== null) return;
+    snapshotTimer = setTimeout(() => {
+      snapshotTimer = null;
+      if (snapshotInFlight) {
+        snapshotQueued = true;
+        return;
+      }
+      void runSnapshot();
+    }, SNAPSHOT_DEBOUNCE_MS);
+  }
+
+  async function runSnapshot(): Promise<void> {
+    snapshotInFlight = true;
+    try {
+      await snapshot();
+    } finally {
+      snapshotInFlight = false;
+      if (snapshotQueued) {
+        snapshotQueued = false;
+        requestSnapshot();
+      }
+    }
+  }
+
   async function snapshot(): Promise<void> {
     const snap = await api.snapshot();
     nodes.clear();
@@ -89,7 +121,7 @@ export const useLiveStore = defineStore('live', () => {
     // A gap means the bus dropped frames for us (slow consumer) or we missed
     // messages across a reconnect: state may be stale → full re-snapshot.
     if (lastSeq.value > 0 && event.seq > lastSeq.value + 1) {
-      void snapshot();
+      requestSnapshot();
     }
     lastSeq.value = Math.max(lastSeq.value, event.seq);
     if (event.topic !== 'metrics.live') {
@@ -106,7 +138,7 @@ export const useLiveStore = defineStore('live', () => {
       updatesVersion.value += 1;
       // k8s cards carry their update glyph in the snapshot payload only;
       // docker cards ride containers.updated, which the sweep re-publishes.
-      void snapshot();
+      requestSnapshot();
     } else if (event.topic === 'image.update') {
       updatesVersion.value += 1;
     } else if (event.topic === 'node.status') {
@@ -117,7 +149,7 @@ export const useLiveStore = defineStore('live', () => {
         node.status = status;
         node.last_seen = Math.floor(Date.now() / 1000);
       } else {
-        void snapshot(); // unknown node appeared: fetch everything
+        requestSnapshot(); // unknown node appeared: fetch everything
       }
     } else if (event.topic === 'node.deleted') {
       // The node is gone from the hub: drop everything keyed by it so no
@@ -144,7 +176,7 @@ export const useLiveStore = defineStore('live', () => {
         event.topic === 'k8s.argo.updated' ||
         event.topic === 'k8s.drift.updated'
       ) {
-        void snapshot();
+        requestSnapshot();
       }
       if (event.topic === 'k8s.cronjob.run') backupsVersion.value += 1;
     } else if (event.topic.startsWith('gitops.')) {
@@ -153,11 +185,11 @@ export const useLiveStore = defineStore('live', () => {
       // version a service runs may have just been bumped.
       if (event.topic === 'gitops.commit') {
         updatesVersion.value += 1;
-        void snapshot();
+        requestSnapshot();
       }
       // A host clone turned dirty / fell behind / came back: the cards'
       // clone chips live in the snapshot payload.
-      if (event.topic.startsWith('gitops.clone.')) void snapshot();
+      if (event.topic.startsWith('gitops.clone.')) requestSnapshot();
     } else if (event.topic.startsWith('backup.')) {
       backupsVersion.value += 1;
     } else if (event.topic === 'bookmarks.updated') {
@@ -184,7 +216,7 @@ export const useLiveStore = defineStore('live', () => {
       onOpen: () => {
         connection.value = 'live';
         retryAt.value = null;
-        void snapshot();
+        void runSnapshot(); // first paint should not wait for the debounce
       },
       onDown: (retryInMs) => {
         connection.value = 'reconnecting';
@@ -228,5 +260,6 @@ export const useLiveStore = defineStore('live', () => {
     disconnect,
     applyEvent,
     snapshot,
+    requestSnapshot,
   };
 });

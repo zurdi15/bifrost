@@ -26,7 +26,16 @@ def init_engine(db_path: Path | None = None) -> Engine:
     global _engine, _session_factory
     path = db_path or settings.state_db_path
     path.parent.mkdir(parents=True, exist_ok=True)
-    _engine = create_engine(f"sqlite:///{path}", connect_args={"check_same_thread": False})
+    # WAL SQLite takes concurrent readers happily; the pool must outsize the
+    # control plane's request threads + background tasks or a snapshot storm
+    # queues on checkout and everything times out together.
+    _engine = create_engine(
+        f"sqlite:///{path}",
+        connect_args={"check_same_thread": False},
+        pool_size=15,
+        max_overflow=25,
+        pool_timeout=10,
+    )
     _configure_sqlite(_engine)
     _session_factory = sessionmaker(bind=_engine, expire_on_commit=False)
     return _engine

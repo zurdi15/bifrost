@@ -15,7 +15,7 @@ from app.actions import exec as exec_actions
 from app.actions.runner import serialize_action
 from app.actions.targets import DockerTarget, K8sTarget, parse_target
 from app.config import settings
-from app.control import operator_ok
+from app.control import client_ip, operator_ok
 from app.db import session_scope
 from app.models import Action
 
@@ -90,7 +90,7 @@ async def exec_ws(ws: WebSocket) -> None:
     state = ws.app.state
     try:
         action = state.actions.submit(
-            kind, str(first.get("target")), params, ws.client.host if ws.client else None
+            kind, str(first.get("target")), params, client_ip(ws)
         )
     except (ValueError, LookupError, PermissionError) as exc:
         exec_actions.sessions.pop(session.token, None)

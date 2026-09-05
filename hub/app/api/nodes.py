@@ -1,5 +1,7 @@
 import contextlib
 import json
+import threading
+import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
@@ -136,10 +138,16 @@ def list_nodes(request: Request, session: Session = Depends(get_session)) -> lis
     return [node_to_dict(n, registry, _checks_for(session, n)) for n in nodes]
 
 
-@router.get("/snapshot")
-def snapshot(request: Request, session: Session = Depends(get_session)) -> dict:
-    """Initial UI state: everything the dashboard needs plus the bus seq, so the
-    WS client can detect gaps and know when to re-snapshot."""
+# Snapshot cache: every connected client re-snapshots on the same bus events,
+# so a burst multiplies by the number of phones and tabs. One build per TTL
+# (single-flight under the lock) bounds that regardless of client count; the
+# UI reconciles anything newer through the event stream it already rides.
+SNAPSHOT_TTL_S = 1.5
+_snapshot_lock = threading.Lock()
+_snapshot_cache: dict = {"built": 0.0, "seq": -1, "payload": None, "bus": None}
+
+
+def _build_snapshot(request: Request, session: Session) -> dict:
     from app.api.containers import containers_by_node
     from app.api.disks import disks_by_node
     from app.api.k8s import k8s_services_list
@@ -153,6 +161,21 @@ def snapshot(request: Request, session: Session = Depends(get_session)) -> dict:
         "disks": disks_by_node(session),
         "service_cards": k8s_services_list(session) + endpoint_services_list(session),
     }
+
+
+@router.get("/snapshot")
+def snapshot(request: Request, session: Session = Depends(get_session)) -> dict:
+    """Initial UI state: everything the dashboard needs plus the bus seq, so the
+    WS client can detect gaps and know when to re-snapshot."""
+    bus = request.app.state.bus
+    with _snapshot_lock:
+        cached = _snapshot_cache["payload"] if _snapshot_cache["bus"] is bus else None
+        fresh_enough = time.monotonic() - _snapshot_cache["built"] < SNAPSHOT_TTL_S
+        if cached is not None and (fresh_enough or _snapshot_cache["seq"] == bus.seq):
+            return cached
+        payload = _build_snapshot(request, session)
+        _snapshot_cache.update(built=time.monotonic(), seq=payload["seq"], payload=payload, bus=bus)
+        return payload
 
 
 def _get_node(session: Session, uuid: str) -> Node:

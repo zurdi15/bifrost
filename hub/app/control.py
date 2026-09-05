@@ -15,6 +15,16 @@ from app.config import settings
 
 OPERATOR_HEADER = "x-bifrost-operator"
 
+
+def client_ip(request) -> str | None:  # noqa: ANN001
+    """The requester as the timeline shows it: the first X-Forwarded-For hop
+    when a proxy (the gateway) is in front, else the socket peer."""
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip() or None
+    return request.client.host if request.client else None
+
+
 router = APIRouter()
 
 

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.actions import docker as docker_actions
 from app.actions.runner import ActionRunner, serialize_action
 from app.actions.targets import DockerTarget, K8sTarget, parse_target
-from app.control import require_operator
+from app.control import client_ip, require_operator
 from app.db import get_session
 from app.k8s import ops
 from app.models import Action
@@ -50,7 +50,7 @@ def create_action(body: ActionCreate, request: Request) -> dict:
             body.kind,
             body.target,
             body.params,
-            request.client.host if request.client else None,
+            client_ip(request),
         )
     except (ValueError, LookupError, PermissionError) as exc:
         raise _http_error(exc) from exc

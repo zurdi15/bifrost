@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.actions.targets import DockerTarget, K8sTarget, parse_target
-from app.control import require_operator
+from app.control import client_ip, require_operator
 from app.db import get_session
 from app.gitops import clones, files, scaffold
 from app.gitops import worker as gitops
@@ -174,7 +174,7 @@ async def put_gitops_file(body: FileEdit, request: Request) -> JSONResponse:
         params["requested_by"] = body.requested_by
     try:
         action = request.app.state.actions.submit(
-            "gitops.file.set", target, params, request.client.host if request.client else None
+            "gitops.file.set", target, params, client_ip(request)
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

@@ -1,5 +1,5 @@
 import { createPinia, setActivePinia } from 'pinia';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { NodeInfo } from '@/api/types';
 
@@ -35,6 +35,12 @@ describe('live store', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     vi.mocked(api.snapshot).mockReset();
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.clearAllTimers();
+    vi.useRealTimers();
   });
 
   it('loads the snapshot into the node map', async () => {
@@ -83,6 +89,7 @@ describe('live store', () => {
 
     // seq jumps 2 → 9: something was dropped, full refresh required.
     store.applyEvent({ seq: 9, topic: 'node.status', data: { uuid: 'a', status: 'online' } });
+    await vi.advanceTimersByTimeAsync(500);
     expect(api.snapshot).toHaveBeenCalledTimes(2);
   });
 
@@ -92,6 +99,7 @@ describe('live store', () => {
     await store.snapshot();
 
     store.applyEvent({ seq: 2, topic: 'node.status', data: { uuid: 'ghost', status: 'online' } });
+    await vi.advanceTimersByTimeAsync(500);
     expect(api.snapshot).toHaveBeenCalledTimes(2);
   });
 
@@ -148,6 +156,18 @@ describe('live store', () => {
     expect(store.containers.has('a')).toBe(false);
     expect(store.containerList).toEqual([]);
     // Removal is a complete delta — no re-snapshot needed.
+    expect(api.snapshot).toHaveBeenCalledTimes(1);
+  });
+
+  it('coalesces a burst of gap-triggered snapshots into one request', async () => {
+    const store = useLiveStore();
+    vi.mocked(api.snapshot).mockResolvedValue({ seq: 50, nodes: [], containers: {}, disks: {} });
+    // A storm of events with sequence gaps — each one used to refetch.
+    for (let i = 0; i < 10; i++) {
+      store.applyEvent({ seq: 100 + i * 5, topic: 'k8s.synced', data: {} });
+    }
+    expect(api.snapshot).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(500);
     expect(api.snapshot).toHaveBeenCalledTimes(1);
   });
 });
