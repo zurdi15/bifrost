@@ -306,8 +306,12 @@ function kindTone(kind: UpdateKind): 'warn' | 'degraded' | 'brand' | 'neutral' {
                 </td>
                 <td class="repo bf-metric">{{ imageRepo(row.image) }}</td>
                 <td class="bf-metric current" :title="row.current">{{ shortRef(row.current) }}</td>
-                <td class="cands">
-                  <template v-for="kind in UPDATE_KINDS" :key="kind">
+                <td class="c-cands">
+                  <!-- The flex lives on an inner div: a display:flex <td>
+                       drops out of the collapsed border grid and paints its
+                       divider a pixel above every other column's. -->
+                  <div class="cands">
+                    <template v-for="kind in UPDATE_KINDS" :key="kind">
                     <button
                       v-if="row.candidates[kind]"
                       type="button"
@@ -320,10 +324,11 @@ function kindTone(kind: UpdateKind): 'warn' | 'degraded' | 'brand' | 'neutral' {
                       <span class="cand-kind">{{ t(`updates.kind.${kind}`) }}</span>
                       <span class="cand-tag">{{ kind === 'digest' ? t('updates.newBuild') : row.candidates[kind] }}</span>
                     </button>
-                  </template>
-                  <span v-if="!row.candidates.patch && !row.candidates.minor && !row.candidates.major && !row.candidates.digest" class="upToDate">
-                    {{ row.policy.track === 'pinned' ? t('updates.pinned') : t('updates.upToDate') }}
-                  </span>
+                    </template>
+                    <span v-if="!row.candidates.patch && !row.candidates.minor && !row.candidates.major && !row.candidates.digest" class="upToDate">
+                      {{ row.policy.track === 'pinned' ? t('updates.pinned') : t('updates.upToDate') }}
+                    </span>
+                  </div>
                 </td>
                 <td class="c-policy">
                   <PolicySelect :subject="row.target" :policy="row.policy" :disabled="!control.enabled" />

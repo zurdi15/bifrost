@@ -2,7 +2,13 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
-import { mdiChevronDown, mdiEyeOffOutline } from '@mdi/js';
+import {
+  mdiChevronDown,
+  mdiEyeOffOutline,
+  mdiFilterVariant,
+  mdiFormatListGroup,
+  mdiPlus,
+} from '@mdi/js';
 
 import BookmarksSection from '@/components/BookmarksSection.vue';
 import ContainerCard from '@/components/ContainerCard.vue';
@@ -204,9 +210,11 @@ const railHidden = computed(() => tab.value !== 'services');
             :class="{ open: openPanel === 'group' }"
             type="button"
             :aria-expanded="openPanel === 'group'"
+            :aria-label="t('services.groupBy')"
             @click="togglePanel('group')"
           >
-            {{ t('services.groupBy') }}
+            <BfIcon :path="mdiFormatListGroup" :size="14" />
+            <span class="action-label">{{ t('services.groupBy') }}</span>
             <span class="action-hint">{{ t(currentModeLabel) }}</span>
             <BfIcon class="chev" :path="mdiChevronDown" :size="14" />
           </button>
@@ -215,9 +223,11 @@ const railHidden = computed(() => tab.value !== 'services');
             :class="{ open: openPanel === 'filter', engaged: activeFilters > 0 }"
             type="button"
             :aria-expanded="openPanel === 'filter'"
+            :aria-label="t('services.filterBy')"
             @click="togglePanel('filter')"
           >
-            {{ t('services.filterBy') }}
+            <BfIcon :path="mdiFilterVariant" :size="14" />
+            <span class="action-label">{{ t('services.filterBy') }}</span>
             <span v-if="activeFilters > 0" class="action-count bf-metric">
               {{ activeFilters }}
             </span>
@@ -234,8 +244,10 @@ const railHidden = computed(() => tab.value !== 'services');
           v-if="tab === 'services' && control.enabled"
           to="/services/new"
           class="action new"
+          :aria-label="t('services.new')"
         >
-          + {{ t('services.new') }}
+          <BfIcon :path="mdiPlus" :size="14" />
+          <span class="action-label">{{ t('services.new') }}</span>
         </RouterLink>
 
         <!-- Floating option panels: anchored here so opening one never
@@ -500,6 +512,16 @@ const railHidden = computed(() => tab.value !== 'services');
    pills off the left edge. While it's open the pills yield the row (exits
    are instant by design); closing the search brings them straight back. */
 @media (max-width: 720px) {
+  /* Phones: the pills become icons, like the search — the labels are the
+     tooltips of a pointer world and the panels name everything anyway. */
+  .action .action-label,
+  .action .action-hint,
+  .action .chev {
+    display: none;
+  }
+  .action {
+    padding: 0 0.55rem;
+  }
   .toolbar:has(.search.open) .action {
     display: none;
   }
