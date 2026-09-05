@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import type { UpdateRow } from '@/api/types';
 
-import { applicable, availableKinds, bestRef, candidateRef, regexError } from './updates';
+import {
+  applicable,
+  availableKinds,
+  bestRef,
+  candidateRef,
+  regexError,
+  shortRef,
+} from './updates';
 
 function row(overrides: Partial<UpdateRow> = {}): UpdateRow {
   return {
@@ -56,5 +63,18 @@ describe('update helpers', () => {
   it('validates ignore patterns, tolerating the Python inline flag', () => {
     expect(regexError('(?i)(rc|beta)')).toBeNull();
     expect(regexError('(rc|beta')).not.toBeNull();
+  });
+});
+
+describe('shortRef', () => {
+  it('collapses digest-like refs and keeps normal tags', () => {
+    expect(shortRef('b93f574cd101b17ce968e8578089cf12637b12c0d09885acf3da734ef0a3f588')).toBe(
+      'b93f574cd101…',
+    );
+    expect(shortRef('sha256:b93f574cd101b17ce968e8578089cf12637b12c0d09885acf3da734ef0a3f588')).toBe(
+      'b93f574cd101…',
+    );
+    expect(shortRef('2.6.0')).toBe('2.6.0');
+    expect(shortRef('2026.6.0-alpine')).toBe('2026.6.0-alpine');
   });
 });

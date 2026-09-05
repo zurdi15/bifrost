@@ -137,6 +137,12 @@ def to_yaml(obj: dict) -> str:
     return yaml.safe_dump(obj, sort_keys=False, default_flow_style=False, allow_unicode=True)
 
 
+def _sorted_yaml(obj: dict) -> str:
+    """Key-sorted dump for diffing: the API server and the manifest never
+    agree on key order, and order is not drift."""
+    return yaml.safe_dump(obj, sort_keys=True, default_flow_style=False, allow_unicode=True)
+
+
 def git_doc(text: str, kind: str, namespace: str, name: str) -> tuple[int, dict] | None:
     """(index, document) of the manifest for kind+name in a multi-doc file;
     the one naming the namespace wins when several match."""
@@ -174,23 +180,28 @@ async def diff_for(target: LiveTarget) -> dict:
         raise LookupError(f"{location['file']} holds no {target.kind}/{target.name}")
     index, manifest = picked
     live = await live_object(target.cluster_id, target.kind, target.namespace, target.name)
-    git_yaml = to_yaml(manifest)
-    live_yaml = to_yaml(neat(live, template=manifest))
-    diff = "".join(
-        difflib.unified_diff(
-            git_yaml.splitlines(keepends=True),
-            live_yaml.splitlines(keepends=True),
-            fromfile=f"a/{location['file']}",
-            tofile="b/live",
+    pruned = neat(live, template=manifest)
+    # Structural comparison: dict order differs between the API server and
+    # the file, and that is not drift. The diff text is built from key-sorted
+    # dumps for the same reason; the viewers keep the natural order.
+    drifted = pruned != manifest
+    diff = ""
+    if drifted:
+        diff = "".join(
+            difflib.unified_diff(
+                _sorted_yaml(manifest).splitlines(keepends=True),
+                _sorted_yaml(pruned).splitlines(keepends=True),
+                fromfile=f"a/{location['file']}",
+                tofile="b/live",
+            )
         )
-    )
     return {
         "file": location["file"],
         "doc": index,
-        "live_yaml": live_yaml,
-        "git_yaml": git_yaml,
+        "live_yaml": to_yaml(pruned),
+        "git_yaml": to_yaml(manifest),
         "diff": diff,
-        "drifted": bool(diff),
+        "drifted": drifted,
     }
 
 

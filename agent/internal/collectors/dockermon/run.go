@@ -28,12 +28,15 @@ func (c *Client) RunHelper(ctx context.Context, spec HelperSpec, log func(string
 	if err := c.ensureImage(ctx, spec.Image, log); err != nil {
 		return -1, err
 	}
-	id, err := c.Create(ctx, "", map[string]any{
+	// Named and bifrost.hide'd: a helper that outlives a crash must never
+	// surface as a service card or squat a random name.
+	id, err := c.Create(ctx, fmt.Sprintf("bifrost-helper-%d", time.Now().UnixNano()), map[string]any{
 		"Image":        spec.Image,
 		"Cmd":          spec.Cmd,
 		"WorkingDir":   spec.WorkingDir,
 		"User":         spec.User,
 		"Env":          spec.Env,
+		"Labels":       map[string]string{"bifrost.hide": "true", "bifrost.helper": "true"},
 		"AttachStdout": true,
 		"AttachStderr": true,
 		"HostConfig":   map[string]any{"Binds": spec.Binds},

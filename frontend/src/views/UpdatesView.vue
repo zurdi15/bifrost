@@ -15,7 +15,7 @@ import { useUpdatesStore } from '@/stores/updates';
 import { formatDelta } from '@/utils/format';
 import { imageRepo } from '@/utils/gitops';
 import { drawerPath } from '@/utils/targets';
-import { UPDATE_KINDS, UPDATE_TRACKS, applicable, candidateRef, regexError } from '@/utils/updates';
+import { UPDATE_KINDS, UPDATE_TRACKS, applicable, candidateRef, regexError, shortRef } from '@/utils/updates';
 
 // The fleet's versions in one table (docs/control-plane.md, F11): what runs,
 // what the registry found, what the policy allows — and a single "Update N"
@@ -305,7 +305,7 @@ function kindTone(kind: UpdateKind): 'warn' | 'degraded' | 'brand' | 'neutral' {
                   </RouterLink>
                 </td>
                 <td class="repo bf-metric">{{ imageRepo(row.image) }}</td>
-                <td class="bf-metric current">{{ row.current }}</td>
+                <td class="bf-metric current" :title="row.current">{{ shortRef(row.current) }}</td>
                 <td class="cands">
                   <template v-for="kind in UPDATE_KINDS" :key="kind">
                     <button
@@ -497,6 +497,11 @@ function kindTone(kind: UpdateKind): 'warn' | 'degraded' | 'brand' | 'neutral' {
 }
 .table-wrap {
   overflow-x: auto;
+  /* No vertical scrollbar: the horizontal one adds height, and with auto on
+     both axes that alone spawns a pointless vertical bar. */
+  overflow-y: hidden;
+  /* Clip the header band to the card's rounded corner (1px border inside). */
+  border-radius: calc(var(--bf-radius-card) - 1px);
 }
 .table {
   width: 100%;
@@ -592,6 +597,9 @@ tr.no-update .current {
 }
 .current {
   color: var(--bf-ink-strong);
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .cands {
   display: flex;

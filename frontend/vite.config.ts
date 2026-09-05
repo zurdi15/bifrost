@@ -14,7 +14,9 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'http://localhost:8000',
+        // BIFROST_API points dev at another hub (e.g. prod, read-only checks).
+        target: process.env.BIFROST_API ?? 'http://localhost:8000',
+        changeOrigin: true,
         ws: true,
       },
     },

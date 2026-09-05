@@ -140,8 +140,8 @@ def test_diff_is_empty_when_live_matches_git(client, monkeypatch, gitops):  # no
     api.deployment["spec"]["template"]["spec"]["containers"][0]["image"] = "rommapp/romm:5.3.0"
     body = client.get("/api/v1/gitops/diff", params={"target": target}).json()
     assert body["drifted"] is True
-    assert "-        image: rommapp/romm:5.2.0" in body["diff"]
-    assert "+        image: rommapp/romm:5.3.0" in body["diff"]
+    assert "-      - image: rommapp/romm:5.2.0" in body["diff"]
+    assert "+      - image: rommapp/romm:5.3.0" in body["diff"]
     assert "progressDeadlineSeconds" not in body["diff"]
     assert body["diff"].startswith("--- a/k8s/apps/romm/deployment.yaml")
 

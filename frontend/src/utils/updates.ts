@@ -42,3 +42,10 @@ export function regexError(source: string): string | null {
     return (error as Error).message;
   }
 }
+
+/** A displayable tag: long hex digests collapse to their first 12 chars. */
+export function shortRef(ref: string): string {
+  const hex = /^(sha256:)?[0-9a-f]{32,}$/i;
+  if (hex.test(ref)) return `${ref.replace(/^sha256:/i, '').slice(0, 12)}…`;
+  return ref.length > 32 ? `${ref.slice(0, 29)}…` : ref;
+}

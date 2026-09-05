@@ -454,6 +454,7 @@ async function save(): Promise<void> {
 .usage {
   font-size: 0.68rem;
   color: var(--bf-ink-muted);
+  white-space: nowrap;
 }
 .update-wrap {
   position: absolute;
@@ -670,12 +671,24 @@ async function save(): Promise<void> {
 }
 .foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.3rem 0.5rem;
   min-height: 1rem;
 }
+/* Nothing in the footer squeezes: chips and the usage keep their width and
+   wrap to the next row instead of truncating to two letters. */
+.foot > * {
+  flex: none;
+  max-width: 100%;
+}
 .node {
+  flex: 0 1 auto;
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 0.68rem;
   color: var(--bf-ink-faint);
 }
@@ -754,6 +767,7 @@ async function save(): Promise<void> {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .edit-form {
   display: flex;
