@@ -1,5 +1,6 @@
 import asyncio
 import base64
+import contextlib
 import json
 import ssl
 import time
@@ -557,3 +558,72 @@ def test_manager_starts_sync_tasks_for_existing_clusters(client):
             await manager.stop()
 
     assert asyncio.run(scenario()) == {cluster_id}
+
+
+def test_sync_loop_survives_a_cycle_that_raises(client, monkeypatch):
+    """A cycle blowing up — even in a way its own error write cannot record,
+    as an exhausted DB pool did in prod — must not kill the task and freeze
+    the cluster's cards forever. The loop keeps ticking; the next healthy
+    cycle recovers."""
+    from app.bus import EventBus
+    from app.k8s import watcher
+    from app.k8s.watcher import K8sManager
+
+    cluster_id = _seed_cluster_with_workload(None)
+    calls = {"n": 0}
+
+    async def flaky(cid, cli, bus):  # noqa: ANN001
+        calls["n"] += 1
+        if calls["n"] <= 2:
+            raise RuntimeError("boom")  # the sync itself failed
+
+    def exploding_mark(self, cid, exc):  # noqa: ANN001 — the bookkeeping fails too
+        raise RuntimeError("pool exhausted")
+
+    monkeypatch.setattr(watcher, "sync_cluster_once", flaky)
+    monkeypatch.setattr(watcher, "SYNC_INTERVAL_S", 0.01)
+    monkeypatch.setattr(K8sManager, "_mark_stale", exploding_mark)
+
+    async def scenario() -> tuple[bool, int]:
+        manager = K8sManager(EventBus())
+        await manager.start()
+        try:
+            for _ in range(200):
+                await asyncio.sleep(0.01)
+                if calls["n"] >= 3:
+                    break
+            task = manager._tasks[cluster_id]
+            return (not task.done(), calls["n"])
+        finally:
+            await manager.stop()
+
+    alive, n = asyncio.run(scenario())
+    assert alive, "the sync task died on a raising cycle"
+    assert n >= 3, "the loop stopped cycling after failures"
+
+
+def test_refresh_recreates_a_finished_task(client):
+    """Belt and suspenders: if a task ever does exit, refresh() must not leave
+    it in the dict as done — it recreates it instead of freezing the cluster."""
+    from app.bus import EventBus
+    from app.k8s.watcher import K8sManager
+
+    cluster_id = _seed_cluster_with_workload(None)
+
+    async def scenario() -> bool:
+        manager = K8sManager(EventBus())
+        await manager.start()
+        try:
+            done = asyncio.get_running_loop().create_future()
+            done.set_result(None)
+            manager._tasks[cluster_id].cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await manager._tasks[cluster_id]
+            # A finished/cancelled task sits in the dict — refresh must replace it.
+            await manager.refresh()
+            task = manager._tasks[cluster_id]
+            return not task.done()
+        finally:
+            await manager.stop()
+
+    assert asyncio.run(scenario()), "refresh left a dead task in place"

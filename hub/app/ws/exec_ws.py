@@ -89,9 +89,7 @@ async def exec_ws(ws: WebSocket) -> None:
         params["requested_by"] = first["requested_by"]
     state = ws.app.state
     try:
-        action = state.actions.submit(
-            kind, str(first.get("target")), params, client_ip(ws)
-        )
+        action = state.actions.submit(kind, str(first.get("target")), params, client_ip(ws))
     except (ValueError, LookupError, PermissionError) as exc:
         exec_actions.sessions.pop(session.token, None)
         await refuse(str(exc))

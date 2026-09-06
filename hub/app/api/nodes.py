@@ -1,14 +1,13 @@
 import contextlib
 import json
 import threading
-import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db import get_session
+from app.db import get_session, session_scope
 from app.models import Node, now_ts
 from app.ws.registry import AgentRegistry
 
@@ -139,12 +138,14 @@ def list_nodes(request: Request, session: Session = Depends(get_session)) -> lis
 
 
 # Snapshot cache: every connected client re-snapshots on the same bus events,
-# so a burst multiplies by the number of phones and tabs. One build per TTL
-# (single-flight under the lock) bounds that regardless of client count; the
-# UI reconciles anything newer through the event stream it already rides.
-SNAPSHOT_TTL_S = 1.5
+# so an event fans out into one build per phone and tab. Nothing changes the
+# dashboard without a bus publish, so the bus seq is an exact freshness key:
+# serve the cache while the seq is unchanged (collapsing that fan-out to one
+# build per event), rebuild the instant it moves (so a mutation is never
+# served stale). The cached path opens no DB session — a queued storm must
+# not each hold a pooled connection.
 _snapshot_lock = threading.Lock()
-_snapshot_cache: dict = {"built": 0.0, "seq": -1, "payload": None, "bus": None}
+_snapshot_cache: dict = {"seq": -1, "payload": None, "bus": None}
 
 
 def _build_snapshot(request: Request, session: Session) -> dict:
@@ -164,17 +165,20 @@ def _build_snapshot(request: Request, session: Session) -> dict:
 
 
 @router.get("/snapshot")
-def snapshot(request: Request, session: Session = Depends(get_session)) -> dict:
+def snapshot(request: Request) -> dict:
     """Initial UI state: everything the dashboard needs plus the bus seq, so the
     WS client can detect gaps and know when to re-snapshot."""
     bus = request.app.state.bus
     with _snapshot_lock:
-        cached = _snapshot_cache["payload"] if _snapshot_cache["bus"] is bus else None
-        fresh_enough = time.monotonic() - _snapshot_cache["built"] < SNAPSHOT_TTL_S
-        if cached is not None and (fresh_enough or _snapshot_cache["seq"] == bus.seq):
-            return cached
-        payload = _build_snapshot(request, session)
-        _snapshot_cache.update(built=time.monotonic(), seq=payload["seq"], payload=payload, bus=bus)
+        if (
+            _snapshot_cache["bus"] is bus
+            and _snapshot_cache["seq"] == bus.seq
+            and _snapshot_cache["payload"] is not None
+        ):
+            return _snapshot_cache["payload"]
+        with session_scope() as session:
+            payload = _build_snapshot(request, session)
+        _snapshot_cache.update(seq=payload["seq"], payload=payload, bus=bus)
         return payload
 
 

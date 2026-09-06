@@ -312,6 +312,14 @@ class K8sManager:
             enabled_ids = set(
                 session.scalars(select(K8sCluster.id).where(K8sCluster.enabled.is_(True))).all()
             )
+        # A finished task is as good as gone: a loop that somehow exited (a
+        # crash its own guard could not catch) must be recreated, not left in
+        # the dict freezing the cluster's cards until a hub restart.
+        for cluster_id, task in list(self._tasks.items()):
+            if task.done():
+                with contextlib.suppress(asyncio.CancelledError, Exception):
+                    task.result()  # drain the exception so it is not "never retrieved"
+                del self._tasks[cluster_id]
         for cluster_id in enabled_ids - self._tasks.keys():
             self._tasks[cluster_id] = asyncio.create_task(
                 self._loop(cluster_id), name=f"k8s-sync-{cluster_id}"
@@ -329,46 +337,73 @@ class K8sManager:
         loop.call_soon_threadsafe(lambda: loop.create_task(self.refresh()))
 
     async def stop(self) -> None:
-        for task in self._tasks.values():
+        # Snapshot and clear first: a refresh() racing us (its prune deletes
+        # done tasks) must not mutate the dict mid-iteration.
+        tasks = list(self._tasks.values())
+        self._tasks.clear()
+        for task in tasks:
             task.cancel()
-        for task in self._tasks.values():
+        for task in tasks:
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await task
-        self._tasks.clear()
 
     async def _loop(self, cluster_id: int) -> None:
+        # The loop must outlive anything a single cycle can raise: a cycle
+        # that dies (its own error handler failing under an exhausted pool,
+        # say) once froze this cluster's cards until a hub restart.
         while True:
-            client: K8sClient | None = None
             healed = False
             try:
-                with session_scope() as session:
-                    cluster = session.get(K8sCluster, cluster_id)
-                    if cluster is None:
-                        return
-                    client = K8sClient.from_cluster(
-                        cluster, cert_dir=settings.data_dir / "k8s" / str(cluster_id)
-                    )
-                await sync_cluster_once(cluster_id, client, self._bus)
-                self._stale.discard(cluster_id)
+                healed = await self._sync_cycle(cluster_id)
             except asyncio.CancelledError:
                 raise
-            except Exception as exc:
-                logger.warning("cluster %s sync failed: %s", cluster_id, exc)
-                error = f"error: {str(exc)[:200]}"
-                stale = False
-                with session_scope() as session:
-                    cluster = session.get(K8sCluster, cluster_id)
-                    if cluster is not None:
-                        cluster.status = error
-                        stale = is_stale(cluster)
-                if stale and cluster_id not in self._stale:
-                    self._stale.add(cluster_id)
-                    self._bus.publish("k8s.stale", {"cluster_id": cluster_id, "error": error})
-                if is_connect_error(exc):
-                    healed = await heal_api_url(cluster_id) is not None
-            finally:
-                if client is not None:
-                    await client.close()
+            except Exception:
+                logger.exception("cluster %s sync cycle crashed", cluster_id)
             if healed:
                 continue  # retry right away on the address that answered
             await asyncio.sleep(SYNC_INTERVAL_S)
+
+    async def _sync_cycle(self, cluster_id: int) -> bool:
+        """One inventory pull. Returns True when the API address self-healed
+        and the next attempt should run immediately."""
+        client: K8sClient | None = None
+        try:
+            with session_scope() as session:
+                cluster = session.get(K8sCluster, cluster_id)
+                if cluster is None:
+                    return False
+                client = K8sClient.from_cluster(
+                    cluster, cert_dir=settings.data_dir / "k8s" / str(cluster_id)
+                )
+            await sync_cluster_once(cluster_id, client, self._bus)
+            self._stale.discard(cluster_id)
+            return False
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            logger.warning("cluster %s sync failed: %s", cluster_id, exc)
+            self._mark_stale(cluster_id, exc)
+            if is_connect_error(exc):
+                return await heal_api_url(cluster_id) is not None
+            return False
+        finally:
+            if client is not None:
+                await client.close()
+
+    def _mark_stale(self, cluster_id: int, exc: Exception) -> None:
+        """Record the failure and announce the cluster stale — best effort:
+        the very condition that failed the sync (an exhausted pool) can fail
+        this write too, and it must never take the loop down with it."""
+        error = f"error: {str(exc)[:200]}"
+        stale = True  # assume stale if we cannot even read the row
+        try:
+            with session_scope() as session:
+                cluster = session.get(K8sCluster, cluster_id)
+                if cluster is not None:
+                    cluster.status = error
+                    stale = is_stale(cluster)
+        except Exception:
+            logger.debug("could not record sync error for cluster %s", cluster_id)
+        if stale and cluster_id not in self._stale:
+            self._stale.add(cluster_id)
+            self._bus.publish("k8s.stale", {"cluster_id": cluster_id, "error": error})
