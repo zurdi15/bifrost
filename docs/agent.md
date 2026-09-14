@@ -35,6 +35,13 @@ environment:
 
 Docker discovery (phase 2): add `- /var/run/docker.sock:/var/run/docker.sock:ro`.
 
+When the socket is mounted but the daemon does not answer yet (a host still starting its
+containers after a boot), the agent waits up to 30 s for it. If the daemon is still silent it
+starts without Docker, keeps probing every 30 s, and exits with status 1 once the daemon answers:
+capabilities are fixed for the life of the process, so the container's restart policy
+(`unless-stopped` in the example) brings it back with Docker enabled. Without a restart policy
+that exit is final.
+
 SMART (phase 4): add
 
 ```yaml

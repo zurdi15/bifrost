@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -26,6 +27,8 @@ import (
 
 var version = "dev" // stamped by -ldflags at build time
 
+var errDockerAnswered = errors.New("docker daemon answered after start")
+
 func main() {
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{
 		Level: slog.LevelInfo,
@@ -39,6 +42,10 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	// Capabilities are fixed in the hello for as long as the process lives;
+	// gaining one means a restart.
+	ctx, restart := context.WithCancelCause(ctx)
+	defer restart(nil)
 
 	bootTS := int64(0)
 	if bt, err := host.BootTimeWithContext(ctx); err == nil {
@@ -48,7 +55,11 @@ func main() {
 	caps := []string{"system"}
 	docker := dockermon.New(dockermon.DefaultSocket)
 	docker.HostRoot = os.Getenv("HOST_ROOT")
-	dockerAvailable := docker.Available(ctx)
+	dockerAvailable := docker.WaitAvailable(ctx, 30*time.Second, 2*time.Second)
+	if !dockerAvailable && docker.Present() {
+		slog.Warn("docker socket is mounted but the daemon does not answer; starting without docker")
+		go restartWhenDockerAnswers(ctx, docker, restart)
+	}
 	if dockerAvailable {
 		caps = append(caps, "docker")
 	}
@@ -145,6 +156,11 @@ func main() {
 		"docker", dockerAvailable, "smart", smartAvailable, "control", controlOn,
 		"host_control", cfg.HostControl)
 	client.Run(ctx)
+	if errors.Is(context.Cause(ctx), errDockerAnswered) {
+		// Non-zero, so on-failure restart policies bring the agent back too.
+		slog.Info("bifrost-agent restarting to enable docker")
+		os.Exit(1)
+	}
 	slog.Info("bifrost-agent stopped")
 }
 
@@ -208,6 +224,27 @@ func k8sDetectLoop(ctx context.Context, client *transport.Client) {
 	}
 }
 
+// restartWhenDockerAnswers waits out a daemon that was not answering when the
+// agent started — a host still booting its containers off slow storage. Once
+// it answers, the agent restarts so its restart policy brings it back with
+// docker enabled.
+func restartWhenDockerAnswers(ctx context.Context, docker *dockermon.Client, restart context.CancelCauseFunc) {
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if docker.Available(ctx) {
+				slog.Warn("docker daemon answered after start")
+				restart(errDockerAnswered)
+				return
+			}
+		}
+	}
+}
+
 func smartLoop(
 	ctx context.Context, client *transport.Client,
 	smart *smartcol.Collector, intervalSecs *atomic.Int64,
@@ -249,6 +286,7 @@ func statsLoop(ctx context.Context, client *transport.Client, docker *dockermon.
 
 // dockerLoop reconciles the container list on start, every minute and shortly
 // after any lifecycle event; the events themselves stream to the hub live.
+// Leftover helper containers are swept on start and every 10 minutes.
 func dockerLoop(ctx context.Context, client *transport.Client, docker *dockermon.Client) {
 	reconcile := func() {
 		containers, err := docker.List(ctx)
@@ -258,6 +296,16 @@ func dockerLoop(ctx context.Context, client *transport.Client, docker *dockermon
 		}
 		send(client, protocol.NewContainersFull(time.Now().Unix(), containers))
 	}
+	sweep := func() {
+		removed, err := docker.SweepHelpers(ctx)
+		if err != nil {
+			slog.Warn("helper sweep failed", "err", err)
+		}
+		if removed > 0 {
+			slog.Info("removed leftover helper containers", "count", removed)
+		}
+	}
+	sweep()
 	reconcile()
 
 	events := make(chan dockermon.Event, 16)
@@ -278,12 +326,16 @@ func dockerLoop(ctx context.Context, client *transport.Client, docker *dockermon
 	var pendingReconcile *time.Timer
 	ticker := time.NewTicker(60 * time.Second)
 	defer ticker.Stop()
+	sweepTicker := time.NewTicker(10 * time.Minute)
+	defer sweepTicker.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
 			reconcile()
+		case <-sweepTicker.C:
+			sweep()
 		case ev := <-events:
 			send(client, protocol.NewContainerEvent(time.Now().Unix(), ev.Action,
 				protocol.ContainerInfo{ContainerID: ev.ID, Name: ev.Name, Image: ev.Image}))

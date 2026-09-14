@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 const listFixture = `[
@@ -185,5 +186,41 @@ func TestListReportsImageDigestOnce(t *testing.T) {
 	}
 	if n := atomic.LoadInt32(&inspects); n != 1 {
 		t.Fatalf("image inspected %d times, want 1 (cached by image id)", n)
+	}
+}
+
+func TestWaitAvailableFailsFastWithoutSocket(t *testing.T) {
+	start := time.Now()
+	if New("/nonexistent/docker.sock").WaitAvailable(context.Background(), time.Minute, time.Second) {
+		t.Fatal("expected unavailable")
+	}
+	if time.Since(start) > time.Second {
+		t.Fatal("a missing socket is not worth waiting for")
+	}
+}
+
+func TestWaitAvailableOutlastsASlowDaemon(t *testing.T) {
+	var probes int32
+	client := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		if atomic.AddInt32(&probes, 1) < 3 {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	})
+	if !client.WaitAvailable(context.Background(), 5*time.Second, 10*time.Millisecond) {
+		t.Fatal("the daemon answered on the third probe")
+	}
+	if n := atomic.LoadInt32(&probes); n != 3 {
+		t.Fatalf("probed %d times, want 3", n)
+	}
+}
+
+func TestWaitAvailableGivesUpAfterPatience(t *testing.T) {
+	client := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	})
+	if client.WaitAvailable(context.Background(), 50*time.Millisecond, 10*time.Millisecond) {
+		t.Fatal("expected unavailable")
 	}
 }

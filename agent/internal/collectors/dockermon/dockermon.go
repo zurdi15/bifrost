@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"sort"
 	"strings"
@@ -40,6 +41,13 @@ type Client struct {
 	// goes stale; the map is reset when it grows past digestCacheMax.
 	digestMu sync.Mutex
 	digests  map[string]string
+
+	// Names of the helpers RunHelper is driving right now: SweepHelpers
+	// must not remove them.
+	helpersMu sync.Mutex
+	helpers   map[string]struct{}
+
+	dialsSocket bool
 }
 
 const digestCacheMax = 512
@@ -47,8 +55,9 @@ const digestCacheMax = 512
 // New builds a client for the unix socket at path.
 func New(path string) *Client {
 	return &Client{
-		base:   "http://docker",
-		socket: path,
+		base:        "http://docker",
+		socket:      path,
+		dialsSocket: true,
 		httpc: &http.Client{
 			Transport: &http.Transport{
 				DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
@@ -69,6 +78,41 @@ func NewForURL(base string) *Client {
 // container must bind to reach the same daemon.
 func (c *Client) Socket() string { return c.socket }
 
+// Present reports whether there is a daemon socket to talk to at all. A
+// missing one means this host runs no Docker, or never mounted it —
+// nothing that waiting would fix.
+func (c *Client) Present() bool {
+	if !c.dialsSocket {
+		return true
+	}
+	_, err := os.Stat(c.socket)
+	return err == nil
+}
+
+// WaitAvailable probes the daemon every interval until it answers or patience
+// runs out. A daemon still starting its containers after a boot can miss a
+// single probe; a socket that is not there at all fails at once.
+func (c *Client) WaitAvailable(ctx context.Context, patience, interval time.Duration) bool {
+	if !c.Present() {
+		return false
+	}
+	deadline := time.Now().Add(patience)
+	for {
+		if c.Available(ctx) {
+			return true
+		}
+		if time.Now().Add(interval).After(deadline) {
+			return false
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(interval):
+		}
+	}
+}
+
+// Available reports whether the daemon answers GET /version within 3 seconds.
 func (c *Client) Available(ctx context.Context) bool {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
