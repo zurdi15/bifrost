@@ -2,7 +2,7 @@ import json
 
 from app.config import settings
 from app.db import session_scope
-from app.models import K8sCluster, K8sIngress
+from app.models import K8sCluster, K8sIngress, Node, now_ts
 from tests.conftest import agent_headers, hello_frame
 from tests.test_containers import containers_full_frame, wait_for
 
@@ -181,6 +181,44 @@ def test_gateway_derived_routes(client, monkeypatch):
         assert cards["jelly"]["url"] == "https://jelly.lab.example"
         assert "url" not in cards["torrent"]
         assert "url" not in cards["private"]
+
+
+def test_gateway_excludes_database_autodiscovery(client, monkeypatch):
+    monkeypatch.setattr(settings, "service_domain", "lab.example")
+    with client.websocket_connect("/api/ws/agent", headers=agent_headers()) as ws:
+        ws.send_text(hello_frame())
+        json.loads(ws.receive_text())
+        ws.send_text(
+            containers_full_frame(
+                1,
+                [
+                    container("mariadb", ["3306:3306/tcp"], {}),
+                    container("valkey", ["6379:6379/tcp"], {}),
+                    {
+                        **container(
+                            "named-db",
+                            ["3306:3306/tcp"],
+                            {"bifrost.url": "https://named-db.lab.example"},
+                        ),
+                        "image": "mariadb:latest",
+                    },
+                    container("web", ["8080:8080/tcp"], {}),
+                ],
+            )
+        )
+        wait_for(lambda: client.get("/api/v1/gateway/routes").json() or None)
+
+        routes = client.get("/api/v1/gateway/routes").json()
+        assert [route["host"] for route in routes] == ["web.lab.example"]
+        reasons = {
+            entry["container"]: entry["reason"]
+            for entry in client.get("/api/v1/gateway/report").json()["excluded"]
+        }
+        assert reasons == {
+            "mariadb": "non_http_service",
+            "named-db": "non_http_service",
+            "valkey": "non_http_service",
+        }
 
 
 def test_gateway_derived_yields_to_ingress(client, monkeypatch):
@@ -369,6 +407,39 @@ def test_gateway_endpoint_routes(client, monkeypatch):
     assert [(r["host"], r["node"], r["port"]) for r in routes] == [
         ("casa.lab.example", "haos-box", 8123)
     ]
+
+
+def test_gateway_excludes_offline_nodes(client, monkeypatch):
+    monkeypatch.setattr(settings, "service_domain", "lab.example")
+    with client.websocket_connect("/api/ws/agent", headers=agent_headers()) as ws:
+        ws.send_text(hello_frame(hostname="stale-node"))
+        node_uuid = json.loads(ws.receive_text())["node_uuid"]
+        ws.send_text(containers_full_frame(1, [container("stale-service", ["8080:8080/tcp"], {})]))
+        wait_for(lambda: client.get("/api/v1/gateway/routes").json() or None)
+        with session_scope() as session:
+            session.query(Node).filter_by(uuid=node_uuid).update(
+                {"status": "offline", "last_seen": now_ts() - settings.gateway_offline_grace_s - 1}
+            )
+
+    assert client.get("/api/v1/gateway/routes").json() == []
+
+
+def test_gateway_keeps_routes_of_a_node_that_just_dropped(client, monkeypatch):
+    # A hub restart marks every agent offline until it reconnects, seconds later.
+    monkeypatch.setattr(settings, "service_domain", "lab.example")
+    with client.websocket_connect("/api/ws/agent", headers=agent_headers()) as ws:
+        ws.send_text(hello_frame(hostname="rebooting-node"))
+        node_uuid = json.loads(ws.receive_text())["node_uuid"]
+        ws.send_text(containers_full_frame(1, [container("web", ["8080:8080/tcp"], {})]))
+        wait_for(lambda: client.get("/api/v1/gateway/routes").json() or None)
+        with session_scope() as session:
+            session.query(Node).filter_by(uuid=node_uuid).update(
+                {"status": "offline", "last_seen": now_ts()}
+            )
+
+        assert [r["host"] for r in client.get("/api/v1/gateway/routes").json()] == [
+            "web.lab.example"
+        ]
 
 
 def test_endpoint_appears_as_dashboard_service(client, monkeypatch):

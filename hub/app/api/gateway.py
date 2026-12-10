@@ -17,9 +17,21 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.db import get_session
 from app.ingest.handlers import derive_url, merge_override, routable_tcp_ports
-from app.models import Container, EndpointCheck, K8sIngress, Node, ServiceOverride
+from app.models import Container, EndpointCheck, K8sIngress, Node, ServiceOverride, now_ts
 
 router = APIRouter()
+
+NON_HTTP_IMAGE_MARKERS = (
+    "mariadb",
+    "memcached",
+    "mongo",
+    "mysql",
+    "postgres",
+    "rabbitmq",
+    "redis",
+    "valkey",
+)
+NON_HTTP_PORTS = {3306, 5432, 5672, 6379, 11211, 27017}
 
 
 def _endpoint_upstream(checks: list) -> tuple[str, int] | None:
@@ -36,6 +48,19 @@ def _endpoint_upstream(checks: list) -> tuple[str, int] | None:
             if host and port.isdigit():
                 return host, int(port)
     return None
+
+
+def _withdrawn(node: Node, now: int) -> bool:
+    """Whether a node's routes leave the gateway. An endpoint is down the moment its
+    checks fail. An agent node gets a grace period: it also reads as offline for the
+    seconds a hub restart or an agent self-deploy takes, and its services are fine."""
+    if node.status != "offline":
+        return False
+    if node.kind == "endpoint":
+        return True
+    # set_node_status stamps last_seen when a node goes offline, and nothing
+    # refreshes it until the agent reconnects.
+    return node.last_seen is None or now - node.last_seen > settings.gateway_offline_grace_s
 
 
 def _diagnose(session: Session, domain: str | None) -> tuple[list[dict], list[dict]]:
@@ -55,17 +80,28 @@ def _diagnose(session: Session, domain: str | None) -> tuple[list[dict], list[di
 
     routes: dict[str, dict] = {}
     excluded: list[dict] = []
+    now = now_ts()
     for container, node in rows:
+        if _withdrawn(node, now):
+            continue
         meta = merge_override(
             json.loads(container.bifrost_meta_json or "{}"),
             overrides.get((container.node_id, container.name)),
         )
         entry = {"container": container.name, "node": node.name}
         explicit = meta.get("url")
+        image = (container.image or "").lower()
         published = routable_tcp_ports(
             json.loads(container.ports_json or "[]"), container.network_mode
         )
         port = meta.get("port") or (published[0] if published else None)
+        if (
+            any(marker in image for marker in NON_HTTP_IMAGE_MARKERS)
+            and port is not None
+            and int(port) in NON_HTTP_PORTS
+        ):
+            excluded.append({**entry, "reason": "non_http_service", "detail": container.image})
+            continue
         url = explicit or derive_url(container, meta, settings.service_domain)
         if not url:
             if meta.get("expose") is False:
@@ -106,6 +142,8 @@ def _diagnose(session: Session, domain: str | None) -> tuple[list[dict], list[di
             "hide": meta.get("hide") is True,
         }
     for node in session.scalars(select(Node).order_by(Node.name)):
+        if _withdrawn(node, now):
+            continue
         if node.kind == "endpoint":
             checks = list(
                 session.scalars(select(EndpointCheck).where(EndpointCheck.node_id == node.id))

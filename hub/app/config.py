@@ -34,6 +34,12 @@ class Settings(BaseSettings):
     # Empty (the default) disables all URL derivation.
     service_domain: str = ""
 
+    # How long an agent node may stay offline before the gateway drops its
+    # routes. Covers a hub restart or an agent self-deploy: the node reads as
+    # offline for the few seconds until it reconnects, and pulling its routes
+    # then would make the gateway 404 services that never went down.
+    gateway_offline_grace_s: int = 300
+
     # Tailscale admin-API access token; setting it switches the Tailnet
     # section on. "-" (the API convention) targets the token's own tailnet.
     tailscale_api_key: str = ""

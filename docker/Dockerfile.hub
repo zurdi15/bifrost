@@ -11,9 +11,9 @@ RUN npm run build
 
 FROM python:3.13-slim AS runtime
 # git: the control plane keeps a clone of the GitOps repo under /data/gitops
-# (docs/control-plane.md); ssh for deploy-key remotes.
+# (docs/control-plane.md); ssh for deploy-key remotes. tini: see ENTRYPOINT.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git openssh-client ca-certificates curl \
+    && apt-get install -y --no-install-recommends git openssh-client ca-certificates curl tini \
     && rm -rf /var/lib/apt/lists/*
 # sops: encrypt-only secrets for new apps (the hub never holds the private
 # age key — see docs/control-plane.md, D5).
@@ -43,4 +43,9 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
   CMD ["/app/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
 
 ENV PATH="/app/.venv/bin:$PATH"
+# uvicorn must not be PID 1: git leaves orphans behind (the ssh wrapper of a
+# failed fetch, the auto-maintenance it detaches after a good one), they are
+# reparented to PID 1, and uvicorn never reaps them. tini does, and forwards
+# SIGTERM so shutdown stays graceful.
+ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["uvicorn", "app.asgi:app", "--host", "0.0.0.0", "--port", "8000"]
