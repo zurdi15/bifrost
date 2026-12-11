@@ -48,7 +48,26 @@ export const useUpdatesStore = defineStore('updates', () => {
     return byTarget.value.get(target) ?? null;
   }
 
-  async function load(): Promise<void> {
+  let inflight: Promise<void> | null = null;
+  let stale = false;
+
+  /** One request at a time: a sweep emits an event per outdated image, and
+   * every call made while one is in flight collapses into a single re-read. */
+  function load(): Promise<void> {
+    if (inflight) {
+      stale = true;
+      return inflight;
+    }
+    inflight = (async () => {
+      do {
+        stale = false;
+        await fetchRows();
+      } while (stale);
+    })().finally(() => (inflight = null));
+    return inflight;
+  }
+
+  async function fetchRows(): Promise<void> {
     try {
       rows.value = await api.updates();
       error.value = null;

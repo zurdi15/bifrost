@@ -112,3 +112,27 @@ describe('updates store', () => {
     expect(api.putUpdatePolicy).toHaveBeenLastCalledWith('*', 'minor', '(?i)(rc|beta)');
   });
 });
+
+describe('updates store under an event storm', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    vi.mocked(api.updates).mockReset();
+  });
+
+  it('collapses concurrent loads into the one in flight and a single re-read', async () => {
+    const pending: ((rows: UpdateRow[]) => void)[] = [];
+    vi.mocked(api.updates).mockImplementation(() => new Promise((resolve) => pending.push(resolve)));
+    const store = useUpdatesStore();
+
+    const loads = Array.from({ length: 20 }, () => store.load());
+    expect(api.updates).toHaveBeenCalledTimes(1);
+
+    pending[0]!([]);
+    await vi.waitFor(() => expect(api.updates).toHaveBeenCalledTimes(2));
+    pending[1]!([row()]);
+    await Promise.all(loads);
+
+    expect(api.updates).toHaveBeenCalledTimes(2);
+    expect(store.rows).toHaveLength(1);
+  });
+});

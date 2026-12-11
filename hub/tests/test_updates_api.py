@@ -1,5 +1,7 @@
 import json
 import subprocess
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 
@@ -167,3 +169,22 @@ def test_sweep_covers_k8s_workloads(client, argo_cluster, monkeypatch):  # noqa:
     assert (card["update"], card["update_kind"]) == ("5.3.1", "minor")
     entry = next(e for e in client.get("/api/v1/updates").json() if e["source"] == "k8s")
     assert entry["candidates"]["minor"] == "5.3.1"
+
+
+def test_a_burst_of_listings_computes_once_and_leaves_the_pool_free(client, monkeypatch):
+    from app.api import updates
+
+    calls = []
+
+    def slow_entries(session):
+        session.connection()
+        calls.append(1)
+        time.sleep(0.2)
+        return []
+
+    monkeypatch.setattr(updates, "_entries", slow_entries)
+    with ThreadPoolExecutor(max_workers=30) as pool:
+        statuses = list(pool.map(lambda _: client.get("/api/v1/updates").status_code, range(30)))
+
+    assert statuses == [200] * 30
+    assert len(calls) == 1
