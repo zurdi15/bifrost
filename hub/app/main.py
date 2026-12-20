@@ -88,9 +88,9 @@ def create_app() -> FastAPI:
         init_engine()
         run_migrations()
         if settings.operator_key:
-            logger.warning(
-                "BIFROST_OPERATOR_KEY is deprecated and goes away in the next phase: "
-                "log in with OIDC, and give scripts a service token "
+            logger.error(
+                "BIFROST_OPERATOR_KEY is no longer read and is ignored: log in with OIDC, "
+                "and give scripts a service token "
                 "(python -m app.cli token create --kind service --name NAME)"
             )
         if settings.control_mode == "oidc" and not settings.public_base:

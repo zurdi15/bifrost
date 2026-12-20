@@ -120,19 +120,19 @@ def test_requested_by_is_kept_and_published(client, gitops):  # noqa: F811
             json={
                 "kind": "docker.restart",
                 "target": f"docker:{node_uuid}:bifrost-hub",
-                "params": {"requested_by": "telegram:zurdi"},
+                "params": {"requested_by": "cli:zurdi"},
             },
             headers=OP,
         )
         assert response.status_code == 202, response.text
-        assert response.json()["requested_by"] == "telegram:zurdi"
+        assert response.json()["requested_by"] == "service:tests · cli:zurdi"
         frame = json.loads(ws.receive_text())
         ws.send_text(action_result(2, frame["id"], True, {}))
         wait_for(lambda: action_of(client, response.json()["id"], "succeeded"))
         events = wait_for(
             lambda: client.get("/api/v1/events", params={"kind": "action.finished"}).json() or None
         )
-        assert events[0]["payload"]["requested_by"] == "telegram:zurdi"
+        assert events[0]["payload"]["requested_by"] == "service:tests · cli:zurdi"
 
 
 def test_failed_deploy_after_image_set_offers_rollback(client, gitops):  # noqa: F811

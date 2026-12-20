@@ -366,7 +366,7 @@ export type ConnectionState = 'connecting' | 'live' | 'reconnecting' | 'offline'
 
 // ── control plane (docs/control-plane.md) ──────────────────────────────────
 
-export type ControlMode = 'off' | 'key' | 'open' | 'oidc';
+export type ControlMode = 'off' | 'open' | 'oidc';
 
 export interface ControlInfo {
   mode: ControlMode;
@@ -377,7 +377,7 @@ export interface ControlInfo {
 
 /** GET /auth/me (F17): who this browser is to the hub. */
 export interface MeInfo {
-  kind: 'user' | 'device' | 'service' | 'producer' | 'operator-key' | 'open' | 'none';
+  kind: 'user' | 'device' | 'service' | 'producer' | 'open' | 'none';
   name: string | null;
   owner: string | null;
   can_operate: boolean;

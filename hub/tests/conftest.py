@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import settings
+from tests.authutil import oidc, operator  # noqa: F401 — fixtures every module can ask for
 
 ENROLL_TOKEN = "test-enroll-token"
 FINGERPRINT = hashlib.sha256(b"machine-id-test").hexdigest()

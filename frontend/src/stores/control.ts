@@ -2,7 +2,6 @@ import { defineStore } from 'pinia';
 import { computed, reactive, ref } from 'vue';
 
 import { ApiError, api } from '@/api/client';
-import { getOperatorKey, setOperatorKey } from '@/api/operator';
 import { UNAUTHORIZED_EVENT } from '@/api/unauthorized';
 import type {
   ActionInfo,
@@ -17,11 +16,6 @@ import { targetFor } from '@/utils/targets';
 
 /** Finished actions linger in the tray this long before they age out. */
 export const TRAY_LINGER_S = 45;
-
-export interface OperatorPromptState {
-  error: 'wrong' | 'unavailable' | null;
-  busy: boolean;
-}
 
 export interface ControlNotice {
   id: number;
@@ -38,16 +32,13 @@ function hereForLogin(): string {
 
 /**
  * The control plane, client side (docs/control-plane.md): the hub's control
- * mode, who this browser is (an OIDC session, F17) or the deprecated operator
- * key handshake, and the actions this browser is watching. Writes never
- * happen elsewhere — every button ends up in `run()`.
+ * mode, who this browser is (an OIDC session, F17), and the actions this
+ * browser is watching. Writes never happen elsewhere — every button ends up
+ * in `run()`.
  */
 export const useControlStore = defineStore('control', () => {
   const mode = ref<ControlMode>('off');
   const loaded = ref(false);
-  // Key accepted by the hub this session (or restored from sessionStorage
-  // and re-verified on load).
-  const verified = ref(false);
 
   // Who the hub says we are (GET /auth/me). In 'oidc' mode this alone
   // decides whether writes go through.
@@ -57,10 +48,7 @@ export const useControlStore = defineStore('control', () => {
 
   const enabled = computed(() => mode.value !== 'off');
   const unlocked = computed(
-    () =>
-      mode.value === 'open' ||
-      (mode.value === 'key' && verified.value) ||
-      (mode.value === 'oidc' && !!me.value?.can_operate),
+    () => mode.value === 'open' || (mode.value === 'oidc' && !!me.value?.can_operate),
   );
   const signedIn = computed(() => me.value?.kind === 'user');
   /** OIDC with reading closed and nobody signed in: only the login screen. */
@@ -95,72 +83,22 @@ export const useControlStore = defineStore('control', () => {
     }
   }
 
-  /** Alert rules and other identity-gated writes that never needed the
-   * operator key: only a login is asked for, and only in 'oidc' mode. */
+  /** Alert rules and other identity-gated writes: a login is asked for only
+   * in 'oidc' mode; without logins they are open. */
   function ensureIdentity(): Promise<boolean> {
     if (mode.value !== 'oidc') return Promise.resolve(true);
     return ensureUnlocked();
   }
 
-  // ── operator prompt ──
-  // The prompt component renders when `prompt` is set and resolves the
-  // pending promise through submitKey()/cancelPrompt().
-  const prompt = ref<OperatorPromptState | null>(null);
-  let resolvePrompt: ((ok: boolean) => void) | null = null;
-  let pending: Promise<boolean> | null = null;
-
+  /** True when writes may go ahead; otherwise sends the browser to log in
+   * (or says this identity cannot operate) and resolves false. */
   function ensureUnlocked(): Promise<boolean> {
     if (!enabled.value) return Promise.resolve(false);
     if (unlocked.value) return Promise.resolve(true);
-    if (mode.value === 'oidc') {
-      // Signed in but not an operator: a login would change nothing.
-      if (me.value?.kind === 'user') notify('control.notice.forbidden');
-      else login();
-      return Promise.resolve(false);
-    }
-    if (!pending) {
-      pending = new Promise<boolean>((resolve) => {
-        resolvePrompt = resolve;
-        prompt.value = { error: null, busy: false };
-      }).finally(() => {
-        pending = null;
-        resolvePrompt = null;
-        prompt.value = null;
-      });
-    }
-    return pending;
-  }
-
-  async function submitKey(key: string): Promise<void> {
-    const state = prompt.value;
-    if (!state || state.busy) return;
-    state.busy = true;
-    state.error = null;
-    try {
-      const ok = await api.verifyOperator(key.trim());
-      if (ok) {
-        setOperatorKey(key.trim());
-        verified.value = true;
-        resolvePrompt?.(true);
-      } else {
-        state.error = 'wrong';
-      }
-    } catch (error) {
-      // 404: the control plane was switched off under us.
-      if (error instanceof ApiError && error.status === 404) mode.value = 'off';
-      state.error = 'unavailable';
-    } finally {
-      if (prompt.value === state) state.busy = false;
-    }
-  }
-
-  function cancelPrompt(): void {
-    resolvePrompt?.(false);
-  }
-
-  function forget(): void {
-    setOperatorKey(null);
-    verified.value = false;
+    // Signed in but not an operator: a login would change nothing.
+    if (me.value?.kind === 'user') notify('control.notice.forbidden');
+    else login();
+    return Promise.resolve(false);
   }
 
   // ── actions this browser watches ──
@@ -224,17 +162,6 @@ export const useControlStore = defineStore('control', () => {
       const known = ['forbidden', 'expired'].includes(loginError) ? loginError : 'failed';
       notify(`control.notice.login.${known}`);
     }
-    if (mode.value === 'key') {
-      const stored = getOperatorKey();
-      if (stored) {
-        try {
-          verified.value = await api.verifyOperator(stored);
-        } catch {
-          verified.value = false;
-        }
-        if (!verified.value) setOperatorKey(null);
-      }
-    }
     if (enabled.value && !needsLogin.value) {
       // Whatever was in flight before this page loaded belongs in the tray.
       try {
@@ -250,8 +177,8 @@ export const useControlStore = defineStore('control', () => {
     }
   }
 
-  /** Submit an action; asks for the operator key first when needed. Returns
-   * null when the user cancelled the prompt. */
+  /** Submit an action; sends the browser to log in first when needed.
+   * Returns null when nothing was submitted. */
   function run(
     kind: string,
     target: string,
@@ -267,21 +194,18 @@ export const useControlStore = defineStore('control', () => {
   async function submit(
     request: () => Promise<ActionInfo>,
     label?: string,
-    retried = false,
   ): Promise<ActionInfo | null> {
     if (!(await ensureUnlocked())) return null;
     try {
       const action = await request();
-      actions.set(action.id, { ...action, label: action.label || label || action.kind });
+      actions.set(action.id, {
+        ...action,
+        label: action.label || label || action.kind,
+      });
       dismissed.delete(action.id);
       return action;
     } catch (error) {
       if (error instanceof ApiError) {
-        // The key stopped being accepted (rotated on the hub): ask again once.
-        if ((error.status === 401 || error.status === 403) && mode.value === 'key' && !retried) {
-          forget();
-          return submit(request, label, true);
-        }
         // The session ended (expired, revoked elsewhere): log in again.
         if (error.status === 401 && mode.value === 'oidc') {
           me.value = null;
@@ -375,7 +299,10 @@ export const useControlStore = defineStore('control', () => {
         if (typeof frame.log === 'string') onChunk(frame.log);
         if (typeof frame.status === 'string') {
           done = true;
-          onDone(frame.status as ActionStatus, typeof frame.error === 'string' ? frame.error : null);
+          onDone(
+            frame.status as ActionStatus,
+            typeof frame.error === 'string' ? frame.error : null,
+          );
         }
       } catch {
         /* junk frame */
@@ -396,7 +323,6 @@ export const useControlStore = defineStore('control', () => {
   return {
     mode,
     loaded,
-    verified,
     enabled,
     unlocked,
     me,
@@ -407,7 +333,6 @@ export const useControlStore = defineStore('control', () => {
     logout,
     refreshMe,
     ensureIdentity,
-    prompt,
     actions,
     recent,
     running,
@@ -416,9 +341,6 @@ export const useControlStore = defineStore('control', () => {
     notices,
     load,
     ensureUnlocked,
-    submitKey,
-    cancelPrompt,
-    forget,
     isBusy,
     canAct,
     run,

@@ -9,12 +9,9 @@ import threading
 import pytest
 from websockets.asyncio.server import serve
 
+from tests.authutil import OP, oidc, operator  # noqa: F401 — fixtures
 from tests.conftest import agent_headers
-from tests.test_actions import (
-    action_result,
-    connect_control_agent,
-    operator,  # noqa: F401 — fixture
-)
+from tests.test_actions import action_result, connect_control_agent
 from tests.test_containers import wait_for
 
 
@@ -30,7 +27,7 @@ def test_docker_terminal_round_trip(client, operator):  # noqa: F811
             term.send_text(
                 json.dumps(
                     {
-                        "operator": "s3cret",
+                        "token": operator,
                         "target": target,
                         "cmd": ["/bin/bash"],
                         "cols": 100,
@@ -82,7 +79,7 @@ def test_docker_terminal_disconnect_cancels_the_action(client, operator):  # noq
     with client.websocket_connect("/api/ws/agent", headers=agent_headers()) as agent:
         node_uuid = connect_control_agent(client, agent)
         with client.websocket_connect("/api/ws/exec") as term:
-            term.send_text(json.dumps({"operator": "s3cret", "target": f"docker:{node_uuid}:romm"}))
+            term.send_text(json.dumps({"token": operator, "target": f"docker:{node_uuid}:romm"}))
             frame = json.loads(agent.receive_text())
             assert frame["params"]["cmd"] == ["/bin/sh"]
             opened = json.loads(term.receive_text())
@@ -100,7 +97,7 @@ def test_docker_terminal_disconnect_cancels_the_action(client, operator):  # noq
 
 def test_terminal_is_operator_gated(client, operator):  # noqa: F811
     with client.websocket_connect("/api/ws/exec") as term:
-        term.send_text(json.dumps({"operator": "wrong", "target": "docker:x:y"}))
+        term.send_text(json.dumps({"token": "bfs_wrong", "target": "docker:x:y"}))
         assert json.loads(term.receive_text()) == {"error": "forbidden"}
 
 
@@ -175,13 +172,14 @@ def test_k8s_terminal_through_pods_exec(client, operator, exec_server):  # noqa:
             "api_url": f"http://127.0.0.1:{exec_server.port}",
             "token": "tok-123",
         },
+        headers=OP,
     ).json()
     target = f"k8s:{cluster['id']}:deployment:apps:romm"
     with client.websocket_connect("/api/ws/exec") as term:
         term.send_text(
             json.dumps(
                 {
-                    "operator": "s3cret",
+                    "token": operator,
                     "target": target,
                     "pod": "romm-7d9f",
                     "container": "romm",

@@ -1,13 +1,9 @@
 import json
 import time
 
-import pytest
-
-from app.config import settings
+from tests.authutil import OP, oidc, operator  # noqa: F401 — fixtures
 from tests.conftest import agent_headers, hello_frame
 from tests.test_containers import ROMM, containers_full_frame, wait_for
-
-OP = {"X-Bifrost-Operator": "s3cret"}
 
 
 def control_hello(caps: list[str]) -> str:
@@ -34,11 +30,6 @@ def action_result(seq: int, rpc_id: str, ok: bool, result: dict | None = None, e
     )
 
 
-@pytest.fixture
-def operator(monkeypatch):
-    monkeypatch.setattr(settings, "operator_key", "s3cret")
-
-
 def action_with_status(client, action_id: int, status: str) -> dict | None:
     data = client.get(f"/api/v1/actions/{action_id}").json()
     return data if data["status"] == status else None
@@ -52,7 +43,7 @@ def connect_control_agent(client, ws):
     return node_uuid
 
 
-def test_docker_action_round_trip(client, operator):
+def test_docker_action_round_trip(client, operator):  # noqa: F811
     with client.websocket_connect("/api/ws/agent", headers=agent_headers()) as ws:
         node_uuid = connect_control_agent(client, ws)
         target = f"docker:{node_uuid}:romm"
@@ -101,7 +92,7 @@ def test_docker_action_round_trip(client, operator):
         assert events[0]["payload"]["node_uuid"] == node_uuid
 
 
-def test_failed_result_marks_action_failed(client, operator):
+def test_failed_result_marks_action_failed(client, operator):  # noqa: F811
     with client.websocket_connect("/api/ws/agent", headers=agent_headers()) as ws:
         node_uuid = connect_control_agent(client, ws)
         action = client.post(
@@ -125,7 +116,7 @@ def test_failed_result_marks_action_failed(client, operator):
         assert events[0]["severity"] == "warning"
 
 
-def test_submission_is_validated(client, operator):
+def test_submission_is_validated(client, operator):  # noqa: F811
     with client.websocket_connect("/api/ws/agent", headers=agent_headers()) as ws:
         node_uuid = connect_control_agent(client, ws)
         base = {"target": f"docker:{node_uuid}:romm"}
@@ -163,7 +154,7 @@ def test_submission_is_validated(client, operator):
     )
 
 
-def test_agent_without_control_cap_is_refused(client, operator):
+def test_agent_without_control_cap_is_refused(client, operator):  # noqa: F811
     with client.websocket_connect("/api/ws/agent", headers=agent_headers()) as ws:
         ws.send_text(control_hello(["system", "docker"]))
         node_uuid = json.loads(ws.receive_text())["node_uuid"]
@@ -178,7 +169,7 @@ def test_agent_without_control_cap_is_refused(client, operator):
         assert "BIFROST_AGENT_CONTROL" in response.json()["detail"]
 
 
-def test_orphan_result_closes_the_row(client, operator):
+def test_orphan_result_closes_the_row(client, operator):  # noqa: F811
     """The hub restarted while the agent worked: a result for an action nobody
     awaits must still close its row and publish the outcome."""
     from app.db import session_scope
@@ -199,12 +190,12 @@ def test_orphan_result_closes_the_row(client, operator):
         assert done["result"] == {"pulled": True}
 
 
-def test_logs_stream_through_the_agent(client, operator):
+def test_logs_stream_through_the_agent(client, operator):  # noqa: F811
     with client.websocket_connect("/api/ws/agent", headers=agent_headers()) as ws:
         node_uuid = connect_control_agent(client, ws)
         with client.websocket_connect("/api/ws/logs") as logs:
             logs.send_text(
-                json.dumps({"operator": "s3cret", "target": f"docker:{node_uuid}:romm", "tail": 50})
+                json.dumps({"token": operator, "target": f"docker:{node_uuid}:romm", "tail": 50})
             )
             assert json.loads(logs.receive_text()) == {"ok": True}
             frame = json.loads(ws.receive_text())
@@ -218,13 +209,13 @@ def test_logs_stream_through_the_agent(client, operator):
         assert cancel == {"t": "action_cancel", "id": frame["id"]}
 
 
-def test_logs_stream_requires_operator(client, operator):
+def test_logs_stream_requires_operator(client, operator):  # noqa: F811
     with client.websocket_connect("/api/ws/logs") as logs:
-        logs.send_text(json.dumps({"operator": "wrong", "target": "docker:x:y"}))
+        logs.send_text(json.dumps({"token": "bfs_wrong", "target": "docker:x:y"}))
         assert json.loads(logs.receive_text()) == {"error": "forbidden"}
 
 
-def test_inspect_masks_secrets(client, operator):
+def test_inspect_masks_secrets(client, operator):  # noqa: F811
     with client.websocket_connect("/api/ws/agent", headers=agent_headers()) as ws:
         node_uuid = connect_control_agent(client, ws)
         # The endpoint awaits the agent, so drive the reply from the socket

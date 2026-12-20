@@ -59,8 +59,8 @@ import {
 import { parseTarget } from '@/utils/targets';
 
 // One service, in depth: facts + live inspect, live logs, and the actions
-// that touched it. Reachable from every card (read-only without the
-// operator key — inspect and logs are the control plane's).
+// that touched it. Reachable from every card (read-only without an
+// identity that operates — inspect and logs are the control plane's).
 const route = useRoute();
 const router = useRouter();
 const { t, te } = useI18n();

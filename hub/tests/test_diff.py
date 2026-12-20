@@ -5,7 +5,8 @@ import httpx
 
 from app.config import settings
 from app.k8s import live, ops
-from tests.test_gitops_actions import OP, gitops, gitops_origin  # noqa: F401 — fixtures
+from tests.authutil import OP, oidc, operator  # noqa: F401 — fixtures
+from tests.test_gitops_actions import gitops, gitops_origin  # noqa: F401 — fixtures
 
 LIVE_DEPLOYMENT = {
     "apiVersion": "apps/v1",
@@ -196,5 +197,5 @@ def test_live_yaml_is_operator_gated_and_masks_secrets(client, monkeypatch, gito
     assert "aHVudGVyMg" not in body["yaml"]
     assert "uid" not in body["yaml"]
     # Off → the endpoint does not exist.
-    monkeypatch.setattr(settings, "operator_key", "")
+    monkeypatch.setattr(settings, "oidc_issuer", "")
     assert client.get("/api/v1/k8s/yaml", params={"target": target}).status_code == 404

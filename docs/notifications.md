@@ -538,10 +538,9 @@ gives `deploy.finished`.
 | `BIFROST_SESSION_TTL_D` | `30` | Rolling: every authenticated request moves the expiry. |
 | `BIFROST_DEVICE_IDLE_D` | `90` | A device token unused this long stops working. |
 | `BIFROST_SESSION_SECRET` | *(generated)* | Signs the short-lived OIDC dance cookie (Starlette `SessionMiddleware`). Default: random, stored in `<data>/session.key` (0600). |
-| `BIFROST_OPERATOR_KEY` | | **Deprecated in F17, removed in F18.** Still accepted, logs a warning at startup and tags actions `operator-key`. |
+| `BIFROST_OPERATOR_KEY` | | **Removed in F18 (0.36).** Ignored; the hub logs an error at startup if it is still set. |
 
-Control mode: `oidc` if an issuer is set; else `key` if an operator key is set (F17 only);
-else `open` if `BIFROST_CONTROL=open`; else `off`. `GET /api/v1/control` →
+Control mode: `oidc` if an issuer is set; else `open` if `BIFROST_CONTROL=open`; else `off`. `GET /api/v1/control` →
 `{mode, login_url, actor}`.
 
 New dependencies: `authlib`, `itsdangerous` (SessionMiddleware), `joserfc` (via authlib).
@@ -809,8 +808,7 @@ curl -fsS -X POST "$BIFROST_URL/api/v1/notify" \
 
 ### Operator key removed
 
-*Not done yet, on purpose:* the ingest above shipped first; the key goes once the
-deployment has followed F17's migration steps (service tokens handed out, key unset).
+Done in 0.36, after the reference deployment moved every client to service tokens.
 
 `BIFROST_OPERATOR_KEY` is no longer read; if it is set, the hub logs an error at startup
 saying it is ignored. Control modes: `off`, `open`, `oidc`. Update `CLAUDE.md`,
@@ -824,8 +822,8 @@ saying it is ignored. Control modes: `off`, `open`, `oidc`. Update `CLAUDE.md`,
 
 ### Done when
 
-- [ ] A producer can notify; nothing in its payload can attach an action.
-- [ ] The key is gone from code, docs and `env.template`.
+- [x] A producer can notify; nothing in its payload can attach an action.
+- [x] The key is gone from code, docs and `env.template`.
 
 ---
 

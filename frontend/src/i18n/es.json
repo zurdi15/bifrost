@@ -283,16 +283,9 @@
     "down": "CAÍDO"
   },
   "control": {
-    "title": "Clave de operador",
-    "hint": "Las acciones de escritura necesitan la clave de operador del hub. Solo se guarda en esta pestaña.",
-    "placeholder": "clave de operador",
-    "unlock": "desbloquear",
-    "cancel": "cancelar",
-    "wrong": "el hub rechazó esa clave",
-    "unavailable": "el hub no pudo verificar la clave",
     "off": "control plane apagado",
-    "offHint": "Define BIFROST_OPERATOR_KEY (o BIFROST_CONTROL=open) en el hub para activar las acciones.",
-    "locked": "desbloquea para cargar",
+    "offHint": "Configura OIDC (BIFROST_OIDC_ISSUER) o BIFROST_CONTROL=open en el hub para activar las acciones.",
+    "locked": "inicia sesión para cargar",
     "notice": {
       "off": "el control plane está apagado en el hub",
       "noCapability": "el agente de ese nodo no permite control (BIFROST_AGENT_CONTROL)",
@@ -550,7 +543,7 @@
     "ended": "stream terminado",
     "endedReason": "stream terminado · {reason}",
     "error": "el stream de logs falló: {error}",
-    "off": "El control plane está apagado en el hub — los logs en vivo necesitan BIFROST_OPERATOR_KEY o BIFROST_CONTROL=open.",
+    "off": "El control plane está apagado en el hub — los logs en vivo necesitan OIDC (BIFROST_OIDC_ISSUER) o BIFROST_CONTROL=open.",
     "locked": "desbloquea para ver los logs",
     "unlock": "desbloquear",
     "empty": "aún sin salida",
@@ -629,7 +622,7 @@
     "checkNow": "comprobar ahora",
     "checking": "comprobando…",
     "applyN": "actualizar {n}",
-    "offHint": "Leer es libre; aplicar actualizaciones necesita el control plane (BIFROST_OPERATOR_KEY) y un repo GitOps en el hub.",
+    "offHint": "Leer es libre; aplicar actualizaciones necesita el control plane (OIDC o BIFROST_CONTROL=open) y un repo GitOps en el hub.",
     "search": "buscar servicio o imagen",
     "allNodes": "todos los hosts",
     "onlyUpdates": "solo con actualización",
@@ -753,7 +746,7 @@
     "error": "el terminal falló: {error}",
     "reconnect": "nueva sesión",
     "restart": "reiniciar",
-    "off": "El control plane está apagado en el hub: un terminal necesita BIFROST_OPERATOR_KEY o BIFROST_CONTROL=open.",
+    "off": "El control plane está apagado en el hub: un terminal necesita OIDC (BIFROST_OIDC_ISSUER) o BIFROST_CONTROL=open.",
     "locked": "desbloquea para abrir una shell",
     "hint": "Cada sesión queda registrada como acción (quién, dónde, cuánto), nunca su contenido."
   },
@@ -811,7 +804,6 @@
     "tokens": "Tokens",
     "sessions": "Sesiones del navegador",
     "loginHint": "Inicia sesión para ver y gestionar quién puede actuar sobre el hub.",
-    "keyHint": "Desbloquea con la clave de operador para gestionar los tokens.",
     "noTokens": "Ningún token activo.",
     "kind": {
       "device": "dispositivo",

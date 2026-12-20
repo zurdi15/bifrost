@@ -27,7 +27,7 @@ and the UI always makes clear which one you are in:
 3. **Every operation is an `Action`** — id, kind, target, params, status, log,
    result. It publishes `action.started` / `action.finished` / `action.failed`
    on the EventBus, so the timeline, alert rules and UI toasts come for free.
-4. **Off by default.** Without `BIFROST_OPERATOR_KEY` (or `BIFROST_CONTROL=open`)
+4. **Off by default.** Without OIDC (or `BIFROST_CONTROL=open`)
    the hub is read-only, exactly as before. The agent only accepts actions with
    `BIFROST_AGENT_CONTROL=true` — the `:ro` on the socket bind mount is
    cosmetic: connecting to a unix socket does not consult the mount's
@@ -44,7 +44,7 @@ and the UI always makes clear which one you are in:
 
 | # | Decision |
 |---|---|
-| D1 | Write actions are gated by an **operator key** (`BIFROST_OPERATOR_KEY`), asked once per browser session and sent as `X-Bifrost-Operator`. The dashboard stays open for reading. `BIFROST_CONTROL=open` is the explicit no-key alternative. **Superseded** by [notifications.md](notifications.md) N3: OIDC login and per-machine tokens from F17, key removed in F18. |
+| D1 | Write actions are gated by an **operator key** (`BIFROST_OPERATOR_KEY`), asked once per browser session and sent as `X-Bifrost-Operator`. The dashboard stays open for reading. `BIFROST_CONTROL=open` is the explicit no-key alternative. **Superseded** by [notifications.md](notifications.md) N3: OIDC login and per-machine tokens from F17; the key is gone since F18 (hub 0.36). |
 | D2 | GitOps commits **push straight to the deploy branch** (`main`); rollback is a revert. PR mode may come later. |
 | D3 | Docker deploys run in a throwaway **`bifrost-deploy` helper container** (git + docker cli + compose) started by the agent. **Any image change made from Bifrost to a compose-managed container goes through Git first**; the Watchtower-style `recreate` exists only for containers without compose labels. Drift (host runs a tag Git does not say) offers both *deploy from Git* and *adopt into Git*. |
 | D4 | k8s restart = **delete the workload's pods one at a time**, waiting for Ready in between. No `restartedAt` annotation (selfHeal would revert it and roll out twice). |
@@ -391,7 +391,7 @@ service" (danger, type the name to confirm).
   reverts by itself (D7 spirit).
 - **Telegram bot as a client** (lives in the GitOps repo, not here): the
   bot's `/servicios`, `/argocd` and `/watchtower` commands call the hub API
-  (`GET /snapshot`, `GET /updates`, `POST /actions` with the operator key from
+  (`GET /snapshot`, `GET /updates`, `POST /actions` with a service token from
   its env, `GET /k8s/argo`) instead of `kubectl`; alerts keep coming through
   the hub's Telegram notifier. Bifrost's side of this is only that every
   action carries `requested_ip` and an optional `params.requested_by` string

@@ -283,16 +283,9 @@
     "down": "DOWN"
   },
   "control": {
-    "title": "Operator key",
-    "hint": "Write actions need the hub's operator key. It stays in this tab only.",
-    "placeholder": "operator key",
-    "unlock": "unlock",
-    "cancel": "cancel",
-    "wrong": "the hub rejected that key",
-    "unavailable": "the hub could not verify the key",
     "off": "control plane off",
-    "offHint": "Set BIFROST_OPERATOR_KEY (or BIFROST_CONTROL=open) on the hub to enable actions.",
-    "locked": "unlock to load",
+    "offHint": "Set up OIDC (BIFROST_OIDC_ISSUER) or BIFROST_CONTROL=open on the hub to enable actions.",
+    "locked": "sign in to load",
     "notice": {
       "off": "the control plane is off on the hub",
       "noCapability": "that node's agent does not allow control (BIFROST_AGENT_CONTROL)",
@@ -550,7 +543,7 @@
     "ended": "stream ended",
     "endedReason": "stream ended · {reason}",
     "error": "log stream failed: {error}",
-    "off": "The control plane is off on the hub — live logs need BIFROST_OPERATOR_KEY or BIFROST_CONTROL=open.",
+    "off": "The control plane is off on the hub — live logs need OIDC (BIFROST_OIDC_ISSUER) or BIFROST_CONTROL=open.",
     "locked": "unlock to stream logs",
     "unlock": "unlock",
     "empty": "no output yet",
@@ -629,7 +622,7 @@
     "checkNow": "check now",
     "checking": "checking…",
     "applyN": "update {n}",
-    "offHint": "Reading is open; applying updates needs the control plane (BIFROST_OPERATOR_KEY) and a GitOps repo on the hub.",
+    "offHint": "Reading is open; applying updates needs the control plane (OIDC or BIFROST_CONTROL=open) and a GitOps repo on the hub.",
     "search": "search service or image",
     "allNodes": "all hosts",
     "onlyUpdates": "only with updates",
@@ -753,7 +746,7 @@
     "error": "terminal failed: {error}",
     "reconnect": "new session",
     "restart": "restart",
-    "off": "The control plane is off on the hub — a terminal needs BIFROST_OPERATOR_KEY or BIFROST_CONTROL=open.",
+    "off": "The control plane is off on the hub — a terminal needs OIDC (BIFROST_OIDC_ISSUER) or BIFROST_CONTROL=open.",
     "locked": "unlock to open a shell",
     "hint": "Every session is recorded as an action (who, where, how long) — never its contents."
   },
@@ -811,7 +804,6 @@
     "tokens": "Tokens",
     "sessions": "Browser sessions",
     "loginHint": "Sign in to see and manage who can act on the hub.",
-    "keyHint": "Unlock with the operator key to manage tokens.",
     "noTokens": "No active tokens.",
     "kind": {
       "device": "device",

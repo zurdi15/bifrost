@@ -1,5 +1,5 @@
 """F17: the logs/exec WebSockets — token frame, cookie only from our own
-Origin, the legacy operator frame."""
+Origin, and the old operator frame no longer opens anything."""
 
 import json
 
@@ -32,10 +32,9 @@ def test_cookie_only_from_the_hubs_own_origin(client, oidc):  # noqa: F811
     assert _first_answer(client, {}) == {"error": "forbidden"}
 
 
-def test_legacy_operator_frame(client, oidc, monkeypatch):  # noqa: F811
+def test_the_old_operator_frame_is_ignored(client, oidc, monkeypatch):  # noqa: F811
     monkeypatch.setattr(settings, "operator_key", "s3cret")
-    assert _first_answer(client, {"operator": "s3cret"}) != {"error": "forbidden"}
-    assert _first_answer(client, {"operator": "wrong"}) == {"error": "forbidden"}
+    assert _first_answer(client, {"operator": "s3cret"}) == {"error": "forbidden"}
 
 
 def test_exec_is_gated_the_same_way(client, oidc):  # noqa: F811

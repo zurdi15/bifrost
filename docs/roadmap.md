@@ -83,7 +83,7 @@ plus per-machine tokens.
   heartbeat to a dead-man's switch, Inbox view.
 - **F17 — Identity** *(implemented)*: OIDC login (browser, app via one-time code), hub sessions, machine
   tokens, break-glass CLI; operator key deprecated.
-- **F18 — Producer ingest** *(ingest implemented; key removal waits for the deployment)*: `POST /api/v1/notify`; operator key removed.
+- **F18 — Producer ingest** (implemented): `POST /api/v1/notify`; operator key removed (0.36).
 - **F19 — Devices and Web Push** (implemented): VAPID, device push subscriptions, payload v1, dismiss sync.
 - **F20 — Android app** (`mobile/`) *(implemented; on-phone checks pending)*: Capacitor + Vue +
   Audhumla, UnifiedPush, biometric writes, signed APK per `mobile-v*` tag, connect by QR. Since
@@ -99,5 +99,5 @@ plus per-machine tokens.
 - Dashboard widgets for storage/backup summaries.
 - Light theme (`html.bf-light` redefinition — tokens are ready).
 
-Reading stays open by design (protection belongs to the network layer). Writing gets an
-identity in F17: an OIDC login or a machine token instead of the shared operator key.
+Without OIDC reading stays open (protection belongs to the network layer). With it, reading
+and writing need an identity: an OIDC login or a machine token (F17).

@@ -3,11 +3,10 @@ import json
 import httpx
 
 from app.registry import candidates_for, latest_for, policies, semver, split_image, sweep
+from tests.authutil import OP, oidc, operator  # noqa: F401 — fixtures
 from tests.conftest import agent_headers, hello_frame
 from tests.test_containers import containers_full_frame, wait_for
 from tests.test_gateway import container
-
-OP = {"X-Bifrost-Operator": "s3cret"}
 
 
 def test_parse_tag_shapes():
@@ -156,10 +155,9 @@ def _drain(queue):
     return out
 
 
-def test_policies_shape_the_proposal(client, monkeypatch):
+def test_policies_shape_the_proposal(client, operator, monkeypatch):  # noqa: F811
     state: dict = {}
     monkeypatch.setattr(sweep, "transport", httpx.MockTransport(registry_responder(state)))
-    monkeypatch.setattr("app.config.settings.operator_key", "s3cret")
     with client.websocket_connect("/api/ws/agent", headers=agent_headers()) as ws:
         ws.send_text(hello_frame())
         node_uuid = json.loads(ws.receive_text())["node_uuid"]

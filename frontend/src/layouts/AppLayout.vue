@@ -18,7 +18,6 @@ import {
 
 import ActionTray from '@/components/ActionTray.vue';
 import ConnectionPill from '@/components/ConnectionPill.vue';
-import OperatorPrompt from '@/components/OperatorPrompt.vue';
 import TopbarWeather from '@/components/TopbarWeather.vue';
 import IdentityMenu from '@/layouts/IdentityMenu.vue';
 import NavMore, { type NavEntry } from '@/layouts/NavMore.vue';
@@ -177,9 +176,8 @@ const hubDown = computed(() => live.connection !== 'live');
       <slot />
     </main>
 
-    <!-- Control plane chrome: the operator-key dialog and the action tray
-         live with the shell so any view can start an action. -->
-    <OperatorPrompt />
+    <!-- Control plane chrome: the action tray lives with the shell so any
+         view can start an action. -->
     <ActionTray />
 
     <!-- Mobile: the topbar nav collapses into a floating glass dock.

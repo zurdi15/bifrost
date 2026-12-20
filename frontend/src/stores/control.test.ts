@@ -11,7 +11,6 @@ vi.mock('@/api/client', async () => {
       control: vi.fn(),
       me: vi.fn(),
       logout: vi.fn(),
-      verifyOperator: vi.fn(),
       submitAction: vi.fn(),
       listActions: vi.fn(),
       getAction: vi.fn(),
@@ -21,7 +20,6 @@ vi.mock('@/api/client', async () => {
 });
 
 import { ApiError, api } from '@/api/client';
-import { getOperatorKey, setOperatorKey } from '@/api/operator';
 
 import { useControlStore } from './control';
 
@@ -82,9 +80,7 @@ const node = (caps: string[]): NodeInfo => ({
 describe('control store', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
-    setOperatorKey(null);
     vi.mocked(api.control).mockReset();
-    vi.mocked(api.verifyOperator).mockReset();
     vi.mocked(api.submitAction).mockReset();
     vi.mocked(api.listActions).mockReset().mockResolvedValue([]);
   });
@@ -98,45 +94,11 @@ describe('control store', () => {
     expect(store.unlocked).toBe(true);
   });
 
-  it('re-verifies a stored key on load and drops a stale one', async () => {
-    setOperatorKey('old');
-    vi.mocked(api.control).mockResolvedValue({ mode: 'key', login_url: null });
-    vi.mocked(api.verifyOperator).mockResolvedValue(false);
+  it('a hub with the control plane off never unlocks', async () => {
+    vi.mocked(api.control).mockResolvedValue({ mode: 'off', login_url: null });
     const store = useControlStore();
     await store.load();
-    expect(store.unlocked).toBe(false);
-    expect(getOperatorKey()).toBeNull();
-  });
-
-  it('prompts once, verifies the key and unlocks', async () => {
-    vi.mocked(api.control).mockResolvedValue({ mode: 'key', login_url: null });
-    vi.mocked(api.verifyOperator).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
-    const store = useControlStore();
-    await store.load();
-
-    const first = store.ensureUnlocked();
-    const second = store.ensureUnlocked(); // concurrent callers share the prompt
-    expect(store.prompt).not.toBeNull();
-
-    await store.submitKey('nope');
-    expect(store.prompt?.error).toBe('wrong');
-    expect(store.unlocked).toBe(false);
-
-    await store.submitKey('right');
-    await expect(first).resolves.toBe(true);
-    await expect(second).resolves.toBe(true);
-    expect(store.unlocked).toBe(true);
-    expect(getOperatorKey()).toBe('right');
-    expect(store.prompt).toBeNull();
-  });
-
-  it('resolves false when the prompt is cancelled', async () => {
-    vi.mocked(api.control).mockResolvedValue({ mode: 'key', login_url: null });
-    const store = useControlStore();
-    await store.load();
-    const pending = store.ensureUnlocked();
-    store.cancelPrompt();
-    await expect(pending).resolves.toBe(false);
+    await expect(store.ensureUnlocked()).resolves.toBe(false);
     expect(store.unlocked).toBe(false);
   });
 
@@ -157,7 +119,9 @@ describe('control store', () => {
 
   it('turns a 409 into a notice instead of throwing', async () => {
     vi.mocked(api.control).mockResolvedValue({ mode: 'open', login_url: null });
-    vi.mocked(api.submitAction).mockRejectedValue(new ApiError(409, 'POST /actions → 409', 'no docker.control'));
+    vi.mocked(api.submitAction).mockRejectedValue(
+      new ApiError(409, 'POST /actions → 409', 'no docker.control'),
+    );
     const store = useControlStore();
     await store.load();
     await expect(store.run('docker.restart', 'docker:node-1:romm')).resolves.toBeNull();
@@ -177,7 +141,11 @@ describe('control store', () => {
     expect(store.actions.get(3)?.status).toBe('running');
     expect(store.running).toHaveLength(1);
 
-    store.applyEvent('action.failed', { id: 3, status: 'failed', error: 'timeout' });
+    store.applyEvent('action.failed', {
+      id: 3,
+      status: 'failed',
+      error: 'timeout',
+    });
     const failed = store.actions.get(3)!;
     expect(failed.status).toBe('failed');
     expect(failed.error).toBe('timeout');
@@ -192,12 +160,14 @@ describe('control store', () => {
   it('gates canAct on mode, target and agent capability', async () => {
     const store = useControlStore();
     expect(store.canAct(card(), node(['docker', 'docker.control']))).toBe(false); // off
-    vi.mocked(api.control).mockResolvedValue({ mode: 'key', login_url: null });
+    vi.mocked(api.control).mockResolvedValue({ mode: 'oidc', login_url: null });
     await store.load();
     expect(store.canAct(card(), node(['docker']))).toBe(false);
     expect(store.canAct(card(), node(['docker', 'docker.control']))).toBe(true);
     expect(store.canAct(card({ source: 'node' }), node(['docker.control']))).toBe(false);
-    expect(store.canAct(card({ id: 'k8s:1:deployment:apps:romm', source: 'k8s' }), null)).toBe(true);
+    expect(store.canAct(card({ id: 'k8s:1:deployment:apps:romm', source: 'k8s' }), null)).toBe(
+      true,
+    );
   });
 });
 
@@ -229,18 +199,22 @@ describe('control store with OIDC (F17)', () => {
     });
   });
 
-  it('a signed-in operator is unlocked without any prompt', async () => {
+  it('a signed-in operator is unlocked', async () => {
     vi.mocked(api.me).mockResolvedValue(ALICE);
     const store = useControlStore();
     await store.load();
     expect(store.signedIn).toBe(true);
     expect(store.unlocked).toBe(true);
     expect(await store.ensureUnlocked()).toBe(true);
-    expect(store.prompt).toBeNull();
   });
 
   it('no session: the first write goes to the login and comes back here', async () => {
-    vi.mocked(api.me).mockResolvedValue({ ...ALICE, kind: 'none', name: null, can_operate: false });
+    vi.mocked(api.me).mockResolvedValue({
+      ...ALICE,
+      kind: 'none',
+      name: null,
+      can_operate: false,
+    });
     const store = useControlStore();
     await store.load();
     expect(await store.ensureUnlocked()).toBe(false);
@@ -267,11 +241,10 @@ describe('control store with OIDC (F17)', () => {
   });
 
   it('alert-rule writes ask for identity only in oidc mode', async () => {
-    vi.mocked(api.control).mockResolvedValue({ mode: 'key', login_url: null });
+    vi.mocked(api.control).mockResolvedValue({ mode: 'off', login_url: null });
     const store = useControlStore();
     await store.load();
     expect(await store.ensureIdentity()).toBe(true);
-    expect(store.prompt).toBeNull();
   });
 });
 
@@ -279,9 +252,11 @@ describe('reading behind the login (OIDC, read_open false)', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     vi.mocked(api.listActions).mockReset().mockResolvedValue([]);
-    vi.mocked(api.control)
-      .mockReset()
-      .mockResolvedValue({ mode: 'oidc', login_url: '/api/v1/auth/oidc/login', read_open: false });
+    vi.mocked(api.control).mockReset().mockResolvedValue({
+      mode: 'oidc',
+      login_url: '/api/v1/auth/oidc/login',
+      read_open: false,
+    });
   });
 
   it('nobody signed in: only the login screen', async () => {
@@ -311,7 +286,11 @@ describe('reading behind the login (OIDC, read_open false)', () => {
     const store = useControlStore();
     await store.load();
     expect(store.needsLogin).toBe(false);
-    me.mockResolvedValue({ ...(await me.getMockImplementation()!()), kind: 'none', can_operate: false });
+    me.mockResolvedValue({
+      ...(await me.getMockImplementation()!()),
+      kind: 'none',
+      can_operate: false,
+    });
     window.dispatchEvent(new Event('bf:unauthorized'));
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(store.needsLogin).toBe(true);

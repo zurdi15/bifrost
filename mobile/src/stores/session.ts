@@ -12,7 +12,8 @@ import { isAndroid, native } from '../native';
 /** The API level this app needs from the hub (hub/app/api/health.py API_LEVEL). */
 export const NEEDS_API = 1;
 
-const MODES: readonly ControlMode[] = ['off', 'key', 'open', 'oidc'];
+// 'key': a hub before 0.36, when the operator key still existed. Still Bifrost, no login.
+const MODES: readonly string[] = ['off', 'key', 'open', 'oidc'];
 
 const KEYS = { session: 'session', pending: 'pending-login' } as const;
 

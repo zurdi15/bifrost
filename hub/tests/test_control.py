@@ -1,7 +1,7 @@
 from app.config import settings
 from tests.conftest import agent_headers, hello_frame
 
-OP = {"X-Bifrost-Operator": "s3cret"}
+OP = {"X-Bifrost-Operator": "s3cret"}  # the removed key: opens nothing
 
 
 def test_control_off_hides_the_control_plane(client, monkeypatch):
@@ -18,19 +18,11 @@ def test_control_off_hides_the_control_plane(client, monkeypatch):
     assert client.get("/api/v1/actions").status_code == 200
 
 
-def test_operator_key_gates_writes(client, monkeypatch):
+def test_the_operator_key_no_longer_turns_the_control_plane_on(client, monkeypatch):
     monkeypatch.setattr(settings, "operator_key", "s3cret")
-    assert client.get("/api/v1/control").json() == {
-        "mode": "key",
-        "login_url": None,
-        "read_open": True,
-    }
-    assert client.post("/api/v1/control/verify").status_code == 401
-    assert (
-        client.post("/api/v1/control/verify", headers={"X-Bifrost-Operator": "wrong"}).status_code
-        == 401
-    )
-    assert client.post("/api/v1/control/verify", headers=OP).status_code == 204
+    monkeypatch.setattr(settings, "control", "")
+    assert client.get("/api/v1/control").json()["mode"] == "off"
+    assert client.post("/api/v1/control/verify", headers=OP).status_code == 404
 
 
 def test_control_open_needs_no_key(client, monkeypatch):

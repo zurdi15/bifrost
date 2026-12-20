@@ -3,7 +3,6 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n';
 import { mdiBroom, mdiRefresh } from '@mdi/js';
 
-import { getOperatorKey } from '@/api/operator';
 import type { InspectK8sPod } from '@/api/types';
 import { wsUrl } from '@/api/ws';
 import BfButton from '@/lib/primitives/BfButton.vue';
@@ -90,7 +89,6 @@ async function connect(): Promise<void> {
   ws.onopen = () => {
     ws.send(
       JSON.stringify({
-        operator: getOperatorKey() ?? '',
         target: props.target,
         tail: tail.value,
         pod: isK8s.value && pod.value ? pod.value : undefined,

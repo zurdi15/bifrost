@@ -25,7 +25,7 @@ def test_mode_matrix(client, monkeypatch):
     for key, control, issuer, mode in [
         ("", "", "", "off"),
         ("", "open", "", "open"),
-        ("k", "", "", "key"),
+        ("k", "", "", "off"),  # the operator key is gone: it unlocks nothing
         ("k", "open", "https://sso.example.com", "oidc"),
     ]:
         monkeypatch.setattr(settings, "operator_key", key)
@@ -40,21 +40,11 @@ def test_mode_matrix(client, monkeypatch):
     assert _verify(client) == 204
 
 
-def test_key_mode_also_takes_service_tokens(client, monkeypatch):
+def test_the_operator_key_is_ignored(client, oidc, monkeypatch):  # noqa: F811
     monkeypatch.setattr(settings, "operator_key", "s3cret")
     _, token = make_token("service")
-    assert _verify(client) == 401
-    assert _verify(client, bearer(token)) == 204
-    assert _verify(client, {"X-Bifrost-Operator": "s3cret"}) == 204
-
-
-def test_the_key_still_works_beside_oidc(client, oidc, monkeypatch, caplog):  # noqa: F811
-    monkeypatch.setattr(settings, "operator_key", "s3cret")
-    monkeypatch.setattr("app.auth.deps._key_warned", False)
-    assert _verify(client, {"X-Bifrost-Operator": "s3cret"}) == 204
-    assert "deprecated" in caplog.text
-    monkeypatch.setattr(settings, "operator_key", "")
     assert _verify(client, {"X-Bifrost-Operator": "s3cret"}) == 401
+    assert _verify(client, bearer(token)) == 204
 
 
 # ── credential kinds ────────────────────────────────────────────────────────
@@ -150,8 +140,7 @@ def test_groups_are_checked_on_every_request(client, oidc, monkeypatch):  # noqa
 RULE = {"name": "r", "kind": "*", "notifier": "inbox"}
 
 
-def test_alert_rules_are_open_without_logins(client, monkeypatch):
-    monkeypatch.setattr(settings, "operator_key", "s3cret")
+def test_alert_rules_are_open_without_logins(client):
     assert client.post("/api/v1/alert-rules", json=RULE).status_code == 201
 
 
@@ -172,8 +161,6 @@ def test_alert_rules_need_operate_with_oidc(client, oidc):  # noqa: F811
         (Actor(kind="device", name="Pixel 8", owner="alice"), None, "user:alice (Pixel 8)"),
         (Actor(kind="service", name="bot"), "telegram:alice", "service:bot · telegram:alice"),
         (Actor(kind="service", name="bot"), None, "service:bot"),
-        (Actor(kind="operator-key", name="operator-key"), "telegram:alice", "telegram:alice"),
-        (Actor(kind="operator-key", name="operator-key"), None, "operator-key"),
         (Actor(kind="open", name="open"), "telegram:alice", "telegram:alice"),
         (Actor(kind="open", name="open"), None, None),
     ],

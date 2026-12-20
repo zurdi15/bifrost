@@ -19,10 +19,10 @@ describe('session.check', () => {
   it('tells an old Bifrost hub from something that is not one', async () => {
     // A hub from before the app: /health has no version or api, /control has a mode.
     health.mockResolvedValue({ status: 'ok' });
-    control.mockResolvedValue({ mode: 'key' });
+    control.mockResolvedValue({ mode: 'off' });
     expect(await useSession().check('https://hub.example')).toMatchObject({
       problem: 'too-old-no-login',
-      mode: 'key',
+      mode: 'off',
       version: '',
     });
     control.mockResolvedValue({ mode: 'oidc' });

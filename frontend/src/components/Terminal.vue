@@ -6,7 +6,6 @@ import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
 
-import { getOperatorKey } from '@/api/operator';
 import type { InspectK8sPod } from '@/api/types';
 import { wsUrl } from '@/api/ws';
 import BfButton from '@/lib/primitives/BfButton.vue';
@@ -154,7 +153,6 @@ async function connect(): Promise<void> {
   ws.onopen = () => {
     ws.send(
       JSON.stringify({
-        operator: getOperatorKey() ?? '',
         target: props.target,
         cmd: command.value,
         pod: isK8s.value && pod.value ? pod.value : undefined,

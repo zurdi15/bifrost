@@ -53,17 +53,17 @@ class Settings(BaseSettings):
     retention_1m_d: int = 14
     retention_1h_d: int = 730
 
-    # Control plane (docs/control-plane.md). The operator key gates every
-    # write action (sent as X-Bifrost-Operator); control="open" allows writes
-    # with no key at all. Neither set → the control plane does not exist and
-    # every control endpoint answers 404.
-    operator_key: str = ""
+    # Control plane (docs/control-plane.md). Writes need an OIDC identity (a
+    # user, the app or a service token); control="open" allows them with no
+    # identity at all. Neither → the control plane does not exist and every
+    # control endpoint answers 404.
     control: str = ""  # "" | "open"
+    # Removed in F18; still read only to say at startup that it is ignored.
+    operator_key: str = ""
 
     # Identity (docs/notifications.md, F17). An OIDC issuer switches the
-    # control mode to 'oidc': writes need a signed-in user (or a machine
-    # token); reading stays open. The operator key keeps working, with a
-    # warning, until F18 removes it.
+    # control mode to 'oidc': reading and writing need a signed-in user (or
+    # a machine token), unless public_read reopens reading.
     oidc_issuer: str = ""
     oidc_client_id: str = ""
     oidc_client_secret: str = ""
@@ -141,12 +141,9 @@ class Settings(BaseSettings):
 
     @property
     def control_mode(self) -> str:
-        """'oidc' with an issuer, 'key' with an operator key, 'open' when
-        explicitly unlocked, else 'off'."""
+        """'oidc' with an issuer, 'open' when explicitly unlocked, else 'off'."""
         if self.oidc_issuer.strip():
             return "oidc"
-        if self.operator_key:
-            return "key"
         return "open" if self.control.strip().lower() == "open" else "off"
 
     @property

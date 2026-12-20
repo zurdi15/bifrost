@@ -23,8 +23,23 @@ def oidc(monkeypatch):
     monkeypatch.setattr(settings, "oidc_client_id", "bifrost")
     monkeypatch.setattr(settings, "oidc_client_secret", "x")
     monkeypatch.setattr(settings, "public_url", PUBLIC)
-    monkeypatch.setattr(settings, "operator_key", "")
     monkeypatch.setattr(settings, "oidc_operator_groups", "")
+
+
+# Headers of the identity that operates in tests (filled by `operator`).
+OP: dict[str, str] = {}
+
+
+@pytest.fixture
+def operator(client, oidc, monkeypatch):
+    """Writes need an identity: an OIDC hub that still lets anyone read, and a
+    service token that operates. Yields the token; OP carries its header."""
+    monkeypatch.setattr(settings, "public_read", True)
+    _, token = make_token("service", name="tests")
+    OP.clear()
+    OP.update(bearer(token))
+    yield token
+    OP.clear()
 
 
 def make_session(

@@ -166,7 +166,7 @@ async function test(rule: AlertRule): Promise<void> {
 <template>
   <section>
     <GitopsStatus class="gitops-card" />
-    <AccessSettings v-if="control.mode === 'oidc' || control.mode === 'key'" />
+    <AccessSettings v-if="control.mode === 'oidc'" />
 
     <header class="section-head">
       <h2 class="title">{{ t('alerts.title') }}</h2>

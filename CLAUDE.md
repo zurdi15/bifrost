@@ -15,8 +15,8 @@ protocol: [docs/protocol.md](docs/protocol.md), roadmap: [docs/roadmap.md](docs/
   the live sockets check the handshake. Open: health, `/control`, the login itself,
   `POST /notify` (own token check) and the agents' socket (enroll token → per-agent token).
   `BIFROST_PUBLIC_READ=true` reopens reading only. Without OIDC (`off`/`key`/`open`) the
-  dashboard stays readable as before. Writes go through `require_operate`; build nothing
-  new on the deprecated operator key ([docs/notifications.md](docs/notifications.md), F17).
+  dashboard stays readable as before. Writes go through `require_operate`; the operator key is gone (F18,
+  [docs/notifications.md](docs/notifications.md)).
 - **The protocol contract lives in `hub/app/ingest/protocol.py`** (Pydantic). The Go mirror
   is `agent/internal/protocol/`. Change both together; bump `PROTO_VERSION` on breaking
   changes (additive fields don't bump).

@@ -11,7 +11,7 @@ import { ACTION_ICON } from '@/utils/actionIcons';
 import { availableActions, drawerPath, targetFor, type ServiceAction } from '@/utils/targets';
 
 // The ⋯ menu of a service card: the actions its state allows, each going
-// through control.run() (which asks for the operator key when needed).
+// through control.run() (which sends the browser to log in when needed).
 // Confirmations happen inline — the item turns into a yes/no row.
 const props = withDefaults(
   defineProps<{

@@ -80,7 +80,7 @@ agent image is documented as a community path in [haos.md](haos.md).
 
 ### Control plane (F9+)
 
-Off unless `BIFROST_OPERATOR_KEY` (or `BIFROST_CONTROL=open`) is set. Every
+Off unless OIDC (`BIFROST_OIDC_ISSUER`) or `BIFROST_CONTROL=open` is set. Every
 write is an `Action` row driven by `app/actions/`: ephemeral operations go
 straight to the runtime — Docker through the node's agent (`action` frames on
 the same WebSocket, `docker.control` capability), Kubernetes through the hub's

@@ -1,20 +1,19 @@
 """Who is asking, and may they write (docs/notifications.md, F17).
 
-Reading never asks. Writing needs an actor with the `operate` scope, found
-in this order: a bearer machine token (bfd_/bfs_; bfp_ producers can only
-notify), the browser's session cookie, the deprecated operator key. The
-control mode decides whether any of that applies:
+Writing needs an actor with the `operate` scope, found in this order: a
+bearer machine token (bfd_/bfs_; bfp_ producers can only notify), then the
+browser's session cookie. The control mode decides whether any of that
+applies:
 
 - off  → the control plane does not exist (404),
 - open → anyone writes (BIFROST_CONTROL=open, a trusted LAN),
-- key  → the operator key or a machine token (no OIDC configured),
-- oidc → a signed-in user or a machine token; the key still works, warned.
+- oidc → a signed-in user or a machine token; reading too, unless
+  BIFROST_PUBLIC_READ.
 """
 
 import asyncio
 import json
 import logging
-import secrets
 import time
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
@@ -29,7 +28,6 @@ from app.models import AuthSession, MachineToken
 
 log = logging.getLogger(__name__)
 
-OPERATOR_HEADER = "x-bifrost-operator"
 CSRF_HEADER = "x-bifrost-request"
 SESSION_COOKIE = "bf_session"
 BREAK_GLASS_SUB = "break-glass"
@@ -40,12 +38,12 @@ TOUCH_EVERY_S = 60
 
 @dataclass
 class Actor:
-    kind: str  # user | device | service | producer | operator-key | open
+    kind: str  # user | device | service | producer | open
     name: str
     scopes: list[str] = field(default_factory=list)
     sub: str | None = None
     owner: str | None = None
-    via: str = "none"  # bearer | cookie | key | open
+    via: str = "none"  # bearer | cookie | open
     token_id: int | None = None  # the machine token behind a bearer actor
     session_id: str | None = None  # sha256 of the cookie, for logout
 
@@ -135,21 +133,6 @@ def actor_from_cookie(value: str) -> Actor | None:
         )
 
 
-_key_warned = False
-
-
-def actor_from_key(key: str | None) -> Actor | None:
-    global _key_warned
-    if not key or not settings.operator_key:
-        return None
-    if not secrets.compare_digest(key, settings.operator_key):
-        return None
-    if settings.control_mode == "oidc" and not _key_warned:
-        _key_warned = True
-        log.warning("operator key used: deprecated, create a service token instead")
-    return Actor(kind="operator-key", name="operator-key", scopes=["operate"], via="key")
-
-
 # A browser or WebView cannot set headers on a WebSocket: the app offers the
 # subprotocols ["bifrost.bearer", "<token>"] and the hub picks the first.
 WS_BEARER = "bifrost.bearer"
@@ -187,10 +170,8 @@ def current_actor(conn: HTTPConnection) -> Actor | None:
         return actor_from_token(token, client_ip(conn))
     cookie = conn.cookies.get(SESSION_COOKIE)
     if cookie:
-        actor = actor_from_cookie(cookie)
-        if actor is not None:
-            return actor
-    return actor_from_key(conn.headers.get(OPERATOR_HEADER))
+        return actor_from_cookie(cookie)
+    return None
 
 
 # ── FastAPI dependencies ────────────────────────────────────────────────────
@@ -272,18 +253,13 @@ async def socket_allowed(conn: HTTPConnection) -> bool:
 def stamp(params: dict, actor: Actor | None) -> dict:
     """`requested_by` comes from the actor, never from the client — except a
     service, which may say on whose behalf it acts (`service:bot · telegram:
-    alice`); the open mode, which has no identity of its own; and the
-    deprecated operator key, whose clients keep naming themselves as they
-    always did until they move to a service token."""
+    alice`); and the open mode, which has no identity of its own."""
     out = dict(params)
     claimed = out.pop("requested_by", None)
     claimed = claimed if isinstance(claimed, str) and claimed.strip() else None
     if actor is None or actor.kind == "open":
         if claimed:
             out["requested_by"] = claimed
-        return out
-    if actor.kind == "operator-key":
-        out["requested_by"] = claimed or actor.label
         return out
     out["requested_by"] = (
         f"{actor.label} · {claimed}" if actor.kind == "service" and claimed else actor.label
@@ -302,10 +278,10 @@ def public_origin() -> str | None:
 
 
 def ws_actor(conn: HTTPConnection, first: dict) -> Actor | None:
-    """The first frame may carry `{"token": "bf…"}` (the app) or the legacy
-    `{"operator": key}`. The session cookie counts only when the handshake's
-    Origin is the hub's own: browsers send cookies on cross-site WebSocket
-    handshakes, so without this check any page could open a terminal."""
+    """The first frame may carry `{"token": "bf…"}` (the app). The session
+    cookie counts only when the handshake's Origin is the hub's own: browsers
+    send cookies on cross-site WebSocket handshakes, so without this check any
+    page could open a terminal."""
     if settings.control_mode == "open":
         return OPEN_ACTOR
     token = first.get("token")
@@ -316,8 +292,5 @@ def ws_actor(conn: HTTPConnection, first: dict) -> Actor | None:
     cookie = conn.cookies.get(SESSION_COOKIE)
     origin = conn.headers.get("origin")
     if cookie and origin and origin == public_origin():
-        actor = actor_from_cookie(cookie)
-        if actor is not None:
-            return actor
-    operator = first.get("operator")
-    return actor_from_key(operator if isinstance(operator, str) else None)
+        return actor_from_cookie(cookie)
+    return None

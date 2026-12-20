@@ -147,9 +147,9 @@ const tone = (kind: string) =>
     </header>
 
     <BfCard v-if="!control.unlocked" class="locked">
-      <span>{{ control.mode === 'oidc' ? t('access.loginHint') : t('access.keyHint') }}</span>
+      <span>{{ t('access.loginHint') }}</span>
       <BfButton size="sm" variant="primary" @click="unlock">
-        {{ control.mode === 'oidc' ? t('identity.login') : t('control.unlock') }}
+        {{ t('identity.login') }}
       </BfButton>
     </BfCard>
 
@@ -169,7 +169,9 @@ const tone = (kind: string) =>
       </BfCard>
 
       <h3 class="sub">{{ t('access.devices') }}</h3>
-      <p v-if="phones.length === 0" class="empty">{{ t('access.noDevices') }}</p>
+      <p v-if="phones.length === 0" class="empty">
+        {{ t('access.noDevices') }}
+      </p>
       <ul v-else class="rows">
         <li v-for="device in phones" :key="device.id" class="row">
           <span class="name">{{ device.name }}</span>

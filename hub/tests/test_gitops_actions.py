@@ -7,10 +7,9 @@ import pytest
 
 from app.config import settings
 from app.gitops import worker as gitops_worker
+from tests.authutil import OP, oidc, operator  # noqa: F401 — fixtures
 from tests.conftest import agent_headers, hello_frame
 from tests.test_containers import wait_for
-
-OP = {"X-Bifrost-Operator": "s3cret"}
 
 
 def _run(*args, cwd):
@@ -46,8 +45,7 @@ def gitops_origin(tmp_path):
 
 
 @pytest.fixture
-def gitops(client, tmp_path, monkeypatch, gitops_origin):
-    monkeypatch.setattr(settings, "operator_key", "s3cret")
+def gitops(client, operator, tmp_path, monkeypatch, gitops_origin):  # noqa: F811
     monkeypatch.setattr(settings, "gitops_repo", f"file://{gitops_origin}")
     monkeypatch.setattr(settings, "gitops_branch", "main")
     # gitops_dir derives from data_dir, which conftest already points at tmp.

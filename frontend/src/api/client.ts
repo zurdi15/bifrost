@@ -1,4 +1,3 @@
-import { OPERATOR_HEADER, operatorHeaders } from "./operator";
 import { UNAUTHORIZED_EVENT } from "./unauthorized";
 import type {
   ActionInfo,
@@ -67,14 +66,11 @@ async function readDetail(response: Response): Promise<string | null> {
 }
 
 async function raw(path: string, init?: RequestInit): Promise<Response> {
-  // The operator key rides along on every call: the hub ignores it on open
-  // endpoints and requires it on control ones (docs/control-plane.md).
   const response = await fetch(`${BASE}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
       ...CSRF_HEADERS,
-      ...operatorHeaders(),
       ...(init?.headers as Record<string, string> | undefined),
     },
   });
@@ -202,20 +198,6 @@ export const api = {
   revokeToken: (id: number) => request<void>(`/tokens/${id}`, { method: "DELETE" }),
   devices: () => request<DeviceInfo[]>("/devices"),
   revokeDevice: (id: number) => request<void>(`/devices/${id}`, { method: "DELETE" }),
-  /** true when the hub accepts the key, false when it rejects it (403);
-   * anything else (control plane off → 404, hub down) throws. */
-  verifyOperator: async (key: string): Promise<boolean> => {
-    try {
-      await raw("/control/verify", {
-        method: "POST",
-        headers: { [OPERATOR_HEADER]: key },
-      });
-      return true;
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 403) return false;
-      throw error;
-    }
-  },
   submitAction: (body: {
     kind: string;
     target: string;
