@@ -22,7 +22,7 @@ import { hub } from '../../api/hub';
 import type { AlertKind } from '../../api/types';
 import { useWebT } from '../../lib/webI18n';
 
-/** The hub's alert rules: what reaches the inbox, the phones, ntfy, a webhook or Telegram. */
+/** The hub's alert rules: what reaches the inbox, the phones, ntfy or a webhook. */
 const { t } = useI18n();
 const { tw } = useWebT();
 const rules = ref<AlertRule[] | null>(null);
@@ -75,14 +75,12 @@ const notifiers = computed(() => [
   { value: 'push', label: tw('alerts.push') },
   { value: 'ntfy', label: 'ntfy' },
   { value: 'webhook', label: 'webhook' },
-  { value: 'telegram', label: 'telegram' },
 ]);
 const targetPlaceholder = computed(
   () =>
     ({
       push: tw('alerts.pushTarget'),
       ntfy: 'https://ntfy.sh/mi-topic',
-      telegram: 'chat id (-100123456789)',
     })[draft.notifier] ?? 'https://…/webhook',
 );
 

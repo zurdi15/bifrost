@@ -1,4 +1,4 @@
-// The Telegram bot's test cases (telegram_bot/tests/test_hub.py), ported, plus the app's own.
+// The old Telegram bot's test cases, ported, plus the app's own.
 import { describe, expect, it } from 'vitest';
 
 import type { NotificationItem, Snapshot, UpdateRow } from '../api/types';

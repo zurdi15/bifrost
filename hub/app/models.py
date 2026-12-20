@@ -350,7 +350,7 @@ class AlertRule(Base):
     # Event topic to match ('node.status', 'k8s.cronjob.run', … or '*').
     kind: Mapped[str] = mapped_column(default="*")
     min_severity: Mapped[str] = mapped_column(default="warning")  # info | warning
-    notifier: Mapped[str]  # 'inbox' | 'ntfy' | 'webhook' | 'telegram'
+    notifier: Mapped[str]  # 'inbox' | 'push' | 'ntfy' | 'webhook'
     target: Mapped[str]  # ntfy topic URL / webhook URL / chat id; '' for inbox
     cooldown_s: Mapped[int] = mapped_column(default=300)
     enabled: Mapped[bool] = mapped_column(default=True)
@@ -496,7 +496,7 @@ class NotificationDelivery(Base):
     kind: Mapped[str] = mapped_column(default="notification")  # notification | dismiss | test
     payload_json: Mapped[str | None]  # dismiss: {"ids": [...]}; test: {"title", "body"}
     rule_id: Mapped[int | None] = mapped_column(ForeignKey("alert_rules.id", ondelete="SET NULL"))
-    channel: Mapped[str]  # push | telegram | ntfy | webhook
+    channel: Mapped[str]  # push | ntfy | webhook (telegram in old rows)
     target: Mapped[str]
     status: Mapped[str] = mapped_column(default="pending")  # pending|sent|failed|gone|skipped
     attempts: Mapped[int] = mapped_column(default=0)

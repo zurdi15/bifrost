@@ -389,13 +389,12 @@ service" (danger, type the name to confirm).
   `result.rollback` carries `{commit, revert_kind: "gitops.revert"}`; the tray
   and the Version tab render a "Roll back" button on that action. Nothing
   reverts by itself (D7 spirit).
-- **Telegram bot as a client** (lives in the GitOps repo, not here): the
-  bot's `/servicios`, `/argocd` and `/watchtower` commands call the hub API
-  (`GET /snapshot`, `GET /updates`, `POST /actions` with a service token from
-  its env, `GET /k8s/argo`) instead of `kubectl`; alerts keep coming through
-  the hub's Telegram notifier. Bifrost's side of this is only that every
-  action carries `requested_ip` and an optional `params.requested_by` string
-  (free text, shown in the timeline as "via telegram").
+- **Other clients of the hub API**: any script with a service token calls
+  `GET /snapshot`, `GET /updates`, `POST /actions`, `GET /k8s/argo` instead of
+  `kubectl`. Bifrost's side of this is only that every action carries
+  `requested_ip` and an optional `params.requested_by` string (free text,
+  shown in the timeline after the token's name). The reference deployment's
+  Telegram bot did this until the Android app (F20) replaced it in 0.36.
 
 ## F14 — Terminal, config editor, host (contract)
 
@@ -498,7 +497,7 @@ a type-the-node-name confirmation.
   · Config (F10/F14) · History*.
 - **Action tray**: bottom-right, like the mobile dock — running actions with
   live log, result, link. Toasts come from the bus, so actions started by the
-  Telegram bot show up too.
+  app or a script show up too.
 - **Timeline** `/events`: events, actions, commits, syncs.
 - **Operator mode**: the first action asks for the key once
   (`sessionStorage`); with the control plane off, the menus do not exist.

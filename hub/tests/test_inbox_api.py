@@ -72,14 +72,14 @@ def test_archive_and_detail(client):
         session.add(
             NotificationDelivery(
                 notification_id=nid,
-                channel="telegram",
+                channel="ntfy",
                 target="1",
                 status="sent",
                 next_attempt_at=0,
             )
         )
     detail = client.get(f"/api/v1/notifications/{nid}").json()
-    assert detail["deliveries"][0]["channel"] == "telegram"
+    assert detail["deliveries"][0]["channel"] == "ntfy"
     assert detail["actions"] == [] and detail["data"] == {}
     assert client.post(f"/api/v1/notifications/{nid}/archive").status_code == 204
     assert client.get("/api/v1/notifications").json()["items"] == []

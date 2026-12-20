@@ -28,7 +28,7 @@ Bifrost is a self-hosted homelab dashboard built around two containers. **`bifro
 - **Image update watch** — running tags are compared against ghcr.io and Docker Hub every 6 h; cards grow a quiet package glyph when a newer semver tag exists.
 - **Speedtest** — per-node download/upload/latency, run by the agent on demand.
 - **Control plane** (opt-in) — restart, stop, pull, logs and more for every Docker container and Kubernetes workload from the dashboard, gated by your OIDC login (or per-machine tokens); changes that must last (versions, replicas, new services) go through your GitOps repo, never around it ([docs/control-plane.md](docs/control-plane.md)).
-- **Alerts** — rules by event kind and severity, delivered via ntfy, webhook or Telegram, with cooldowns and a test button.
+- **Alerts** — rules by event kind and severity, delivered to the Android app, ntfy or a webhook, with cooldowns and a test button.
 - **Inbox** — every notification in one place, Bifrost's own (deploys, failing workloads, full disks, lost mounts, agents) and the ones your tools post to `POST /api/v1/notify` (CI, scripts, coding agents) ([docs/notifications.md](docs/notifications.md)).
 - **Android app** — the inbox in your pocket with Web Push through UnifiedPush (ntfy; no Google), and the homelab's day-to-day writes — restart, sync, update, reboot — behind your fingerprint. A signed APK per `mobile-v*` release; connect it by scanning the QR in *Settings → Access* ([mobile/](mobile/README.md)).
 - **Bookmarks & widgets** — YAML-synced bookmarks and an ambient rail (clock, weather, Home Assistant entities).
@@ -105,7 +105,6 @@ Hub (`BIFROST_*`):
 | `ENROLL_TOKEN` | `change-me` | Shared secret agents enroll with |
 | `AUTO_APPROVE` | `true` | Auto-approve enrolling nodes |
 | `SERVICE_DOMAIN` | *(empty)* | Enables URL derivation + gateway feed |
-| `TELEGRAM_BOT_TOKEN` | *(empty)* | For the `telegram` alert notifier (rule target = chat id) |
 | `NOTIFY_LOCALE` | `en` | Language of notifications (`es`, `en`) — inbox and every channel ([docs/notifications.md](docs/notifications.md)) |
 | `PUBLIC_URL` | *(empty)* | The hub's external URL: login redirect, links in notifications |
 | `HEARTBEAT_URL` | *(empty)* | Dead-man's switch pinged every `HEARTBEAT_PING_INTERVAL_S` (60) |

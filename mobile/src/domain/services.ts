@@ -1,4 +1,4 @@
-// Ported from the GitOps repo's Telegram bot (telegram_bot/bot/hub.py), which the app replaces.
+// Ported from the reference deployment's Telegram bot, which the app replaced.
 import type { ArgoInfo, ContainerInfo, Snapshot } from '../api/types';
 
 export type Tone = 'success' | 'warning' | 'danger' | 'info' | 'neutral' | 'accent';

@@ -455,7 +455,7 @@ export interface ActionInfo {
   result: Record<string, unknown> | null;
   error: string | null;
   log_bytes: number;
-  /** Free text the requester attached ("telegram:zurdi"), F13. */
+  /** Free text the requester attached ("cli:alice"), F13. */
   requested_by?: string | null;
 }
 

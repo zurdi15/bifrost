@@ -1,7 +1,7 @@
 """External producers (docs/notifications.md, F18): anything holding a token
 with the `notify` scope — a CI job, a backup script, an AI agent finishing a
 task — posts its own notification. It lands in the inbox like any other and
-the alert rules route it (`notify.external`, or `*`) to Telegram, ntfy…
+the alert rules route it (`notify.external`, or `*`) to the phones, ntfy…
 
 The producer writes the text; it never attaches actions: buttons that act on
 the homelab only ever come from the hub's own catalogue.

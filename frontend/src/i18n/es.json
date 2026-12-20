@@ -815,7 +815,7 @@
       "service": "opera como un usuario: bots, scripts",
       "producer": "solo envía avisos: POST /api/v1/notify"
     },
-    "namePlaceholder": "nombre (p. ej. telegram-bot)",
+    "namePlaceholder": "nombre (p. ej. caddy-sync)",
     "create": "crear token",
     "revoke": "revocar",
     "endSession": "cerrar",

@@ -11,7 +11,7 @@ from app.bus import EventBus
 from app.db import session_scope
 from app.models import Notification, NotificationDelivery
 from app.notify import channels, delivery
-from app.notify.channels import ntfy, telegram, webhook
+from app.notify.channels import ntfy, webhook
 from app.notify.delivery import DeliveryWorker
 
 
@@ -131,15 +131,6 @@ VIEW = {
     "tag": "deploy:berserk:0.44.0",
     "data": {"app": "berserk"},
 }
-
-
-def test_telegram_text_shape():
-    assert telegram.text_of(VIEW) == (
-        "✅ berserk 0.44.0 desplegado\n📁 berserk · 🖥️ jotun\n\nImagen x."
-    )
-    bare = {**VIEW, "project": None, "host": None, "body": "", "status": "fail"}
-    assert telegram.text_of(bare) == "❌ berserk 0.44.0 desplegado"
-    assert len(telegram.text_of({**VIEW, "body": "x" * 5000})) == telegram.LIMIT
 
 
 def test_ntfy_payload():

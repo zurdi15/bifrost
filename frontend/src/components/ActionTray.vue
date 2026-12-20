@@ -11,7 +11,7 @@ import { targetName } from '@/utils/targets';
 
 // Bottom-right stack of what is happening: running actions with their live
 // log, recent results that linger a while, and refusals from the hub. Fed
-// by the bus, so actions started elsewhere (the Telegram bot) show up too.
+// by the bus, so actions started elsewhere (the app, a script) show up too.
 const { t, te } = useI18n();
 const control = useControlStore();
 

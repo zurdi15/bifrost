@@ -53,7 +53,7 @@ code and this document disagree, fix one of them in the same change.
 | N7 | `POST /api/v1/notify` is the only endpoint meant to be reachable from outside the private network. Exposing it (tunnel, path filter, rate limit at the edge) is the deployment's job. |
 | N8 | The app lives in this repo (`mobile/`): Capacitor + Vue 3 + Audhumla with its `bifrost` theme, SPA bundled in the APK (no `server.url`): it must open and show its cached inbox when the hub does not answer. The hub URL comes from the user, never from the build. |
 | N9 | Write actions in the app need a biometric (or device credential) prompt; destructive ones also need an explicit confirmation. Notification buttons open the app on that action — they never write in the background. |
-| N10 | Telegram stays a channel (generic notifier) for as long as a deployment wants it; nothing in the app depends on it. Remote package upgrades (`apt upgrade`) are out of scope. |
+| N10 | Telegram stayed a channel until the app covered it; removed in 0.36 (its rules became `push` to every phone). Remote package upgrades (`apt upgrade`) are out of scope. |
 | N11 | Rules decide what reaches the inbox, and the hub ships with useful ones: the F16 migration seeds three editable `inbox` rules (`*` at warning, `deploy.*` at info, `hub.upgraded` at info). A rule `kind` is `*`, an exact topic or a prefix wildcard (`deploy.*`, `k8s.workload.*`). |
 | N12 | Alert rules are writes: in `oidc` mode creating, editing, deleting or testing one needs an actor with `operate` (a webhook rule can ship every event anywhere). In `off` and `open` modes they stay open, as today. |
 | N13 | *(2026-12-20, supersedes "reading needs no login")* With OIDC configured the whole hub is behind the login, reads included: every API router depends on `require_member` (an actor that may operate), the UI and action-log sockets check the handshake (bearer header, or the cookie from the hub's own Origin). Open: `/health`, `/control`, `/auth/*`, `POST /notify`, the agents' socket. `BIFROST_PUBLIC_READ=true` keeps reading open. The SPA shows only a login screen until there is a session. The gateway feed's consumer (caddy-sync) sends a service token (`BIFROST_TOKEN`). |
@@ -271,7 +271,7 @@ Rules for the catalogue code:
    `DeliveryWorker.kick()`.
 
 API changes: `VALID_KINDS` disappears; `POST/PATCH /alert-rules` accept `kind ∈ {'*'} ∪
-catalog topics`, `notifier ∈ {inbox, ntfy, webhook, telegram, push}` (`push` from F19;
+catalog topics`, `notifier ∈ {inbox, ntfy, webhook, push}` (`telegram` until 0.36) (`push` from F19;
 `inbox` takes no target and only records) and `match` (object). `GET /api/v1/alert-kinds` → `[{topic, severity_hint, label}]` for the UI.
 `POST /alert-rules/{id}/test` renders a fixed sample (`node.status` offline) through the
 rule's channel without creating a row, as today. An `inbox` rule answers `{sent: false}`
@@ -294,9 +294,6 @@ The migration seeds the rules of N11 (`name` *Bandeja: avisos*, *Bandeja: despli
   - anything else → `attempts += 1`, `next_attempt_at = now + [30, 120, 600, 1800, 7200][attempts-1]`;
     after the 6th attempt `failed` and `notify.delivery_failed {notification_id, channel,
     target, attempts, error, title}`.
-- Telegram text keeps the `telegram-notify` shape, so the switch is invisible to readers:
-  `"{icon} {title}\n📁 {project} · 🖥️ {host}\n\n{body}"` (icons ✅ ❌ ⚠️ ℹ️ ❓ by status,
-  context line dropped when both are empty), plain text, cut at 4096.
 - ntfy: JSON publish to the server root (`POST https://ntfy.sh/` with `{topic, title,
   message, priority, tags, click}`; `priority` 4 for the alerts channel). Not headers: header
   values must be ASCII and titles carry accents and emoji. Webhook:
@@ -479,7 +476,7 @@ Retention: a daily task deletes rows older than `BIFROST_NOTIFY_RETENTION_D`.
 | --- | --- |
 | `test_notify_catalog.py` | Every topic in the table renders in es and en without `None`/`{` leaking; severity/status/category/tag per condition; missing optional fields drop their line. |
 | `test_notify_engine.py` | Rule matching (kind, severity, `match_json` equality and any-of), cooldown subject, one row for two rules, unique delivery, an `inbox` rule records with no delivery, ignored topics, `stale` events create nothing. Uses `TestClient` + bus publish, like `test_alerts.py`. |
-| `test_notify_delivery.py` | Backoff schedule, 6th failure → `failed` + `notify.delivery_failed`, telegram text shape, ntfy JSON, webhook JSON — with `httpx.MockTransport`. |
+| `test_notify_delivery.py` | Backoff schedule, 6th failure → `failed` + `notify.delivery_failed`, ntfy JSON, webhook JSON — with `httpx.MockTransport`. |
 | `test_inbox_api.py` | Pagination by `before_id`, filters, read/all-read, archive, `notify.read` published, retention. |
 | `test_deploys.py` | `DeployTracker` on recorded sequences: quick sync (start and finish between polls), slow rollout, Failed op, Degraded ×3, timeout, revision-only commit across 30 apps → no events, config-only sync → `deploy.synced`, restart edge, stale. Fixtures: `tests/fixtures/argo/*.json` (real `kubectl get application -o json` shapes, trimmed). |
 | `test_workload_health.py` | Prime, 2-sync debounce, recovery, reasons outside the list ignored. |
@@ -1109,7 +1106,7 @@ last copy with its age. Push keeps arriving without the private network.
 
 ### Domain port from the Telegram bot
 
-`domain/services.ts` ports the pure helpers of the GitOps repo's bot (`services_from_snapshot`,
+`domain/services.ts` ports the pure helpers of the reference deployment's old Telegram bot (retired in 0.36) (`services_from_snapshot`,
 `state_icon` → tone, `actions_for`, `targets_by_app`), with its test cases ported to vitest.
 The updates screen uses the web's `utils/updates.ts` instead since 0.2.0.
 

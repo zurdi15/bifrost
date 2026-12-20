@@ -157,11 +157,11 @@ def test_alert_rules_need_operate_with_oidc(client, oidc):  # noqa: F811
 @pytest.mark.parametrize(
     ("actor", "claimed", "expected"),
     [
-        (Actor(kind="user", name="alice"), "telegram:mallory", "user:alice"),
+        (Actor(kind="user", name="alice"), "cli:mallory", "user:alice"),
         (Actor(kind="device", name="Pixel 8", owner="alice"), None, "user:alice (Pixel 8)"),
-        (Actor(kind="service", name="bot"), "telegram:alice", "service:bot · telegram:alice"),
+        (Actor(kind="service", name="bot"), "cli:alice", "service:bot · cli:alice"),
         (Actor(kind="service", name="bot"), None, "service:bot"),
-        (Actor(kind="open", name="open"), "telegram:alice", "telegram:alice"),
+        (Actor(kind="open", name="open"), "cli:alice", "cli:alice"),
         (Actor(kind="open", name="open"), None, None),
     ],
 )
@@ -176,7 +176,7 @@ def test_actions_are_stamped_server_side(client, oidc):  # noqa: F811
     from tests.conftest import agent_headers
     from tests.test_actions import connect_control_agent
 
-    _, token = make_token("service", name="telegram-bot")
+    _, token = make_token("service", name="bot")
     client.cookies.set("bf_session", make_session("alice"))
     with client.websocket_connect("/api/ws/agent", headers=agent_headers()) as ws:
         target = f"docker:{connect_control_agent(client, ws)}:romm"
@@ -186,4 +186,4 @@ def test_actions_are_stamped_server_side(client, oidc):  # noqa: F811
         assert as_user.json()["requested_by"] == "user:alice"
         client.cookies.clear()
         as_bot = client.post("/api/v1/actions", json=body, headers=bearer(token))
-        assert as_bot.json()["requested_by"] == "service:telegram-bot · eve"
+        assert as_bot.json()["requested_by"] == "service:bot · eve"

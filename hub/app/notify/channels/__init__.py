@@ -34,17 +34,16 @@ Sender = Callable[[str, dict], Awaitable[None]]
 
 
 def registry() -> dict[str, Sender]:
-    from app.notify.channels import ntfy, telegram, webhook, webpush
+    from app.notify.channels import ntfy, webhook, webpush
 
     return {
-        "telegram": telegram.send,
         "ntfy": ntfy.send,
         "webhook": webhook.send,
         "push": webpush.send,
     }
 
 
-CHANNELS = ("telegram", "ntfy", "webhook", "push")
+CHANNELS = ("ntfy", "webhook", "push")
 
 
 async def send(channel: str, target: str, view: dict) -> None:

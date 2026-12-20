@@ -16,7 +16,7 @@ from app.notify.render import render
 
 router = APIRouter()
 
-NOTIFIERS = ("inbox", "push", "ntfy", "webhook", "telegram")
+NOTIFIERS = ("inbox", "push", "ntfy", "webhook")
 MATCH_MAX_KEYS = 10
 
 

@@ -189,7 +189,6 @@ async function test(rule: AlertRule): Promise<void> {
           <option value="push">{{ t('alerts.push') }}</option>
           <option value="ntfy">ntfy</option>
           <option value="webhook">webhook</option>
-          <option value="telegram">telegram</option>
         </select>
         <input
           v-if="draft.notifier !== 'inbox'"
@@ -200,9 +199,7 @@ async function test(rule: AlertRule): Promise<void> {
               ? t('alerts.pushTarget')
               : draft.notifier === 'ntfy'
               ? 'https://ntfy.sh/mi-topic'
-              : draft.notifier === 'telegram'
-                ? 'chat id (p.ej. -100123456789)'
-                : 'https://…/webhook'
+              : 'https://…/webhook'
           "
           required
         />

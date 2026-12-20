@@ -252,7 +252,7 @@ async def socket_allowed(conn: HTTPConnection) -> bool:
 
 def stamp(params: dict, actor: Actor | None) -> dict:
     """`requested_by` comes from the actor, never from the client — except a
-    service, which may say on whose behalf it acts (`service:bot · telegram:
+    service, which may say on whose behalf it acts (`service:bot · cli:
     alice`); and the open mode, which has no identity of its own."""
     out = dict(params)
     claimed = out.pop("requested_by", None)

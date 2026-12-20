@@ -118,7 +118,7 @@ SAMPLES: list[tuple[str, dict]] = [
             "label": "Restart berserk",
             "target": "k8s:1:deployment:apps:berserk",
             "duration_s": 18,
-            "requested_by": "telegram:alice",
+            "requested_by": "cli:alice",
         },
     ),
     (
@@ -245,8 +245,8 @@ SAMPLES: list[tuple[str, dict]] = [
         "notify.delivery_failed",
         {
             "notification_id": 7,
-            "channel": "telegram",
-            "target": "-1001",
+            "channel": "ntfy",
+            "target": "homelab",
             "attempts": 6,
             "error": "HTTP 403",
             "title": "berserk 0.44.0 desplegado",

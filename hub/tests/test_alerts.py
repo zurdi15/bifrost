@@ -236,7 +236,7 @@ def test_inbox_only_topics_never_deliver(client, monkeypatch):
         engine.handle(
             make_event(
                 "notify.delivery_failed",
-                {"channel": "telegram", "target": "1", "attempts": 6, "error": "x", "title": "t"},
+                {"channel": "ntfy", "target": "1", "attempts": 6, "error": "x", "title": "t"},
             )
         )
     )
@@ -277,27 +277,12 @@ def test_rule_test_endpoint(client, monkeypatch):
     assert client.post(f"/api/v1/alert-rules/{inbox_rule['id']}/test").json() == {"sent": False}
 
 
-def test_telegram_notifier(client, monkeypatch):
-    sent = capture(monkeypatch)
-    monkeypatch.setattr("app.notify.channels.telegram.settings.telegram_bot_token", "123:ABC")
-    monkeypatch.setattr("app.notify.render.settings.notify_locale", "es")
-    rule(client, name="tg", kind="node.status", notifier="telegram", target="-100555")
-    engine = alerts.AlertEngine()
-    asyncio.run(
-        engine.handle(
-            make_event(
-                "node.status",
-                {"uuid": "abc123", "status": "offline", "name": "asgard", "last_seen": None},
-            )
-        )
+def test_telegram_is_no_longer_a_notifier(client):
+    response = client.post(
+        "/api/v1/alert-rules",
+        json={"name": "tg", "kind": "*", "notifier": "telegram", "target": "-100555"},
     )
-    drain()
-    assert len(sent) == 1
-    request = sent[0]
-    assert str(request.url) == "https://api.telegram.org/bot123:ABC/sendMessage"
-    payload = json.loads(request.content)
-    assert payload["chat_id"] == "-100555"
-    assert payload["text"] == "❌ asgard sin conexión\n🖥️ asgard\n\nEl agente dejó de responder."
+    assert response.status_code == 422
 
 
 def test_unknown_notifier_rejected(client):

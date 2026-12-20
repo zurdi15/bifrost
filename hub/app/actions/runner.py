@@ -65,7 +65,7 @@ class _Live:
 
 
 def requested_by_of(params_json: str | None) -> str | None:
-    """Free-text requester a client may attach (`telegram:zurdi`), shown
+    """Free-text requester a client may attach (`cli:alice`), shown
     next to the IP in the timeline."""
     try:
         value = json.loads(params_json or "{}").get("requested_by")
