@@ -253,7 +253,9 @@
     "inboxOnly": "solo bandeja",
     "match": "condición",
     "matchPlaceholder": "condición: cronjob=backup, status=offline|degraded",
-    "addFail": "No se pudo crear la regla"
+    "addFail": "No se pudo crear la regla",
+    "push": "móviles (push)",
+    "pushTarget": "* (todos los móviles) o id de un móvil"
   },
   "gateway": {
     "title": "Gateway",
@@ -834,6 +836,13 @@
     "copied": "copiado ✓",
     "done": "hecho",
     "createFail": "no se pudo crear el token",
-    "revokeFail": "el hub rechazó la revocación"
+    "revokeFail": "el hub rechazó la revocación",
+    "devices": "Móviles",
+    "noDevices": "Ningún móvil con la app. Inicia sesión desde la app de Bifrost para añadir uno.",
+    "push": {
+      "ok": "push activo",
+      "gone": "push caducado",
+      "none": "sin push"
+    }
   }
 }

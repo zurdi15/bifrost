@@ -113,6 +113,7 @@ Hub (`BIFROST_*`):
 | `OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | *(empty)* | Puts the hub behind your identity provider's login, like any other service — reading and writing ([docs/notifications.md](docs/notifications.md#f17--identity-oidc-sessions-and-machine-tokens)) |
 | `OIDC_OPERATOR_GROUPS` | *(empty)* | Comma list of groups allowed to operate; empty = any authenticated user |
 | `PUBLIC_READ` | `false` | With OIDC everything is behind the login; `true` keeps the dashboard readable without it |
+| `VAPID_SUBJECT` | `mailto:bifrost@localhost` | Contact in the Web Push JWT; the key itself is `<data>/vapid.pem` — back it up |
 | `OPERATOR_KEY` | *(empty)* | **Deprecated.** The shared key write actions asked for before OIDC; still accepted, removed in the next phase |
 | `GITOPS_REPO` / `GITOPS_TOKEN` | *(empty)* | Your GitOps repo: versions, replicas and new services become commits there; drift between Git and what runs is shown on every card |
 

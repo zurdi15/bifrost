@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { mdiContentCopy } from '@mdi/js';
 
 import { api } from '@/api/client';
-import type { CreatedToken, MachineTokenInfo, SessionInfo } from '@/api/types';
+import type { CreatedToken, DeviceInfo, MachineTokenInfo, SessionInfo } from '@/api/types';
 import BfButton from '@/lib/primitives/BfButton.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
@@ -19,6 +19,7 @@ const { t, locale } = useI18n();
 const control = useControlStore();
 
 const tokens = ref<MachineTokenInfo[]>([]);
+const devices = ref<DeviceInfo[]>([]);
 const sessions = ref<SessionInfo[]>([]);
 const created = ref<CreatedToken | null>(null);
 const copied = ref(false);
@@ -29,7 +30,11 @@ const draft = ref<{ kind: 'service' | 'producer'; name: string }>({
 });
 const now = ref(Math.floor(Date.now() / 1000));
 
-const active = computed(() => tokens.value.filter((tk) => tk.revoked_at === null));
+// Phones have their own list (with their push state): not repeated here.
+const active = computed(() =>
+  tokens.value.filter((tk) => tk.revoked_at === null && tk.kind !== 'device'),
+);
+const phones = computed(() => devices.value.filter((d) => d.revoked_at === null));
 
 async function load(): Promise<void> {
   now.value = Math.floor(Date.now() / 1000);
@@ -38,6 +43,11 @@ async function load(): Promise<void> {
     tokens.value = await api.tokens();
   } catch {
     tokens.value = [];
+  }
+  try {
+    devices.value = await api.devices();
+  } catch {
+    devices.value = [];
   }
   if (control.signedIn) {
     try {
@@ -89,6 +99,19 @@ async function revoke(token: MachineTokenInfo): Promise<void> {
   if (created.value?.id === token.id) created.value = null;
   await load();
 }
+
+async function revokeDevice(device: DeviceInfo): Promise<void> {
+  if (!(await control.ensureUnlocked())) return;
+  try {
+    await api.revokeDevice(device.id);
+  } catch {
+    error.value = t('access.revokeFail');
+  }
+  await load();
+}
+
+const pushTone = (state: DeviceInfo['push_state']) =>
+  state === 'ok' ? 'up' : state === 'gone' ? 'warn' : 'neutral';
 
 async function endSession(session: SessionInfo): Promise<void> {
   try {
@@ -143,6 +166,31 @@ const tone = (kind: string) =>
           <BfButton size="sm" @click="created = null">{{ t('access.done') }}</BfButton>
         </div>
       </BfCard>
+
+      <h3 class="sub">{{ t('access.devices') }}</h3>
+      <p v-if="phones.length === 0" class="empty">{{ t('access.noDevices') }}</p>
+      <ul v-else class="rows">
+        <li v-for="device in phones" :key="device.id" class="row">
+          <span class="name">{{ device.name }}</span>
+          <span class="prefix bf-metric">#{{ device.id }}</span>
+          <BfChip :tone="pushTone(device.push_state)" :title="device.push_host ?? undefined">
+            {{ t(`access.push.${device.push_state}`) }}
+          </BfChip>
+          <span v-if="device.owner" class="meta">{{ device.owner }}</span>
+          <span v-if="device.model || device.app_version" class="meta bf-metric">
+            {{
+              [device.model, device.app_version && `v${device.app_version}`]
+                .filter(Boolean)
+                .join(' · ')
+            }}
+          </span>
+          <span class="spacer" />
+          <span class="meta bf-metric">
+            {{ t('access.lastUsed', { when: when(device.last_used_at) }) }}
+          </span>
+          <BfButton size="sm" @click="revokeDevice(device)">{{ t('access.revoke') }}</BfButton>
+        </li>
+      </ul>
 
       <h3 class="sub">{{ t('access.tokens') }}</h3>
       <p v-if="active.length === 0" class="empty">{{ t('access.noTokens') }}</p>

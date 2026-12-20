@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { CSRF_HEADERS, api as hub } from '@/api/client';
@@ -38,6 +38,15 @@ const draft = reactive({
   target: '',
   match: '',
 });
+
+// A push rule reaches every phone unless told otherwise.
+watch(
+  () => draft.notifier,
+  (notifier, before) => {
+    if (notifier === 'push' && !draft.target.trim()) draft.target = '*';
+    else if (before === 'push' && draft.target === '*') draft.target = '';
+  },
+);
 
 // What a rule can match on comes from the hub's notification catalogue;
 // prefix wildcards (deploy.*) are offered for every family it has.
@@ -176,6 +185,7 @@ async function test(rule: AlertRule): Promise<void> {
         </select>
         <select v-model="draft.notifier" class="field">
           <option value="inbox">{{ t('alerts.inboxOnly') }}</option>
+          <option value="push">{{ t('alerts.push') }}</option>
           <option value="ntfy">ntfy</option>
           <option value="webhook">webhook</option>
           <option value="telegram">telegram</option>
@@ -185,7 +195,9 @@ async function test(rule: AlertRule): Promise<void> {
           v-model="draft.target"
           class="field target bf-metric"
           :placeholder="
-            draft.notifier === 'ntfy'
+            draft.notifier === 'push'
+              ? t('alerts.pushTarget')
+              : draft.notifier === 'ntfy'
               ? 'https://ntfy.sh/mi-topic'
               : draft.notifier === 'telegram'
                 ? 'chat id (p.ej. -100123456789)'

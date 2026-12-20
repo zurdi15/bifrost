@@ -19,11 +19,13 @@ import base64
 import json
 import os
 import secrets
+import socket
 import subprocess
 import sys
 import threading
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import http_ece
 import httpx
@@ -80,26 +82,44 @@ def main() -> int:
     ready = threading.Event()
     done = threading.Event()
 
-    def listen() -> None:
-        with httpx.stream("GET", f"{ntfy}/{topic}/json", timeout=args.timeout + 5) as stream:
-            for line in stream.iter_lines():
-                if not line:
-                    continue
-                message = json.loads(line)
-                if message.get("event") == "open":
-                    ready.set()
-                elif message.get("event") == "message":
-                    got.append(message)
-                    done.set()
-                    return
+    def listen(address: str | None) -> None:
+        url, extensions, headers = f"{ntfy}/{topic}/json", {}, {}
+        parts = urlsplit(ntfy)
+        if address is not None:  # one front of the relay, TLS still for its name
+            host = f"[{address}]" if ":" in address else address
+            url = f"{parts.scheme}://{host}:{parts.port or 443}/{topic}/json"
+            extensions = {"sni_hostname": parts.hostname}
+            headers = {"Host": parts.hostname}
+        try:
+            with httpx.Client(timeout=args.timeout + 5) as http:
+                request = http.build_request("GET", url, headers=headers, extensions=extensions)
+                stream = http.send(request, stream=True)
+                for line in stream.iter_lines():
+                    if not line:
+                        continue
+                    message = json.loads(line)
+                    if message.get("event") == "open":
+                        ready.set()
+                    elif message.get("event") == "message":
+                        got.append(message)
+                        done.set()
+                        return
+        except httpx.HTTPError:
+            pass  # another front may still work
 
-    threading.Thread(target=listen, daemon=True).start()
+    # A relay behind several addresses may only bind the UnifiedPush topic to
+    # its subscriber on some of them (ntfy.sh does: the hub's publish then
+    # gets 507). Subscribing through each address covers whichever it hits.
+    fronts: list[str | None] = [None]
+    if urlsplit(ntfy).scheme == "https":
+        infos = socket.getaddrinfo(urlsplit(ntfy).hostname, 443, proto=socket.IPPROTO_TCP)
+        fronts = sorted({info[4][0] for info in infos})
+    for address in fronts:
+        threading.Thread(target=listen, args=(address,), daemon=True).start()
     if not ready.wait(10):
         print(f"could not subscribe to {ntfy}/{topic}", file=sys.stderr)
         return 1
-    # ntfy.sh answers 507 to a UnifiedPush publish until it has bound the
-    # topic to its subscriber, a moment after the stream opens.
-    time.sleep(2)
+    time.sleep(2)  # let every front finish binding
 
     response = hub.put(
         "/devices/me/push", json={"endpoint": endpoint, "p256dh": b64u(public), "auth": b64u(auth)}

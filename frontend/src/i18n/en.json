@@ -253,7 +253,9 @@
     "inboxOnly": "inbox only",
     "match": "condition",
     "matchPlaceholder": "condition: cronjob=backup, status=offline|degraded",
-    "addFail": "Could not create the rule"
+    "addFail": "Could not create the rule",
+    "push": "phones (push)",
+    "pushTarget": "* (every phone) or a phone id"
   },
   "gateway": {
     "title": "Gateway",
@@ -834,6 +836,13 @@
     "copied": "copied ✓",
     "done": "done",
     "createFail": "could not create the token",
-    "revokeFail": "the hub refused to revoke it"
+    "revokeFail": "the hub refused to revoke it",
+    "devices": "Phones",
+    "noDevices": "No phone runs the app yet. Sign in from the Bifrost app to add one.",
+    "push": {
+      "ok": "push on",
+      "gone": "push expired",
+      "none": "no push"
+    }
   }
 }

@@ -404,6 +404,22 @@ export interface CreatedToken extends MachineTokenInfo {
   token: string;
 }
 
+/** A phone running the app (F19). The push endpoint itself never leaves the hub. */
+export interface DeviceInfo {
+  id: number;
+  name: string | null;
+  owner: string | null;
+  platform: string;
+  model: string | null;
+  app_version: string | null;
+  push_state: 'none' | 'ok' | 'gone';
+  push_host: string | null;
+  push_updated_at: number | null;
+  created_at: number | null;
+  last_used_at: number | null;
+  revoked_at: number | null;
+}
+
 export interface SessionInfo {
   id: string;
   created_at: number;

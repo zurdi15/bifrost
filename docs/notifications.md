@@ -7,7 +7,7 @@ delivers them to a companion Android app over standard Web Push. The app also op
 homelab (restart, sync, update, reboot), so writes need an identity: the operator key gives
 way to an OIDC login plus per-machine tokens.
 
-Status: F16, F17 and F18's ingest **implemented**; the rest planned. Contracts below are what the phases implement; when the code and this
+Status: F16, F17, F18's ingest and F19 **implemented**; the rest planned. Contracts below are what the phases implement; when the code and this
 document disagree, fix one of them in the same change.
 
 ## Principles
@@ -934,9 +934,24 @@ probe, not the hub: the hub only speaks Web Push.
 
 ### Done when
 
-- [ ] The probe decrypts a test push through a local ntfy and through ntfy.sh.
-- [ ] A dead subscription flips the device to `gone` and raises `device.push_gone`.
-- [ ] Reading a notification dismisses it on other devices.
+- [x] The probe decrypts a test push through a local ntfy and through ntfy.sh.
+- [x] A dead subscription flips the device to `gone` and raises `device.push_gone`.
+- [x] Reading a notification dismisses it on other devices.
+
+Implementation notes:
+
+- The app login (`POST /devices/session`) creates the `devices` row with the token and
+  returns `hub.vapid_public_key`; `python -m app.cli device create --name N --owner U` makes
+  one without the app (the probe, a phone set up by hand).
+- `GET /devices` hides the endpoint: only `push_host` leaves the hub. Settings → Access lists
+  the phones (push state, owner, model) and revokes them; device tokens are not repeated in
+  the token list. Rules offer `push` with target `*` prefilled.
+- Dismiss and test pushes try twice, never raise `notify.delivery_failed`, and are purged
+  after a day.
+- ntfy only treats `up` + 12 characters as a UnifiedPush topic, and on ntfy.sh some of its
+  addresses do not bind the topic to the subscriber (the publish answers 507 until a
+  retry lands on another front). The probe subscribes through every address of the relay;
+  the hub just retries with backoff.
 
 ---
 

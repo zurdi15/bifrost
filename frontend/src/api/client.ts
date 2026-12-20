@@ -10,6 +10,7 @@ import type {
   ControlInfo,
   CreatedToken,
   MachineTokenInfo,
+  DeviceInfo,
   MeInfo,
   SessionInfo,
   TokenKind,
@@ -199,6 +200,8 @@ export const api = {
   createToken: (body: { kind: "service" | "producer"; name: string; scopes?: string[] }) =>
     request<CreatedToken>("/tokens", { method: "POST", body: JSON.stringify(body) }),
   revokeToken: (id: number) => request<void>(`/tokens/${id}`, { method: "DELETE" }),
+  devices: () => request<DeviceInfo[]>("/devices"),
+  revokeDevice: (id: number) => request<void>(`/devices/${id}`, { method: "DELETE" }),
   /** true when the hub accepts the key, false when it rejects it (403);
    * anything else (control plane off → 404, hub down) throws. */
   verifyOperator: async (key: string): Promise<boolean> => {
