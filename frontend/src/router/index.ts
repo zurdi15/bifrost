@@ -79,23 +79,32 @@ const router = createRouter({
 // Hero morph: shared view-transition-name on NodeCard and the detail hero
 // turns navigation into an element morph. Feature-detected; the bf-view
 // <Transition> in App.vue is the fallback, and reduced-motion skips both.
-router.beforeResolve(() => {
+router.beforeResolve((to, from) => {
   if (
     typeof document === "undefined" ||
     !("startViewTransition" in document) ||
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+    // Same page, other query/hash (a filter, ?login_error cleanup): no morph.
+    to.path === from.path
   ) {
     return;
   }
   return new Promise<void>((resolve) => {
-    (
+    const transition = (
       document as Document & {
-        startViewTransition: (cb: () => Promise<void>) => void;
+        startViewTransition: (cb: () => Promise<void>) => {
+          ready: Promise<void>;
+          finished: Promise<void>;
+        };
       }
     ).startViewTransition(() => {
       resolve();
       return nextTick();
     });
+    // A navigation that starts before this one settles skips it; that is
+    // expected, not an error worth an unhandled rejection.
+    transition.ready.catch(() => {});
+    transition.finished.catch(() => {});
   });
 });
 
