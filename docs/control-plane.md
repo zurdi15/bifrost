@@ -44,7 +44,7 @@ and the UI always makes clear which one you are in:
 
 | # | Decision |
 |---|---|
-| D1 | Write actions are gated by an **operator key** (`BIFROST_OPERATOR_KEY`), asked once per browser session and sent as `X-Bifrost-Operator`. The dashboard stays open for reading. `BIFROST_CONTROL=open` is the explicit no-key alternative. |
+| D1 | Write actions are gated by an **operator key** (`BIFROST_OPERATOR_KEY`), asked once per browser session and sent as `X-Bifrost-Operator`. The dashboard stays open for reading. `BIFROST_CONTROL=open` is the explicit no-key alternative. **Superseded** by [notifications.md](notifications.md) N3: OIDC login and per-machine tokens from F17, key removed in F18. |
 | D2 | GitOps commits **push straight to the deploy branch** (`main`); rollback is a revert. PR mode may come later. |
 | D3 | Docker deploys run in a throwaway **`bifrost-deploy` helper container** (git + docker cli + compose) started by the agent. **Any image change made from Bifrost to a compose-managed container goes through Git first**; the Watchtower-style `recreate` exists only for containers without compose labels. Drift (host runs a tag Git does not say) offers both *deploy from Git* and *adopt into Git*. |
 | D4 | k8s restart = **delete the workload's pods one at a time**, waiting for Ready in between. No `restartedAt` annotation (selfHeal would revert it and roll out twice). |

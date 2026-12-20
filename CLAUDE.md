@@ -9,8 +9,12 @@ protocol: [docs/protocol.md](docs/protocol.md), roadmap: [docs/roadmap.md](docs/
 
 - **Infrastructure-agnostic.** Never hardcode anything about a specific homelab (node names,
   IPs, Tailscale). The reference deployment lives only in `examples/`.
-- **No UI auth, ever.** The dashboard is open by design (network-layer protection). Only
-  agents authenticate (enroll token → per-agent token, stored as sha256).
+- **Reading needs no login; writing needs an identity.** The dashboard stays readable
+  without auth (network-layer protection). Agents authenticate with their enroll token →
+  per-agent token (sha256). Writes are moving from the shared operator key to an OIDC login
+  (browser, Android app) plus per-machine tokens (`bfd_`/`bfs_`/`bfp_`, sha256) — decided,
+  phases F17–F18 of [docs/notifications.md](docs/notifications.md). Build nothing new on
+  the operator key.
 - **The protocol contract lives in `hub/app/ingest/protocol.py`** (Pydantic). The Go mirror
   is `agent/internal/protocol/`. Change both together; bump `PROTO_VERSION` on breaking
   changes (additive fields don't bump).
@@ -18,7 +22,8 @@ protocol: [docs/protocol.md](docs/protocol.md), roadmap: [docs/roadmap.md](docs/
   time series, schema via `PRAGMA user_version` in code, single batched writer — never write
   to it from request handlers.
 - **All state changes go through the EventBus** (`hub/app/bus.py`) — that's what feeds the
-  UI WebSocket, the `events` table, and future alerting.
+  UI WebSocket, the `events` table, and the alert rules. Notifications (inbox, push to the
+  Android app, external producers) are built on it: [docs/notifications.md](docs/notifications.md).
 - **Control plane: Git is the truth** ([docs/control-plane.md](docs/control-plane.md)). Ephemeral
   actions (restart, logs, run job) may hit the runtime directly; anything ArgoCD's selfHeal or
   `compose up` would revert (images, replicas, suspend, config, new services) is a commit in

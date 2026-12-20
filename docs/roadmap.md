@@ -71,16 +71,32 @@ additive — without them the hub behaves exactly as before.
   live-vs-Git diff and live YAML viewer for any k8s workload, "drifted" chip
   for drift ArgoCD ignores.
 
+## Notifications and identity (F16–F21, planned)
+
+Design, decisions and contracts: [notifications.md](notifications.md). The hub becomes the
+notification centre (inbox, catalogue in es/en, deploy detection, external producers) and
+pushes to a companion Android app over Web Push; writes move from the operator key to OIDC
+plus per-machine tokens.
+
+- **F16 — Inbox and deploy events**: notifications + deliveries, es/en catalogue,
+  `deploy.*` from ArgoCD operations / Docker image changes / hub version, failing workloads,
+  heartbeat to a dead-man's switch, Inbox view.
+- **F17 — Identity**: OIDC login (browser, app via one-time code), hub sessions, machine
+  tokens, break-glass CLI; operator key deprecated.
+- **F18 — Producer ingest**: `POST /api/v1/notify`; operator key removed.
+- **F19 — Devices and Web Push**: VAPID, device push subscriptions, payload v1, dismiss sync.
+- **F20 — Android app** (`mobile/`): Capacitor + Vue + Audhumla, UnifiedPush, biometric
+  writes.
+- **F21 — Parity**: threshold producers, mount events.
+
 ## Future ideas
 
 - Streaming Kubernetes watches (resourceVersion resume) instead of the 30s poll.
 - HAOS add-on wrapping the agent image ([haos.md](haos.md)).
 - Per-container CPU/memory stats from the Docker stats API.
-- Metric-threshold alert rules (fs.used_pct > N, disk temperature) on top of the
-  event-driven ones; more notifiers (Telegram).
 - Endpoint latency history (checks already record it — chart it like node metrics).
 - Dashboard widgets for storage/backup summaries.
 - Light theme (`html.bf-light` redefinition — tokens are ready).
 
-There is deliberately **no auth phase**: the dashboard is open by design; protection
-belongs to the network layer.
+Reading stays open by design (protection belongs to the network layer). Writing gets an
+identity in F17: an OIDC login or a machine token instead of the shared operator key.
