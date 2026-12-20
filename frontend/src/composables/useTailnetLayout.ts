@@ -197,9 +197,9 @@ export function createSimulation(width: number, height: number): Simulation {
     const index = new Map<SimNode, number>();
     list.forEach((node, i) => index.set(node, i));
     for (let i = 0; i < n; i++) {
-      const a = list[i];
+      const a = list[i]!;
       for (let j = i + 1; j < n; j++) {
-        const b = list[j];
+        const b = list[j]!;
         let vx = a.x - b.x;
         let vy = a.y - b.y;
         let d2 = vx * vx + vy * vy;
@@ -209,15 +209,15 @@ export function createSimulation(width: number, height: number): Simulation {
           d2 = vx * vx + vy * vy;
         }
         const f = (k * k) / d2;
-        fx[i] += vx * f;
-        fy[i] += vy * f;
-        fx[j] -= vx * f;
-        fy[j] -= vy * f;
+        fx[i] = fx[i]! + (vx * f);
+        fy[i] = fy[i]! + (vy * f);
+        fx[j] = fx[j]! - (vx * f);
+        fy[j] = fy[j]! - (vy * f);
       }
       // Light gravity: strong enough to keep strays on canvas, weak enough
       // that the constellation actually uses the space (tall phones included).
-      fx[i] += (w / 2 - a.x) * 0.028;
-      fy[i] += (h / 2 - a.y) * 0.028;
+      fx[i] = fx[i]! + ((w / 2 - a.x) * 0.028);
+      fy[i] = fy[i]! + ((h / 2 - a.y) * 0.028);
     }
     for (const [a, b, strength] of springs) {
       const i = index.get(a)!;
@@ -225,16 +225,16 @@ export function createSimulation(width: number, height: number): Simulation {
       const vx = a.x - b.x;
       const vy = a.y - b.y;
       const pull = (Math.hypot(vx, vy) / k) * strength;
-      fx[i] -= vx * pull;
-      fy[i] -= vy * pull;
-      fx[j] += vx * pull;
-      fy[j] += vy * pull;
+      fx[i] = fx[i]! - (vx * pull);
+      fy[i] = fy[i]! - (vy * pull);
+      fx[j] = fx[j]! + (vx * pull);
+      fy[j] = fy[j]! + (vy * pull);
     }
     // Temperature: hot systems take big steps, cooling ones settle gently.
     const cap = 1 + 34 * alpha;
     const deadzone = alpha < 0.5 ? FORCE_DEADZONE : 0;
     for (let i = 0; i < n; i++) {
-      const node = list[i];
+      const node = list[i]!;
       if (node.fx !== null && node.fy !== null) {
         node.x = node.fx;
         node.y = node.fy;
@@ -242,11 +242,13 @@ export function createSimulation(width: number, height: number): Simulation {
         node.vy = 0;
         continue;
       }
-      const len = Math.hypot(fx[i], fy[i]) || 1;
+      const gx = fx[i]!;
+      const gy = fy[i]!;
+      const len = Math.hypot(gx, gy) || 1;
       let stepLen = Math.min(len, cap);
       if (stepLen < deadzone) stepLen = 0;
-      node.vx = node.vx * (1 - FRICTION) + (fx[i] / len) * stepLen * FRICTION;
-      node.vy = node.vy * (1 - FRICTION) + (fy[i] / len) * stepLen * FRICTION;
+      node.vx = node.vx * (1 - FRICTION) + (gx / len) * stepLen * FRICTION;
+      node.vy = node.vy * (1 - FRICTION) + (gy / len) * stepLen * FRICTION;
       if (Math.abs(node.vx) + Math.abs(node.vy) < SLEEP_SPEED) {
         node.vx = 0;
         node.vy = 0;
@@ -264,8 +266,8 @@ export function createSimulation(width: number, height: number): Simulation {
   function collide(list: SimNode[]): void {
     for (let i = 0; i < list.length; i++) {
       for (let j = i + 1; j < list.length; j++) {
-        const a = list[i];
-        const b = list[j];
+        const a = list[i]!;
+        const b = list[j]!;
         let vx = b.x - a.x;
         let vy = b.y - a.y;
         let d = Math.hypot(vx, vy);

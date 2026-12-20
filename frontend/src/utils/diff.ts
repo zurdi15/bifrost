@@ -47,7 +47,7 @@ export function diffLines(oldText: string, newText: string): DiffLine[] {
     endB -= 1;
   }
   for (let i = 0; i < start; i += 1) {
-    out.push({ kind: 'ctx', text: a[i], oldNo: i + 1, newNo: i + 1 });
+    out.push({ kind: 'ctx', text: a[i]!, oldNo: i + 1, newNo: i + 1 });
   }
 
   const midA = a.slice(start, endA);
@@ -64,8 +64,9 @@ export function diffLines(oldText: string, newText: string): DiffLine[] {
     for (let i = 0; i <= n; i += 1) lcs.push(new Uint32Array(m + 1));
     for (let i = n - 1; i >= 0; i -= 1) {
       for (let j = m - 1; j >= 0; j -= 1) {
-        lcs[i][j] =
-          midA[i] === midB[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+        const row = lcs[i]!;
+        const next = lcs[i + 1]!;
+        row[j] = midA[i] === midB[j] ? next[j + 1]! + 1 : Math.max(next[j]!, row[j + 1]!);
       }
     }
     let i = 0;
@@ -75,7 +76,7 @@ export function diffLines(oldText: string, newText: string): DiffLine[] {
         ops.push('ctx');
         i += 1;
         j += 1;
-      } else if (lcs[i + 1][j] >= lcs[i][j + 1]) {
+      } else if (lcs[i + 1]![j]! >= lcs[i]![j + 1]!) {
         ops.push('del');
         i += 1;
       } else {
@@ -97,19 +98,19 @@ export function diffLines(oldText: string, newText: string): DiffLine[] {
   let ib = start;
   for (const op of ops) {
     if (op === 'ctx') {
-      out.push({ kind: 'ctx', text: a[ia], oldNo: ia + 1, newNo: ib + 1 });
+      out.push({ kind: 'ctx', text: a[ia]!, oldNo: ia + 1, newNo: ib + 1 });
       ia += 1;
       ib += 1;
     } else if (op === 'del') {
-      out.push({ kind: 'del', text: a[ia], oldNo: ia + 1, newNo: null });
+      out.push({ kind: 'del', text: a[ia]!, oldNo: ia + 1, newNo: null });
       ia += 1;
     } else {
-      out.push({ kind: 'add', text: b[ib], oldNo: null, newNo: ib + 1 });
+      out.push({ kind: 'add', text: b[ib]!, oldNo: null, newNo: ib + 1 });
       ib += 1;
     }
   }
   for (let k = endA; k < a.length; k += 1) {
-    out.push({ kind: 'ctx', text: a[k], oldNo: k + 1, newNo: k - endA + endB + 1 });
+    out.push({ kind: 'ctx', text: a[k]!, oldNo: k + 1, newNo: k - endA + endB + 1 });
   }
   return out;
 }
@@ -140,9 +141,9 @@ export function hunks(lines: DiffLine[], context = 3): Hunk[] {
     const oldNos = slice.map((l) => l.oldNo).filter((n): n is number => n !== null);
     const newNos = slice.map((l) => l.newNo).filter((n): n is number => n !== null);
     out.push({
-      oldStart: oldNos[0] ?? (slice[0].oldNo ?? 1),
+      oldStart: oldNos[0] ?? (slice[0]?.oldNo ?? 1),
       oldLines: oldNos.length,
-      newStart: newNos[0] ?? (slice[0].newNo ?? 1),
+      newStart: newNos[0] ?? (slice[0]?.newNo ?? 1),
       newLines: newNos.length,
       lines: slice,
     });
@@ -190,7 +191,7 @@ export function splitDiff(lines: DiffLine[]): SplitRow[] {
   const out: SplitRow[] = [];
   let i = 0;
   while (i < lines.length) {
-    const line = lines[i];
+    const line = lines[i]!;
     if (line.kind === 'ctx') {
       out.push({ left: line, right: line });
       i += 1;
@@ -198,8 +199,9 @@ export function splitDiff(lines: DiffLine[]): SplitRow[] {
     }
     const dels: DiffLine[] = [];
     const adds: DiffLine[] = [];
-    while (i < lines.length && lines[i].kind !== 'ctx') {
-      (lines[i].kind === 'del' ? dels : adds).push(lines[i]);
+    while (i < lines.length && lines[i]!.kind !== 'ctx') {
+      const change = lines[i]!;
+      (change.kind === 'del' ? dels : adds).push(change);
       i += 1;
     }
     for (let k = 0; k < Math.max(dels.length, adds.length); k += 1) {

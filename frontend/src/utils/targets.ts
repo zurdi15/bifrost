@@ -1,21 +1,3 @@
-import {
-  mdiCloseOctagonOutline,
-  mdiDeleteOutline,
-  mdiDownloadOutline,
-  mdiPause,
-  mdiPlay,
-  mdiPower,
-  mdiPlayCircleOutline,
-  mdiRestart,
-  mdiSourceBranchSync,
-  mdiPauseCircleOutline,
-  mdiSourceCommit,
-  mdiStop,
-  mdiSync,
-  mdiTrashCanOutline,
-  mdiUpdate,
-} from '@mdi/js';
-
 import type { ContainerInfo, NodeInfo } from '@/api/types';
 
 /** Action target strings (docs/control-plane.md):
@@ -52,7 +34,7 @@ export function parseTarget(target: string): ParsedTarget | null {
     if (parts.length !== 5) return null;
     const cluster = Number(parts[1]);
     if (!Number.isInteger(cluster)) return null;
-    return { family: 'k8s', cluster, kind: parts[2], namespace: parts[3], name: parts[4] };
+    return { family: 'k8s', cluster, kind: parts[2]!, namespace: parts[3]!, name: parts[4]! };
   }
   if (target.startsWith('node:')) {
     const node = target.slice('node:'.length);
@@ -80,11 +62,29 @@ export function kindLabel(kind: string): string {
   return `actions.kind.${kind}`;
 }
 
+/** What an action looks like, by meaning; each client draws it with its own icon set. */
+export type ActionIcon =
+  | 'play'
+  | 'stop'
+  | 'restart'
+  | 'pause'
+  | 'pull'
+  | 'kill'
+  | 'deploy'
+  | 'commit'
+  | 'recreate'
+  | 'refresh'
+  | 'run'
+  | 'suspend'
+  | 'delete'
+  | 'remove'
+  | 'power';
+
 export interface ServiceAction {
   kind: string;
   /** i18n key of the menu label. */
   labelKey: string;
-  icon: string;
+  icon: ActionIcon;
   /** Destructive: rendered in the down tone. */
   danger?: boolean;
   /** Asks inline before running. */
@@ -108,33 +108,33 @@ function removeAction(card: ContainerInfo, target: string): ServiceAction[] {
     {
       kind: 'gitops.app.remove',
       labelKey: 'actions.kind.gitops.app.remove',
-      icon: mdiTrashCanOutline,
+      icon: 'remove',
       danger: true,
       href: `${drawerPath(target)}#remove`,
     },
   ];
 }
 
-const DOCKER: Record<string, ServiceAction> = {
-  start: { kind: 'docker.start', labelKey: 'actions.kind.docker.start', icon: mdiPlay },
-  stop: { kind: 'docker.stop', labelKey: 'actions.kind.docker.stop', icon: mdiStop, confirm: true },
+const DOCKER = {
+  start: { kind: 'docker.start', labelKey: 'actions.kind.docker.start', icon: 'play' },
+  stop: { kind: 'docker.stop', labelKey: 'actions.kind.docker.stop', icon: 'stop', confirm: true },
   restart: {
     kind: 'docker.restart',
     labelKey: 'actions.kind.docker.restart',
-    icon: mdiRestart,
+    icon: 'restart',
     confirm: true,
   },
-  pause: { kind: 'docker.pause', labelKey: 'actions.kind.docker.pause', icon: mdiPause },
-  unpause: { kind: 'docker.unpause', labelKey: 'actions.kind.docker.unpause', icon: mdiPlay },
-  pull: { kind: 'docker.pull', labelKey: 'actions.kind.docker.pull', icon: mdiDownloadOutline },
+  pause: { kind: 'docker.pause', labelKey: 'actions.kind.docker.pause', icon: 'pause' },
+  unpause: { kind: 'docker.unpause', labelKey: 'actions.kind.docker.unpause', icon: 'play' },
+  pull: { kind: 'docker.pull', labelKey: 'actions.kind.docker.pull', icon: 'pull' },
   kill: {
     kind: 'docker.kill',
     labelKey: 'actions.kind.docker.kill',
-    icon: mdiCloseOctagonOutline,
+    icon: 'kill',
     danger: true,
     confirm: true,
   },
-};
+} satisfies Record<string, ServiceAction>;
 
 const K8S_WORKLOAD_KINDS = new Set(['deployment', 'statefulset', 'daemonset']);
 
@@ -149,7 +149,7 @@ function dockerGitopsActions(card: ContainerInfo): ServiceAction[] {
       {
         kind: 'compose.deploy',
         labelKey: 'actions.kind.compose.deploy',
-        icon: mdiSourceBranchSync,
+        icon: 'deploy',
         confirm: true,
         highlight: !!card.drift || (card.clone.behind ?? 0) > 0,
       },
@@ -158,7 +158,7 @@ function dockerGitopsActions(card: ContainerInfo): ServiceAction[] {
       out.push({
         kind: 'gitops.image.set',
         labelKey: 'actions.kind.gitops.adopt',
-        icon: mdiSourceCommit,
+        icon: 'commit',
         confirm: true,
         noteKey: 'actions.note.adopt',
         params: { image: card.image, deploy: false },
@@ -170,7 +170,7 @@ function dockerGitopsActions(card: ContainerInfo): ServiceAction[] {
     {
       kind: 'docker.recreate',
       labelKey: 'actions.kind.docker.recreate',
-      icon: mdiUpdate,
+      icon: 'recreate',
       danger: true,
       confirm: true,
       noteKey: 'actions.note.recreate',
@@ -181,11 +181,11 @@ function dockerGitopsActions(card: ContainerInfo): ServiceAction[] {
 function argoActions(card: ContainerInfo): ServiceAction[] {
   if (!card.argo) return [];
   return [
-    { kind: 'argo.refresh', labelKey: 'actions.kind.argo.refresh', icon: mdiSync },
+    { kind: 'argo.refresh', labelKey: 'actions.kind.argo.refresh', icon: 'refresh' },
     {
       kind: 'argo.sync',
       labelKey: 'actions.kind.argo.sync',
-      icon: mdiSourceBranchSync,
+      icon: 'deploy',
       confirm: true,
       highlight: card.argo.sync === 'OutOfSync',
     },
@@ -209,7 +209,7 @@ export function availableActions(card: ContainerInfo): ServiceAction[] {
         {
           kind: 'k8s.restart',
           labelKey: 'actions.kind.k8s.restart',
-          icon: mdiRestart,
+          icon: 'restart',
           confirm: true,
           noteKey: single ? 'actions.note.singleReplica' : undefined,
         },
@@ -222,13 +222,13 @@ export function availableActions(card: ContainerInfo): ServiceAction[] {
         {
           kind: 'k8s.cronjob.run',
           labelKey: 'actions.kind.k8s.cronjob.run',
-          icon: mdiPlayCircleOutline,
+          icon: 'run',
         },
         // Cards carry no suspended flag; resume lives in the Jobs view.
         {
           kind: 'k8s.cronjob.suspend',
           labelKey: 'actions.kind.k8s.cronjob.suspend',
-          icon: mdiPauseCircleOutline,
+          icon: 'suspend',
           confirm: true,
           noteKey: 'actions.note.suspend',
           params: { suspended: true },
@@ -240,7 +240,7 @@ export function availableActions(card: ContainerInfo): ServiceAction[] {
         {
           kind: 'k8s.pod.delete',
           labelKey: 'actions.kind.k8s.pod.delete',
-          icon: mdiDeleteOutline,
+          icon: 'delete',
           danger: true,
           confirm: true,
         },
@@ -272,7 +272,7 @@ export interface HostAction {
   kind: 'host.reboot' | 'host.shutdown';
   /** i18n key of the button label. */
   labelKey: string;
-  icon: string;
+  icon: ActionIcon;
   danger: boolean;
 }
 
@@ -282,7 +282,7 @@ export interface HostAction {
 export function hostActions(node: Pick<NodeInfo, 'caps'> | null | undefined): HostAction[] {
   if (!node?.caps?.includes('host.control')) return [];
   return [
-    { kind: 'host.reboot', labelKey: 'actions.kind.host.reboot', icon: mdiRestart, danger: false },
-    { kind: 'host.shutdown', labelKey: 'actions.kind.host.shutdown', icon: mdiPower, danger: true },
+    { kind: 'host.reboot', labelKey: 'actions.kind.host.reboot', icon: 'restart', danger: false },
+    { kind: 'host.shutdown', labelKey: 'actions.kind.host.shutdown', icon: 'power', danger: true },
   ];
 }

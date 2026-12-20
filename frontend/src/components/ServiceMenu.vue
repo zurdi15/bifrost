@@ -7,6 +7,7 @@ import { mdiDotsHorizontal, mdiInformationOutline } from '@mdi/js';
 import type { ContainerInfo } from '@/api/types';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import { useControlStore } from '@/stores/control';
+import { ACTION_ICON } from '@/utils/actionIcons';
 import { availableActions, drawerPath, targetFor, type ServiceAction } from '@/utils/targets';
 
 // The ⋯ menu of a service card: the actions its state allows, each going
@@ -137,7 +138,7 @@ onBeforeUnmount(() => {
           :disabled="busy"
           @click="pick(action)"
         >
-          <BfIcon :path="action.icon" :size="14" />
+          <BfIcon :path="ACTION_ICON[action.icon]" :size="14" />
           {{ label(action) }}
         </button>
       </template>

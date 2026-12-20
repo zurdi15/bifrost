@@ -7,6 +7,7 @@ import BfButton from '@/lib/primitives/BfButton.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import BfCard from '@/lib/structural/BfCard.vue';
 import { useControlStore } from '@/stores/control';
+import { ACTION_ICON } from '@/utils/actionIcons';
 import { hostActions, type HostAction } from '@/utils/targets';
 
 // Reboot / shut down the machine behind a node (docs/control-plane.md, F14):
@@ -63,7 +64,7 @@ async function fire(): Promise<void> {
         :disabled="busy || node.status !== 'online'"
         @click="arm(action)"
       >
-        <BfIcon :path="action.icon" :size="13" />
+        <BfIcon :path="ACTION_ICON[action.icon]" :size="13" />
         {{ t(action.labelKey) }}
       </BfButton>
     </div>
@@ -80,7 +81,7 @@ async function fire(): Promise<void> {
         autofocus
       />
       <BfButton size="sm" :variant="pending.danger ? undefined : 'primary'" :class="{ danger: pending.danger }" :disabled="!matches || busy">
-        <BfIcon :path="pending.icon" :size="13" />
+        <BfIcon :path="ACTION_ICON[pending.icon]" :size="13" />
         {{ t(pending.labelKey) }}
       </BfButton>
       <BfButton size="sm" type="button" @click="disarm">{{ t('actions.no') }}</BfButton>

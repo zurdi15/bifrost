@@ -283,8 +283,8 @@ export interface UpdateRow {
 }
 
 export interface ArgoApp {
-  id: number;
   cluster_id: number;
+  namespace: string | null;
   name: string;
   path: string | null;
   repo_url: string | null;
@@ -292,6 +292,8 @@ export interface ArgoApp {
   sync_status: string | null;
   health_status: string | null;
   revision: string | null;
+  operation: Record<string, unknown>;
+  conditions: { type?: string; message?: string }[];
   updated_at: number;
 }
 
@@ -495,6 +497,8 @@ export interface InspectMount {
 }
 
 export interface InspectDocker {
+  source: 'docker';
+  target: string;
   image: string;
   image_id: string;
   created: string | number | null;
@@ -538,6 +542,8 @@ export interface InspectK8sEvent {
 }
 
 export interface InspectK8s {
+  source: 'k8s';
+  target: string;
   pods: InspectK8sPod[];
   events: InspectK8sEvent[];
 }
