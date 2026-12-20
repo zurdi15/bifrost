@@ -111,7 +111,8 @@
     "edit": "edit layout",
     "language": "language",
     "events": "Events",
-    "updates": "Updates"
+    "updates": "Updates",
+    "inbox": "Inbox"
   },
   "tailnet": {
     "title": "Network",
@@ -246,7 +247,12 @@
     "enable": "enable",
     "disable": "disable",
     "testOk": "test notification sent ✓",
-    "testFail": "delivery failed"
+    "testFail": "delivery failed",
+    "anyKind": "* — everything",
+    "inboxOnly": "inbox only",
+    "match": "condition",
+    "matchPlaceholder": "condition: cronjob=backup, status=offline|degraded",
+    "addFail": "Could not create the rule"
   },
   "gateway": {
     "title": "Gateway",
@@ -748,5 +754,39 @@
     "confirm": "{action} — type {name} to confirm.",
     "rebootLabel": "reboot {name}",
     "shutdownLabel": "shut down {name}"
+  },
+  "inbox": {
+    "title": "Inbox",
+    "filter": "filter notifications",
+    "filters": {
+      "all": "All",
+      "alerts": "Alerts",
+      "deploys": "Deploys",
+      "agents": "Agents"
+    },
+    "unreadOnly": "unread",
+    "unread": "unread",
+    "markAllRead": "Mark all read",
+    "empty": "No notifications. Alert rules decide what lands here.",
+    "emptyUnread": "All caught up.",
+    "open": "Open",
+    "archive": "Archive",
+    "more": "Load more",
+    "confirm": "{action}? Click again",
+    "status": {
+      "ok": "ok",
+      "fail": "failed",
+      "warn": "warning",
+      "info": "info",
+      "ask": "question"
+    },
+    "delivery": {
+      "pending": "pending",
+      "sending": "sending",
+      "sent": "sent",
+      "failed": "failed",
+      "gone": "gone",
+      "skipped": "skipped"
+    }
   }
 }

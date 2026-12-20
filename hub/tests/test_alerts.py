@@ -1,11 +1,18 @@
+"""Alert rules API and the rules engine → inbox rows + outbox deliveries."""
+
 import asyncio
 import json
 import time
 
 import httpx
+from sqlalchemy import select
 
 from app.alerts import engine as alerts
 from app.bus import Event
+from app.db import session_scope
+from app.models import Notification, NotificationDelivery
+from app.notify import channels
+from app.notify.delivery import DeliveryWorker
 from tests.conftest import agent_headers, hello_frame  # noqa: F401
 
 
@@ -13,129 +20,229 @@ def make_event(topic: str, data: dict) -> Event:
     return Event(topic=topic, data=data, seq=1, ts=int(time.time()))
 
 
-def test_rule_crud_and_validation(client):
-    created = client.post(
-        "/api/v1/alert-rules",
-        json={
-            "name": "down alerts",
-            "kind": "node.status",
-            "notifier": "ntfy",
-            "target": "https://ntfy.sh/bifrost-test",
-        },
-    )
-    assert created.status_code == 201
-    rule = created.json()
-    assert rule["min_severity"] == "warning"
-
-    assert (
-        client.post(
-            "/api/v1/alert-rules",
-            json={"name": "x", "kind": "nope", "notifier": "ntfy", "target": "t"},
-        ).status_code
-        == 422
-    )
-    assert (
-        client.post(
-            "/api/v1/alert-rules",
-            json={"name": "x", "notifier": "carrier-pigeon", "target": "t"},
-        ).status_code
-        == 422
-    )
-
-    patched = client.patch(f"/api/v1/alert-rules/{rule['id']}", json={"enabled": False}).json()
-    assert patched["enabled"] is False
-    assert client.delete(f"/api/v1/alert-rules/{rule['id']}").status_code == 204
-
-
-def test_engine_matches_and_notifies(client, monkeypatch):
+def capture(monkeypatch, status: int = 200) -> list[httpx.Request]:
     sent: list[httpx.Request] = []
 
-    def capture(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx.Request) -> httpx.Response:
         sent.append(request)
-        return httpx.Response(200)
+        return httpx.Response(status)
 
-    monkeypatch.setattr(alerts, "transport", httpx.MockTransport(capture))
+    monkeypatch.setattr(channels, "transport", httpx.MockTransport(handler))
+    return sent
 
-    client.post(
-        "/api/v1/alert-rules",
-        json={
-            "name": "downs",
-            "kind": "node.status",
-            "notifier": "ntfy",
-            "target": "https://ntfy.sh/topic",
-            "cooldown_s": 60,
-        },
+
+def drain() -> None:
+    asyncio.run(DeliveryWorker().run_once())
+
+
+def rule(client, **body) -> dict:
+    response = client.post("/api/v1/alert-rules", json=body)
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def test_seeded_inbox_rules(client):
+    rules = client.get("/api/v1/alert-rules").json()
+    seeded = {(r["kind"], r["min_severity"]) for r in rules if r["notifier"] == "inbox"}
+    assert seeded == {("*", "warning"), ("deploy.*", "info"), ("hub.upgraded", "info")}
+
+
+def test_rule_crud_and_validation(client):
+    created = rule(
+        client,
+        name="down alerts",
+        kind="node.status",
+        notifier="ntfy",
+        target="https://ntfy.sh/bifrost-test",
     )
-    client.post(
-        "/api/v1/alert-rules",
-        json={
-            "name": "everything",
-            "kind": "*",
-            "min_severity": "info",
-            "notifier": "webhook",
-            "target": "https://hooks.example/x",
-        },
-    )
+    assert created["min_severity"] == "warning"
+    assert created["match"] is None
 
+    def status_of(body: dict) -> int:
+        return client.post("/api/v1/alert-rules", json=body).status_code
+
+    assert status_of({"name": "x", "kind": "nope", "notifier": "ntfy", "target": "t"}) == 422
+    assert status_of({"name": "x", "notifier": "carrier-pigeon", "target": "t"}) == 422
+    assert status_of({"name": "x", "notifier": "webhook"}) == 422  # needs a target
+    assert status_of({"name": "x", "kind": "deploy.*", "notifier": "inbox"}) == 201
+    assert status_of({"name": "x", "kind": "nothing.*", "notifier": "inbox"}) == 422
+    assert status_of({"name": "x", "notifier": "inbox", "match": {"a": {"b": 1}}}) == 422
+
+    patched = client.patch(
+        f"/api/v1/alert-rules/{created['id']}",
+        json={"enabled": False, "match": {"status": ["offline", "degraded"]}},
+    ).json()
+    assert patched["enabled"] is False
+    assert patched["match"] == {"status": ["offline", "degraded"]}
+    cleared = client.patch(f"/api/v1/alert-rules/{created['id']}", json={"match": {}}).json()
+    assert cleared["match"] is None
+    assert client.delete(f"/api/v1/alert-rules/{created['id']}").status_code == 204
+
+
+def test_alert_kinds(client):
+    kinds = {k["topic"]: k for k in client.get("/api/v1/alert-kinds").json()}
+    assert kinds["deploy.failed"]["severity_hint"] == "warning"
+    assert kinds["deploy.finished"]["severity_hint"] == "info"
+    assert kinds["node.status"]["label"]
+    assert "metrics.live" not in kinds and "containers.updated" not in kinds
+
+
+def test_engine_records_once_and_queues_deliveries(client, monkeypatch):
+    sent = capture(monkeypatch)
+    rule(
+        client,
+        name="downs",
+        kind="node.status",
+        notifier="ntfy",
+        target="https://ntfy.sh/topic",
+        cooldown_s=60,
+    )
+    rule(
+        client,
+        name="everything",
+        kind="*",
+        min_severity="info",
+        notifier="webhook",
+        target="https://hooks.example/x",
+    )
+    rule(  # same channel+target as the first: one delivery, not two
+        client, name="dup", kind="*", notifier="ntfy", target="https://ntfy.sh/topic"
+    )
     engine = alerts.AlertEngine()
 
     async def scenario():
-        # Warning node.status matches both rules.
-        await engine.handle(make_event("node.status", {"uuid": "abc123", "status": "offline"}))
-        assert len(sent) == 2
-        ntfy = next(r for r in sent if "ntfy.sh" in str(r.url))
-        assert "DOWN" in ntfy.headers["Title"].upper() or "OFFLINE" in ntfy.headers["Title"].upper()
-        webhook = next(r for r in sent if "hooks.example" in str(r.url))
-        payload = json.loads(webhook.content)
-        assert payload["severity"] == "warning"
+        first = await engine.handle(
+            make_event("node.status", {"uuid": "abc123", "status": "offline", "name": "asgard"})
+        )
+        assert first is not None
+        # Cooldown suppresses an immediate repeat for the same subject.
+        assert (
+            await engine.handle(
+                make_event("node.status", {"uuid": "abc123", "status": "offline", "name": "x"})
+            )
+            is None
+        )
+        # A different subject is not affected.
+        assert (
+            await engine.handle(make_event("node.status", {"uuid": "otro", "status": "offline"}))
+            is not None
+        )
+        return first
 
-        # Cooldown suppresses an immediate repeat for the same subject on
-        # both rules — nothing new goes out.
-        await engine.handle(make_event("node.status", {"uuid": "abc123", "status": "offline"}))
-        assert len(sent) == 2
+    first = asyncio.run(scenario())
+    with session_scope() as session:
+        row = session.get(Notification, first)
+        assert row.title == "asgard offline" and row.status == "fail" and row.source == "rule"
+        deliveries = session.scalars(
+            select(NotificationDelivery).where(NotificationDelivery.notification_id == first)
+        ).all()
+        assert sorted(d.channel for d in deliveries) == ["ntfy", "webhook"]
 
-        # A different subject is not affected by the cooldown.
-        await engine.handle(make_event("node.status", {"uuid": "otro", "status": "offline"}))
-        assert len(sent) == 4
+    drain()
+    assert len(sent) == 4
+    ntfy = next(r for r in sent if "ntfy.sh" in str(r.url))
+    assert str(ntfy.url) == "https://ntfy.sh/"
+    payload = json.loads(ntfy.content)
+    assert payload["topic"] == "topic" and payload["priority"] == 4
+    webhook = json.loads(next(r for r in sent if "hooks.example" in str(r.url)).content)
+    assert webhook["severity"] == "warning" and webhook["status"] == "fail"
+    assert webhook["tag"].startswith("node:")
 
-    asyncio.run(scenario())
 
-
-def test_engine_severity_filter(client, monkeypatch):
-    sent = []
-    monkeypatch.setattr(
-        alerts,
-        "transport",
-        httpx.MockTransport(lambda r: (sent.append(r), httpx.Response(200))[1]),
-    )
-    client.post(
-        "/api/v1/alert-rules",
-        json={
-            "name": "warnings only",
-            "kind": "*",
-            "notifier": "webhook",
-            "target": "https://hooks.example/w",
-        },
+def test_recovery_is_not_muted_by_the_failure_cooldown(client, monkeypatch):
+    capture(monkeypatch)
+    rule(
+        client,
+        name="all",
+        kind="node.status",
+        min_severity="info",
+        notifier="webhook",
+        target="https://hooks.example/n",
+        cooldown_s=3600,
     )
     engine = alerts.AlertEngine()
 
     async def scenario():
-        # info-level event → filtered out by min_severity=warning.
-        await engine.handle(make_event("node.status", {"uuid": "n", "status": "online"}))
-        assert sent == []
-        # failed cronjob → warning → delivered.
+        down = await engine.handle(make_event("node.status", {"uuid": "n1", "status": "offline"}))
+        up = await engine.handle(make_event("node.status", {"uuid": "n1", "status": "online"}))
+        return down, up
+
+    down, up = asyncio.run(scenario())
+    assert down is not None and up is not None
+
+
+def test_engine_severity_filter_and_match(client, monkeypatch):
+    sent = capture(monkeypatch)
+    rule(client, name="warnings", kind="*", notifier="webhook", target="https://hooks.example/w")
+    rule(
+        client,
+        name="only backup",
+        kind="k8s.cronjob.run",
+        min_severity="info",
+        notifier="webhook",
+        target="https://hooks.example/b",
+        match={"cronjob": "backup"},
+    )
+    engine = alerts.AlertEngine()
+
+    async def scenario():
+        # info event, no info rule for it (nor the seeded inbox ones).
+        assert (
+            await engine.handle(make_event("node.status", {"uuid": "n", "status": "online"}))
+            is None
+        )
         await engine.handle(
             make_event(
                 "k8s.cronjob.run",
-                {"cronjob": "backup", "succeeded": False, "failure_reason": "disk full"},
+                {"cronjob": "backup", "namespace": "b", "succeeded": False, "failure_reason": "x"},
             )
         )
-        assert len(sent) == 1
-        payload = json.loads(sent[0].content)
-        assert "backup" in payload["title"]
-        assert payload["body"] == "disk full"
+        await engine.handle(
+            make_event("k8s.cronjob.run", {"cronjob": "other", "namespace": "b", "succeeded": True})
+        )
 
     asyncio.run(scenario())
+    drain()
+    urls = sorted(str(r.url) for r in sent)
+    assert urls == ["https://hooks.example/b", "https://hooks.example/w"]
+
+
+def test_uncatalogued_and_quiet_events_create_nothing(client, monkeypatch):
+    capture(monkeypatch)
+    rule(
+        client, name="all", kind="*", min_severity="info", notifier="webhook", target="https://h/x"
+    )
+    engine = alerts.AlertEngine()
+
+    async def scenario():
+        assert await engine.handle(make_event("containers.updated", {"uuid": "n"})) is None
+        assert await engine.handle(make_event("metrics.live", {"uuid": "n"})) is None
+        assert await engine.handle(make_event("notify.created", {"id": 1})) is None
+        healthy = {"uuid": "n", "disks": [{"serial": "a", "smart_status": "passed"}]}
+        assert await engine.handle(make_event("disk.updated", healthy)) is None
+        stale = {"source": "k8s", "app": "a", "to_revision": "abc", "stale": True, "images": []}
+        assert await engine.handle(make_event("deploy.synced", stale)) is None
+
+    asyncio.run(scenario())
+    with session_scope() as session:
+        assert session.scalars(select(Notification)).all() == []
+
+
+def test_inbox_only_topics_never_deliver(client, monkeypatch):
+    capture(monkeypatch)
+    rule(client, name="w", kind="*", notifier="webhook", target="https://hooks.example/w")
+    engine = alerts.AlertEngine()
+    nid = asyncio.run(
+        engine.handle(
+            make_event(
+                "notify.delivery_failed",
+                {"channel": "telegram", "target": "1", "attempts": 6, "error": "x", "title": "t"},
+            )
+        )
+    )
+    assert nid is not None  # the seeded inbox rule records it
+    with session_scope() as session:
+        assert session.scalars(select(NotificationDelivery)).all() == []
 
 
 def test_cooldown_on_freshly_booted_host(client, monkeypatch):
@@ -143,76 +250,57 @@ def test_cooldown_on_freshly_booted_host(client, monkeypatch):
     after boot its value is smaller than the cooldown window, and a 0.0
     'never sent' sentinel made the engine mute every alert until uptime
     exceeded cooldown_s. Caught by CI runners, which always boot fresh."""
-    sent = []
-    monkeypatch.setattr(
-        alerts,
-        "transport",
-        httpx.MockTransport(lambda r: (sent.append(r), httpx.Response(200))[1]),
-    )
-    # 40s of uptime, rule cooldown 300s.
+    capture(monkeypatch)
     monkeypatch.setattr(alerts.time, "monotonic", lambda: 40.0)
-    client.post(
-        "/api/v1/alert-rules",
-        json={
-            "name": "boot",
-            "kind": "node.status",
-            "notifier": "webhook",
-            "target": "https://hooks.example/boot",
-            "cooldown_s": 300,
-        },
+    rule(
+        client,
+        name="boot",
+        kind="node.status",
+        notifier="webhook",
+        target="https://hooks.example/boot",
+        cooldown_s=300,
     )
     engine = alerts.AlertEngine()
-
-    async def scenario():
-        await engine.handle(make_event("node.status", {"uuid": "n1", "status": "offline"}))
-        assert len(sent) == 1  # first-ever alert must never be suppressed
-
-    asyncio.run(scenario())
+    nid = asyncio.run(engine.handle(make_event("node.status", {"uuid": "n1", "status": "offline"})))
+    assert nid is not None  # first-ever alert must never be suppressed
 
 
 def test_rule_test_endpoint(client, monkeypatch):
-    monkeypatch.setattr(alerts, "transport", httpx.MockTransport(lambda r: httpx.Response(200)))
-    rule = client.post(
-        "/api/v1/alert-rules",
-        json={"name": "t", "notifier": "webhook", "target": "https://hooks.example/t"},
-    ).json()
-    assert client.post(f"/api/v1/alert-rules/{rule['id']}/test").json() == {"sent": True}
+    capture(monkeypatch)
+    created = rule(client, name="t", notifier="webhook", target="https://hooks.example/t")
+    assert client.post(f"/api/v1/alert-rules/{created['id']}/test").json() == {"sent": True}
 
-    monkeypatch.setattr(alerts, "transport", httpx.MockTransport(lambda r: httpx.Response(500)))
-    assert client.post(f"/api/v1/alert-rules/{rule['id']}/test").status_code == 502
+    capture(monkeypatch, status=500)
+    assert client.post(f"/api/v1/alert-rules/{created['id']}/test").status_code == 502
+
+    inbox_rule = rule(client, name="i", notifier="inbox")
+    assert client.post(f"/api/v1/alert-rules/{inbox_rule['id']}/test").json() == {"sent": False}
 
 
 def test_telegram_notifier(client, monkeypatch):
-    sent: list[httpx.Request] = []
-
-    def capture(request: httpx.Request) -> httpx.Response:
-        sent.append(request)
-        return httpx.Response(200)
-
-    monkeypatch.setattr(alerts, "transport", httpx.MockTransport(capture))
-    monkeypatch.setattr(alerts.settings, "telegram_bot_token", "123:ABC")
-
-    client.post(
-        "/api/v1/alert-rules",
-        json={"name": "tg", "kind": "node.status", "notifier": "telegram", "target": "-100555"},
-    )
+    sent = capture(monkeypatch)
+    monkeypatch.setattr("app.notify.channels.telegram.settings.telegram_bot_token", "123:ABC")
+    monkeypatch.setattr("app.notify.render.settings.notify_locale", "es")
+    rule(client, name="tg", kind="node.status", notifier="telegram", target="-100555")
     engine = alerts.AlertEngine()
-
-    async def scenario():
-        await engine.handle(
-            make_event("node.status", {"uuid": "abc123", "status": "offline", "name": "asgard"})
+    asyncio.run(
+        engine.handle(
+            make_event(
+                "node.status",
+                {"uuid": "abc123", "status": "offline", "name": "asgard", "last_seen": None},
+            )
         )
-        assert len(sent) == 1
-        request = sent[0]
-        assert str(request.url) == "https://api.telegram.org/bot123:ABC/sendMessage"
-        payload = json.loads(request.content)
-        assert payload["chat_id"] == "-100555"
-        assert "asgard" in payload["text"] and "OFFLINE" in payload["text"]
+    )
+    drain()
+    assert len(sent) == 1
+    request = sent[0]
+    assert str(request.url) == "https://api.telegram.org/bot123:ABC/sendMessage"
+    payload = json.loads(request.content)
+    assert payload["chat_id"] == "-100555"
+    assert payload["text"] == "❌ asgard sin conexión\n🖥️ asgard\n\nEl agente dejó de responder."
 
-    asyncio.run(scenario())
 
-
-def test_telegram_rejected_without_token(client):
+def test_unknown_notifier_rejected(client):
     response = client.post(
         "/api/v1/alert-rules",
         json={"name": "bad", "kind": "*", "notifier": "smoke", "target": "x"},

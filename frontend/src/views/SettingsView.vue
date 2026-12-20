@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { api as hub } from '@/api/client';
+import type { AlertKind } from '@/api/types';
 import GitopsStatus from '@/components/GitopsStatus.vue';
 import BfButton from '@/lib/primitives/BfButton.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
@@ -17,6 +19,7 @@ interface AlertRule {
   target: string;
   cooldown_s: number;
   enabled: boolean;
+  match: Record<string, unknown> | null;
 }
 
 const { t } = useI18n();
@@ -28,11 +31,41 @@ const draft = reactive({
   name: '',
   kind: '*',
   min_severity: 'warning',
-  notifier: 'ntfy',
+  notifier: 'inbox',
   target: '',
+  match: '',
 });
 
-const KINDS = ['*', 'node.status', 'k8s.cronjob.run', 'disk.updated', 'endpoint.status', 'container.event'];
+// What a rule can match on comes from the hub's notification catalogue;
+// prefix wildcards (deploy.*) are offered for every family it has.
+const kinds = ref<AlertKind[]>([]);
+const kindOptions = computed(() => {
+  const families = [...new Set(kinds.value.map((k) => k.topic.split('.')[0]))].sort();
+  return [
+    { value: '*', label: t('alerts.anyKind') },
+    ...families.map((f) => ({ value: `${f}.*`, label: `${f}.*` })),
+    ...kinds.value.map((k) => ({ value: k.topic, label: `${k.topic} — ${k.label}` })),
+  ];
+});
+
+/** "cronjob=backup, status=offline|degraded" → {cronjob: "backup", status: [...]}. */
+function parseMatch(text: string): Record<string, string | string[]> | null {
+  const out: Record<string, string | string[]> = {};
+  for (const part of text.split(',')) {
+    const [key, ...rest] = part.split('=');
+    const value = rest.join('=').trim();
+    if (!key?.trim() || !value) continue;
+    out[key.trim()] = value.includes('|') ? value.split('|').map((v) => v.trim()) : value;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+function matchText(match: Record<string, unknown> | null): string {
+  if (!match) return '';
+  return Object.entries(match)
+    .map(([k, v]) => `${k}=${Array.isArray(v) ? v.join('|') : String(v)}`)
+    .join(', ');
+}
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api/v1${path}`, {
@@ -46,13 +79,38 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
 async function load(): Promise<void> {
   rules.value = await api<AlertRule[]>('/alert-rules');
 }
-onMounted(load);
+onMounted(async () => {
+  await load();
+  try {
+    kinds.value = await hub.alertKinds();
+  } catch {
+    /* the picker falls back to '*' */
+  }
+});
 
 async function addRule(): Promise<void> {
-  if (!draft.name.trim() || !draft.target.trim()) return;
-  await api('/alert-rules', { method: 'POST', body: JSON.stringify(draft) });
+  const needsTarget = draft.notifier !== 'inbox';
+  if (!draft.name.trim() || (needsTarget && !draft.target.trim())) return;
+  feedback.value = '';
+  try {
+    await api('/alert-rules', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: draft.name,
+        kind: draft.kind,
+        min_severity: draft.min_severity,
+        notifier: draft.notifier,
+        target: needsTarget ? draft.target : '',
+        match: parseMatch(draft.match),
+      }),
+    });
+  } catch {
+    feedback.value = t('alerts.addFail');
+    return;
+  }
   draft.name = '';
   draft.target = '';
+  draft.match = '';
   await load();
 }
 
@@ -93,19 +151,21 @@ async function test(rule: AlertRule): Promise<void> {
     <BfCard v-if="ui.editing" class="add">
       <form class="form" @submit.prevent="addRule">
         <input v-model="draft.name" class="field" :placeholder="t('alerts.name')" required />
-        <select v-model="draft.kind" class="field">
-          <option v-for="kind in KINDS" :key="kind" :value="kind">{{ kind }}</option>
+        <select v-model="draft.kind" class="field kind">
+          <option v-for="kind in kindOptions" :key="kind.value" :value="kind.value">{{ kind.label }}</option>
         </select>
         <select v-model="draft.min_severity" class="field">
           <option value="warning">warning</option>
           <option value="info">info</option>
         </select>
         <select v-model="draft.notifier" class="field">
+          <option value="inbox">{{ t('alerts.inboxOnly') }}</option>
           <option value="ntfy">ntfy</option>
           <option value="webhook">webhook</option>
           <option value="telegram">telegram</option>
         </select>
         <input
+          v-if="draft.notifier !== 'inbox'"
           v-model="draft.target"
           class="field target bf-metric"
           :placeholder="
@@ -116,6 +176,12 @@ async function test(rule: AlertRule): Promise<void> {
                 : 'https://…/webhook'
           "
           required
+        />
+        <input
+          v-model="draft.match"
+          class="field match bf-metric"
+          :placeholder="t('alerts.matchPlaceholder')"
+          :aria-label="t('alerts.match')"
         />
         <BfButton size="sm" variant="primary">{{ t('alerts.add') }}</BfButton>
       </form>
@@ -130,10 +196,11 @@ async function test(rule: AlertRule): Promise<void> {
         <BfChip :tone="rule.min_severity === 'warning' ? 'warn' : 'neutral'">
           ≥ {{ rule.min_severity }}
         </BfChip>
-        <BfChip mono>{{ rule.notifier }}</BfChip>
+        <BfChip mono>{{ rule.notifier === 'inbox' ? t('alerts.inboxOnly') : rule.notifier }}</BfChip>
+        <BfChip v-if="rule.match" mono>{{ matchText(rule.match) }}</BfChip>
         <span class="target bf-metric">{{ rule.target }}</span>
         <span class="spacer" />
-        <BfButton size="sm" @click="test(rule)">{{ t('alerts.test') }}</BfButton>
+        <BfButton v-if="rule.notifier !== 'inbox'" size="sm" @click="test(rule)">{{ t('alerts.test') }}</BfButton>
         <BfButton size="sm" @click="toggle(rule)">
           {{ rule.enabled ? t('alerts.disable') : t('alerts.enable') }}
         </BfButton>
@@ -190,6 +257,12 @@ async function test(rule: AlertRule): Promise<void> {
 .target {
   min-width: 16rem;
   flex: 1;
+}
+.kind {
+  max-width: 20rem;
+}
+.match {
+  min-width: 12rem;
 }
 .empty {
   color: var(--bf-ink-muted);

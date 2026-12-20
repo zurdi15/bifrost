@@ -14,6 +14,7 @@ from app.bus import EventBus
 from app.config import settings
 from app.db import session_scope
 from app.ingest import handlers
+from app.ingest import images as image_changes
 from app.ingest import protocol as proto
 from app.metrics.store import MetricsStore
 from app.models import Node, now_ts
@@ -169,10 +170,10 @@ async def agent_ws(ws: WebSocket) -> None:
         # counter restarted and old frames are gone anyway.
         resume_from = min(node.last_seq, hello.start_seq)
         node.last_seq = resume_from
-        node_id, node_uuid = node.id, node.uuid
+        node_id, node_uuid, node_name = node.id, node.uuid, node.name
 
     if previous_status != "online":
-        bus.publish("node.status", {"uuid": node_uuid, "status": "online"})
+        bus.publish("node.status", {"uuid": node_uuid, "status": "online", "name": node_name})
 
     await ws.send_text(
         proto.HelloAck(
@@ -293,8 +294,17 @@ async def agent_ws(ws: WebSocket) -> None:
                     serialized = handlers.list_node_containers(
                         session, node_id, node_uuid, db_node.name if db_node else ""
                     )
+                    deployed = image_changes.track(
+                        session,
+                        node_id,
+                        node_uuid,
+                        db_node.name if db_node else "",
+                        msg.containers,
+                    )
                 conn.last_seq = msg.seq
                 bus.publish("containers.updated", {"uuid": node_uuid, "containers": serialized})
+                for change in deployed:
+                    bus.publish("deploy.finished", change)
             elif isinstance(msg, proto.ContainerStats):
                 with session_scope() as session:
                     handlers.apply_container_stats(session, node_id, msg.stats)

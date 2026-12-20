@@ -42,6 +42,17 @@ TOPIC_CATEGORY = {
     "backup.overdue": "events",
     "backup.recovered": "events",
     "k8s.drift.updated": "k8s",
+    "k8s.stale": "events",
+    "k8s.recovered": "events",
+    "k8s.workload.failing": "events",
+    "k8s.workload.recovered": "events",
+    "deploy.started": "events",
+    "deploy.finished": "events",
+    "deploy.synced": "events",
+    "deploy.failed": "events",
+    "hub.upgraded": "events",
+    "notify.created": "notify",
+    "notify.read": "notify",
 }
 
 
@@ -50,7 +61,7 @@ async def ui_ws(ws: WebSocket) -> None:
     bus: EventBus = ws.app.state.bus
     await ws.accept()
 
-    subscriptions: set[str] = {"metrics", "nodes", "containers", "k8s", "events"}
+    subscriptions: set[str] = {"metrics", "nodes", "containers", "k8s", "events", "notify"}
     queue = bus.subscribe()
     last_metric_sent: dict[str, float] = {}
 

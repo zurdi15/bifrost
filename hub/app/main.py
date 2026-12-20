@@ -31,6 +31,7 @@ from app.api import health, nodes
 from app.api import icons as icons_api
 from app.api import k8s as k8s_api
 from app.api import metrics as metrics_api
+from app.api import notifications as notifications_api
 from app.api import tailnet as tailnet_api
 from app.api import updates as updates_api
 from app.api import widgets as widgets_api
@@ -46,6 +47,10 @@ from app.gitops.worker import Gitops
 from app.k8s.live import drift_watch
 from app.k8s.watcher import K8sManager
 from app.metrics.store import MetricsStore
+from app.notify import inbox as notify_inbox
+from app.notify.delivery import DeliveryWorker
+from app.notify.heartbeat import heartbeat_loop
+from app.notify.version import check_upgrade
 from app.registry.sweep import registry_watch
 from app.tailnet.poller import tailnet_poll
 from app.widgets.backups import backups_watch
@@ -119,18 +124,36 @@ def create_app() -> FastAPI:
         gitops_clones.current = app.state.clones
         await app.state.clones.start()
 
+        app.state.delivery = DeliveryWorker(app.state.bus)
+        await app.state.delivery.start()
+
+        # Subscribed here, not inside the tasks: an event published before a
+        # task first runs (hub.upgraded, just below) must still reach it.
+        recorder_queue = app.state.bus.subscribe()
+        alerts_queue = app.state.bus.subscribe()
         tasks = [
-            asyncio.create_task(events_recorder(app.state.bus), name="events-recorder"),
+            asyncio.create_task(
+                events_recorder(app.state.bus, recorder_queue), name="events-recorder"
+            ),
             asyncio.create_task(agent_ws.heartbeat_monitor(app.state), name="heartbeat-monitor"),
             asyncio.create_task(checks_runner(app.state), name="checks-runner"),
-            asyncio.create_task(alerts_engine(app.state.bus), name="alerts-engine"),
+            asyncio.create_task(
+                alerts_engine(app.state.bus, app.state.delivery.kick, alerts_queue),
+                name="alerts-engine",
+            ),
             asyncio.create_task(service_checks(app.state.bus), name="service-checks"),
             asyncio.create_task(registry_watch(app.state.bus), name="registry-watch"),
             asyncio.create_task(tailnet_poll(app.state.bus), name="tailnet-poll"),
             asyncio.create_task(bookmarks_file_watcher(app.state.bus), name="bookmarks-file"),
             asyncio.create_task(backups_watch(app.state.bus), name="backups-watch"),
             asyncio.create_task(drift_watch(app.state.bus), name="drift-watch"),
+            asyncio.create_task(notify_inbox.retention_loop(), name="notify-retention"),
+            asyncio.create_task(heartbeat_loop(), name="heartbeat"),
         ]
+        try:
+            check_upgrade(app.state.bus)
+        except Exception:
+            logger.exception("hub version check failed")
         logger.info("bifrost hub up — data dir %s", settings.data_dir)
         try:
             yield
@@ -140,6 +163,7 @@ def create_app() -> FastAPI:
             for task in tasks:
                 with contextlib.suppress(asyncio.CancelledError):
                     await task
+            await app.state.delivery.stop()
             await app.state.clones.stop()
             await app.state.actions.stop()
             await app.state.gitops.stop()
@@ -167,6 +191,11 @@ def create_app() -> FastAPI:
     app.include_router(updates_api.router, prefix=api_prefix)
     app.include_router(gitops_api.router, prefix=api_prefix)
     app.include_router(diff_api.router, prefix=api_prefix)
+    app.include_router(notifications_api.router, prefix=api_prefix)
+    if settings.dev:
+        from app.api import dev as dev_api
+
+        app.include_router(dev_api.router, prefix=api_prefix)
     app.include_router(agent_ws.router)
     app.include_router(ui_ws.router)
     app.include_router(action_ws.router)

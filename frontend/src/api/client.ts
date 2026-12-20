@@ -1,6 +1,7 @@
 import { OPERATOR_HEADER, operatorHeaders } from "./operator";
 import type {
   ActionInfo,
+  AlertKind,
   ArgoApp,
   BookmarkInfo,
   ContainerInfo,
@@ -20,6 +21,8 @@ import type {
   K8sYaml,
   MetricsResponse,
   NodeInfo,
+  NotificationDetail,
+  NotificationPage,
   Resolution,
   ScaffoldPreview,
   ScaffoldSpec,
@@ -78,7 +81,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return response.status === 204 ? (undefined as T) : response.json();
 }
 
-function query(params: Record<string, string | number | undefined>): string {
+function query(params: Record<string, string | number | boolean | undefined>): string {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== "") search.set(key, String(value));
@@ -204,6 +207,28 @@ export const api = {
     request<void>(`/actions/${id}/cancel`, { method: "POST" }),
   inspect: (target: string) =>
     request<InspectInfo>(`/inspect${query({ target })}`),
+  notifications: (
+    params: {
+      limit?: number;
+      before_id?: number;
+      channel?: string;
+      unread?: boolean;
+      tag?: string;
+      archived?: boolean;
+    } = {},
+  ) => request<NotificationPage>(`/notifications${query(params)}`),
+  notification: (id: number) => request<NotificationDetail>(`/notifications/${id}`),
+  unreadCount: () => request<{ count: number }>("/notifications/unread"),
+  markRead: (body: { ids: number[] } | { all_before_id: number }) =>
+    request<{ updated: number }>("/notifications/read", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  archiveNotification: (id: number, archived = true) =>
+    request<void>(`/notifications/${id}/${archived ? "archive" : "unarchive"}`, {
+      method: "POST",
+    }),
+  alertKinds: () => request<AlertKind[]>("/alert-kinds"),
   events: (params: { from?: number; kind?: string; limit?: number } = {}) =>
     request<EventInfo[]>(`/events${query(params)}`),
 

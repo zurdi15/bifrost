@@ -584,3 +584,76 @@ export interface K8sWorkloadInfo {
   replicas_ready: number | null;
   images: string[];
 }
+
+/** Notifications (docs/notifications.md, F16). */
+export type NotifyStatus = 'ok' | 'fail' | 'warn' | 'info' | 'ask';
+export type NotifyChannel = 'alerts' | 'deploys' | 'agents' | 'info';
+
+export interface HubAction {
+  id: string;
+  label: string;
+  kind: string;
+  target: string;
+  params: Record<string, unknown>;
+  destructive: boolean;
+}
+
+export interface NotificationItem {
+  id: number;
+  ts: number;
+  source: string;
+  topic: string;
+  status: NotifyStatus | string;
+  severity: 'info' | 'warning' | string;
+  category: string;
+  channel: NotifyChannel | string;
+  title: string;
+  body: string;
+  project: string | null;
+  host: string | null;
+  url: string | null;
+  tag: string | null;
+  actions: HubAction[];
+  data: Record<string, unknown>;
+  read_at: number | null;
+  archived_at: number | null;
+  producer: { id: number; name: string } | null;
+  source_name: string | null;
+}
+
+export interface NotificationDelivery {
+  channel: string;
+  target: string;
+  status: 'pending' | 'sending' | 'sent' | 'failed' | 'gone' | 'skipped' | string;
+  attempts: number;
+  last_error: string | null;
+  sent_at: number | null;
+}
+
+export interface NotificationDetail extends NotificationItem {
+  deliveries: NotificationDelivery[];
+}
+
+export interface NotificationPage {
+  items: NotificationItem[];
+  next_before_id: number | null;
+}
+
+/** What `notify.created` carries on the UI socket. */
+export interface NotificationSummary {
+  id: number;
+  ts: number;
+  status: string;
+  category: string;
+  channel: string;
+  title: string;
+  project: string | null;
+  host: string | null;
+  tag: string | null;
+}
+
+export interface AlertKind {
+  topic: string;
+  severity_hint: 'info' | 'warning';
+  label: string;
+}

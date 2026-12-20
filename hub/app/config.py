@@ -87,6 +87,22 @@ class Settings(BaseSettings):
     gitops_argo_repo_url: str = ""
     gitops_templates_dir: Path | None = None
 
+    # Notifications (docs/notifications.md, F16). Locale of rendered text
+    # (es | en), days rows are kept, external base URL for links, and an
+    # optional dead-man's switch pinged every heartbeat_interval_s.
+    notify_locale: str = "en"
+    notify_retention_d: int = 90
+    public_url: str = ""
+    heartbeat_url: str = ""
+    heartbeat_interval_s: int = 60
+
+    # Baked into the image at build time (Dockerfile ARG VERSION); "dev"
+    # locally. A leading "v" (the release passes the tag name) is ignored.
+    version: str = "dev"
+
+    # Dev-only endpoints (POST /api/v1/dev/publish). Never set in production.
+    dev: bool = False
+
     # Path to the built SPA; served when present.
     frontend_dist: Path = Path(__file__).resolve().parent.parent / "static"
 
@@ -104,6 +120,15 @@ class Settings(BaseSettings):
         if self.operator_key:
             return "key"
         return "open" if self.control.strip().lower() == "open" else "off"
+
+    @property
+    def hub_version(self) -> str:
+        version = self.version.strip()
+        return version[1:] if version[:1] in ("v", "V") and version[1:2].isdigit() else version
+
+    @property
+    def public_base(self) -> str:
+        return self.public_url.strip().rstrip("/")
 
     @property
     def state_db_path(self) -> Path:

@@ -8,8 +8,10 @@ watch is a documented roadmap optimization.
 
 import asyncio
 import contextlib
+import dataclasses
 import json
 import logging
+from dataclasses import dataclass
 from urllib.parse import urlsplit, urlunsplit
 
 import httpx
@@ -18,7 +20,7 @@ from sqlalchemy import delete, select
 from app.bus import EventBus
 from app.config import settings
 from app.db import session_scope
-from app.k8s import mapper
+from app.k8s import deploys, mapper
 from app.k8s.client import K8sClient
 from app.k8s.discovery import resolve_node_name
 from app.models import (
@@ -144,7 +146,19 @@ def _sync_table(
     return changed
 
 
-async def sync_cluster_once(cluster_id: int, client: K8sClient, bus: EventBus) -> None:
+@dataclass
+class Trackers:
+    """What the sync hands its before/after state to (docs/notifications.md)."""
+
+    deploy: deploys.DeployTracker = dataclasses.field(default_factory=deploys.DeployTracker)
+    health: deploys.WorkloadHealthTracker = dataclasses.field(
+        default_factory=deploys.WorkloadHealthTracker
+    )
+
+
+async def sync_cluster_once(
+    cluster_id: int, client: K8sClient, bus: EventBus, trackers: Trackers | None = None
+) -> None:
     """One full inventory pull + reconcile. Raises on API errors."""
     workloads = []
     for kind, path in WORKLOAD_PATHS.items():
@@ -202,6 +216,37 @@ async def sync_cluster_once(cluster_id: int, client: K8sClient, bus: EventBus) -
     new_runs: list[dict] = []
     inventory_changed = False
     with session_scope() as session:
+        # Plain copies of the state before the reconcile: rows are mutated in
+        # place by _sync_table, and deploy detection diffs before vs after.
+        argo_before = {
+            row.name: deploys.ArgoState.of(
+                {
+                    "name": row.name,
+                    "namespace": row.namespace,
+                    "sync_status": row.sync_status,
+                    "health_status": row.health_status,
+                    "revision": row.revision,
+                    "operation_json": row.operation_json,
+                    "resources_json": row.resources_json,
+                }
+            )
+            for row in session.scalars(
+                select(K8sArgoApp).where(K8sArgoApp.cluster_id == cluster_id)
+            )
+        }
+        images_before = deploys.images_of(
+            [
+                {
+                    "kind": w.kind,
+                    "namespace": w.namespace,
+                    "name": w.name,
+                    "images_json": w.images_json,
+                }
+                for w in session.scalars(
+                    select(K8sWorkload).where(K8sWorkload.cluster_id == cluster_id)
+                )
+            ]
+        )
         for model, rows, keys in (
             (K8sWorkload, workloads, ("kind", "namespace", "name")),
             (K8sPod, pods, ("namespace", "name")),
@@ -282,12 +327,34 @@ async def sync_cluster_once(cluster_id: int, client: K8sClient, bus: EventBus) -
             cluster.status = "ok"
             cluster.last_sync = now_ts()
 
+    tracked: list[tuple[str, dict]] = []
+    if trackers is not None:
+        reasons = deploys.workload_reasons(pods)
+        try:
+            if argo_apps is not None:
+                tracked += trackers.deploy.observe(
+                    cluster_id,
+                    argo_before,
+                    {a["name"]: deploys.ArgoState.of(a) for a in argo_apps},
+                    images_before,
+                    deploys.images_of(workloads),
+                    now_ts(),
+                    reasons,
+                )
+            tracked += trackers.health.observe(cluster_id, workloads, reasons)
+            await deploys.annotate(tracked)
+        except Exception:
+            # Detection is a bonus on top of the inventory: never fail a sync.
+            logger.exception("cluster %s: deploy/health tracking failed", cluster_id)
+
     if inventory_changed or recovered:
         bus.publish("k8s.synced", {"cluster_id": cluster_id})
     if argo_changed:
         bus.publish("k8s.argo.updated", {"cluster_id": cluster_id})
     for run in new_runs:
         bus.publish("k8s.cronjob.run", run)
+    for topic, data in tracked:
+        bus.publish(topic, data)
 
 
 class K8sManager:
@@ -299,6 +366,7 @@ class K8sManager:
         self._tasks: dict[int, asyncio.Task] = {}
         # Clusters already announced as stale: one k8s.stale per outage.
         self._stale: set[int] = set()
+        self.trackers = Trackers()
         # The loop the manager runs on; request_refresh() hops onto it from
         # request-handler threads. (Not `_loop`: that is the per-cluster task.)
         self._event_loop: asyncio.AbstractEventLoop | None = None
@@ -375,8 +443,10 @@ class K8sManager:
                 client = K8sClient.from_cluster(
                     cluster, cert_dir=settings.data_dir / "k8s" / str(cluster_id)
                 )
-            await sync_cluster_once(cluster_id, client, self._bus)
-            self._stale.discard(cluster_id)
+            await sync_cluster_once(cluster_id, client, self._bus, self.trackers)
+            if cluster_id in self._stale:
+                self._stale.discard(cluster_id)
+                self._bus.publish("k8s.recovered", {"cluster_id": cluster_id})
             return False
         except asyncio.CancelledError:
             raise
@@ -396,14 +466,19 @@ class K8sManager:
         this write too, and it must never take the loop down with it."""
         error = f"error: {str(exc)[:200]}"
         stale = True  # assume stale if we cannot even read the row
+        name: str | None = None
         try:
             with session_scope() as session:
                 cluster = session.get(K8sCluster, cluster_id)
                 if cluster is not None:
                     cluster.status = error
                     stale = is_stale(cluster)
+                    name = cluster.name
         except Exception:
             logger.debug("could not record sync error for cluster %s", cluster_id)
         if stale and cluster_id not in self._stale:
             self._stale.add(cluster_id)
-            self._bus.publish("k8s.stale", {"cluster_id": cluster_id, "error": error})
+            payload: dict = {"cluster_id": cluster_id, "error": error}
+            if name:
+                payload["cluster"] = name
+            self._bus.publish("k8s.stale", payload)

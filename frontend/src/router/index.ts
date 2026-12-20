@@ -47,6 +47,11 @@ const router = createRouter({
       component: () => import("@/views/EventsView.vue"),
     },
     {
+      path: "/inbox/:id?",
+      name: "inbox",
+      component: () => import("@/views/InboxView.vue"),
+    },
+    {
       path: "/updates",
       name: "updates",
       component: () => import("@/views/UpdatesView.vue"),

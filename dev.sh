@@ -24,7 +24,7 @@ trap 'trap - INT TERM EXIT; kill 0' INT TERM EXIT
     # The Tailnet section reads this canned document instead of the admin API.
     export BIFROST_TAILNET_FIXTURE="$(pwd)/scripts/tailnet_fixture.json"
   fi
-  BIFROST_DATA_DIR="$(pwd)/../data" exec uv run uvicorn app.asgi:app \
+  BIFROST_DEV=1 BIFROST_DATA_DIR="$(pwd)/../data" exec uv run uvicorn app.asgi:app \
     --reload --port "${BIFROST_DEV_HUB_PORT:-8000}"
 ) &
 

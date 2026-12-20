@@ -43,6 +43,10 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
   CMD ["/app/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
 
 ENV PATH="/app/.venv/bin:$PATH"
+# The release passes the tag name (v0.35.0); the hub strips the "v". Last in
+# the file so a version bump never invalidates the layers above.
+ARG VERSION=dev
+ENV BIFROST_VERSION=$VERSION
 # uvicorn must not be PID 1: git leaves orphans behind (the ssh wrapper of a
 # failed fetch, the auto-maintenance it detaches after a good one), they are
 # reparented to PID 1, and uvicorn never reaps them. tini does, and forwards

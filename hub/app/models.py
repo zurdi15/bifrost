@@ -247,6 +247,9 @@ class K8sArgoApp(Base):
     revision: Mapped[str | None]  # commit the live state was synced from
     operation_json: Mapped[str | None]  # trimmed status.operationState
     conditions_json: Mapped[str | None]
+    # [{kind, namespace, name}] of its Deployments/StatefulSets/DaemonSets —
+    # what a deploy diffs images over (docs/notifications.md, F16).
+    resources_json: Mapped[str | None]
     updated_at: Mapped[int] = mapped_column(default=now_ts)
 
 
@@ -347,11 +350,14 @@ class AlertRule(Base):
     # Event topic to match ('node.status', 'k8s.cronjob.run', … or '*').
     kind: Mapped[str] = mapped_column(default="*")
     min_severity: Mapped[str] = mapped_column(default="warning")  # info | warning
-    notifier: Mapped[str]  # 'ntfy' | 'webhook'
-    target: Mapped[str]  # ntfy topic URL / webhook URL
+    notifier: Mapped[str]  # 'inbox' | 'ntfy' | 'webhook' | 'telegram'
+    target: Mapped[str]  # ntfy topic URL / webhook URL / chat id; '' for inbox
     cooldown_s: Mapped[int] = mapped_column(default=300)
     enabled: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[int] = mapped_column(default=now_ts)
+    # {"cronjob": "backup"}: every key must equal the event's value; a list
+    # value means any-of. NULL → no extra condition.
+    match_json: Mapped[str | None]
 
 
 class DbEvent(Base):
@@ -436,3 +442,73 @@ class Action(Base):
     result_json: Mapped[str | None]
     error: Mapped[str | None]
     log: Mapped[str | None]
+
+
+class Notification(Base):
+    """One row of the inbox (docs/notifications.md): rendered once, delivered
+    by any number of channels, remembered here whoever produced it."""
+
+    __tablename__ = "notifications"
+    __table_args__ = (
+        Index("ix_notifications_ts", "ts"),
+        Index("ix_notifications_tag", "tag"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ts: Mapped[int] = mapped_column(default=now_ts)
+    source: Mapped[str]  # rule | producer | test
+    topic: Mapped[str]
+    event_seq: Mapped[int | None]
+    status: Mapped[str]  # ok | fail | warn | info | ask
+    category: Mapped[str]  # system | deploy | agent | action
+    title: Mapped[str]
+    body: Mapped[str] = mapped_column(default="")
+    project: Mapped[str | None]
+    host: Mapped[str | None]
+    url: Mapped[str | None]
+    tag: Mapped[str | None]
+    # Hub-generated only: [{id, label, kind, target, params, destructive}].
+    actions_json: Mapped[str] = mapped_column(default="[]")
+    data_json: Mapped[str] = mapped_column(default="{}")
+    producer_id: Mapped[int | None]
+    source_name: Mapped[str | None]
+    read_at: Mapped[int | None]
+    archived_at: Mapped[int | None]
+
+
+class NotificationDelivery(Base):
+    """The outbox: one row per (notification, channel, target), worked by the
+    DeliveryWorker with retries and backoff."""
+
+    __tablename__ = "notification_deliveries"
+    __table_args__ = (
+        UniqueConstraint("notification_id", "channel", "target"),
+        Index("ix_deliveries_due", "status", "next_attempt_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    notification_id: Mapped[int] = mapped_column(ForeignKey("notifications.id", ondelete="CASCADE"))
+    rule_id: Mapped[int | None] = mapped_column(ForeignKey("alert_rules.id", ondelete="SET NULL"))
+    channel: Mapped[str]  # push | telegram | ntfy | webhook
+    target: Mapped[str]
+    status: Mapped[str] = mapped_column(default="pending")  # pending|sent|failed|gone|skipped
+    attempts: Mapped[int] = mapped_column(default=0)
+    next_attempt_at: Mapped[int] = mapped_column(default=now_ts)
+    last_error: Mapped[str | None]
+    created_at: Mapped[int] = mapped_column(default=now_ts)
+    sent_at: Mapped[int | None]
+
+
+class ContainerImage(Base):
+    """Last image seen per container *name* on a node: what a recreate is
+    compared against. Never deleted when the container goes away."""
+
+    __tablename__ = "container_images"
+
+    node_id: Mapped[int] = mapped_column(
+        ForeignKey("nodes.id", ondelete="CASCADE"), primary_key=True
+    )
+    name: Mapped[str] = mapped_column(primary_key=True)
+    image: Mapped[str]
+    image_digest: Mapped[str | None]
+    updated_at: Mapped[int] = mapped_column(default=now_ts)

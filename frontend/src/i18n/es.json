@@ -111,7 +111,8 @@
     "edit": "editar layout",
     "language": "idioma",
     "events": "Eventos",
-    "updates": "Actualizaciones"
+    "updates": "Actualizaciones",
+    "inbox": "Avisos"
   },
   "tailnet": {
     "title": "Red",
@@ -246,7 +247,12 @@
     "enable": "activar",
     "disable": "desactivar",
     "testOk": "notificación de prueba enviada ✓",
-    "testFail": "fallo de entrega"
+    "testFail": "fallo de entrega",
+    "anyKind": "* — todo",
+    "inboxOnly": "solo bandeja",
+    "match": "condición",
+    "matchPlaceholder": "condición: cronjob=backup, status=offline|degraded",
+    "addFail": "No se pudo crear la regla"
   },
   "gateway": {
     "title": "Gateway",
@@ -748,5 +754,39 @@
     "confirm": "{action}: escribe {name} para confirmar.",
     "rebootLabel": "reiniciar {name}",
     "shutdownLabel": "apagar {name}"
+  },
+  "inbox": {
+    "title": "Avisos",
+    "filter": "filtrar avisos",
+    "filters": {
+      "all": "Todo",
+      "alerts": "Alertas",
+      "deploys": "Despliegues",
+      "agents": "Agentes"
+    },
+    "unreadOnly": "sin leer",
+    "unread": "sin leer",
+    "markAllRead": "Marcar todo leído",
+    "empty": "Sin avisos. Las reglas de Alertas deciden qué llega aquí.",
+    "emptyUnread": "Todo leído.",
+    "open": "Abrir",
+    "archive": "Archivar",
+    "more": "Cargar más",
+    "confirm": "¿{action}? Pulsa otra vez",
+    "status": {
+      "ok": "correcto",
+      "fail": "fallo",
+      "warn": "aviso",
+      "info": "información",
+      "ask": "pregunta"
+    },
+    "delivery": {
+      "pending": "pendiente",
+      "sending": "enviando",
+      "sent": "enviado",
+      "failed": "fallido",
+      "gone": "caducado",
+      "skipped": "omitido"
+    }
   }
 }

@@ -7,47 +7,18 @@ from sqlalchemy import select
 from app.bus import EventBus
 from app.db import session_scope
 from app.models import DbEvent, Node
+from app.notify import catalog
 
 logger = logging.getLogger("bifrost.events")
 
-# Topics worth keeping in the timeline. Live metric frames are never persisted
-# here — they go to metrics.db.
-PERSISTED_TOPICS = {
-    "node.status": "info",
-    "node.deleted": "info",
-    "container.event": "info",
-    "k8s.cronjob.run": "info",
-    "disk.updated": "info",
-    "endpoint.status": "info",
-    "k8s.cluster.discovered": "info",
-    "tailnet.device.online": "info",
-    "tailnet.device.offline": "info",
-    "action.started": "info",
-    "action.finished": "info",
-    "action.failed": "warning",
-    "gitops.commit": "info",
-    "backup.overdue": "warning",
-    "backup.recovered": "info",
-    "gitops.clone.dirty": "warning",
-    "gitops.clone.behind": "warning",
-    "gitops.clone.clean": "info",
-}
+# Topics worth keeping in the timeline, and their severity, come from the
+# notification catalogue (docs/notifications.md). Live metric frames are never
+# persisted here — they go to metrics.db.
+PERSISTED_TOPICS = catalog.PERSISTED_TOPICS
 
 
 def _severity(topic: str, data: dict) -> str:
-    if topic == "node.status" and data.get("status") in ("offline", "degraded"):
-        return "warning"
-    if topic == "k8s.cronjob.run" and not data.get("succeeded"):
-        return "warning"
-    if topic == "endpoint.status" and (not data.get("ok", True) or data.get("kind") == "cert"):
-        return "warning"
-    if topic == "disk.updated" and any(
-        d.get("smart_status") == "failed" for d in data.get("disks", [])
-    ):
-        return "warning"
-    if topic == "tailnet.device.offline":
-        return "warning"
-    return PERSISTED_TOPICS.get(topic, "info")
+    return catalog.severity(topic, data)
 
 
 def _record_sync(topic: str, data: dict, ts: int) -> None:
@@ -68,9 +39,9 @@ def _record_sync(topic: str, data: dict, ts: int) -> None:
         )
 
 
-async def events_recorder(bus: EventBus) -> None:
+async def events_recorder(bus: EventBus, queue: asyncio.Queue | None = None) -> None:
     """EventBus subscriber persisting the timeline. Runs for the app's lifetime."""
-    queue = bus.subscribe()
+    queue = queue or bus.subscribe()
     try:
         while True:
             event = await queue.get()

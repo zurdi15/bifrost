@@ -174,14 +174,13 @@ def test_overdue_transitions_publish_events(client, monkeypatch):
     recovered = wait_for(lambda: events("backup.recovered") or None)
     assert recovered[0]["payload"]["target"] == target
 
-    # Alert rendering knows both.
-    from app.alerts.engine import render_message
-    from app.bus import Event
+    # The notification catalogue knows both.
+    from app.notify.render import render
 
-    title, body = render_message(Event(topic="backup.overdue", data=overdue[0]["payload"]))
-    assert "OVERDUE" in title and "24h" in body
-    title, _ = render_message(Event(topic="backup.recovered", data={"name": "volume-backup"}))
-    assert "back on schedule" in title
+    rendered = render("backup.overdue", overdue[0]["payload"], "en")
+    assert rendered.status == "warn" and "overdue" in rendered.title and "24 h" in rendered.body
+    rendered = render("backup.recovered", {"name": "volume-backup"}, "en")
+    assert "back on schedule" in rendered.title
 
     # Config is validated like every widget type.
     assert (

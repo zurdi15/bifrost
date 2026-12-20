@@ -1,209 +1,157 @@
-"""Alerting: an EventBus subscriber, exactly as the architecture promised —
-nothing upstream changes, rules just consume the same events the UI sees.
+"""Rules engine (docs/notifications.md, F16): an EventBus subscriber that
+turns catalogued events into inbox rows and queues their deliveries.
 
-Rules match by event topic (or '*') and minimum severity; per-(rule, subject)
-cooldowns keep a flapping node from flooding the notifier.
+Rules match by topic ('*', exact, or 'prefix.*'), minimum severity and an
+optional `match` object; per-(rule, topic, variant, subject) cooldowns keep a
+flapping node from flooding — and a recovery is never muted by the cooldown
+of the failure it ends. Sending is the DeliveryWorker's job, never this one's.
 """
 
 import asyncio
 import json
 import logging
 import time
+from collections.abc import Callable
 
-import httpx
 from sqlalchemy import select
 
 from app.bus import Event, EventBus
-from app.config import settings
 from app.db import session_scope
-from app.events import _severity
-from app.models import AlertRule
+from app.models import AlertRule, NotificationDelivery
+from app.notify import catalog, inbox
+from app.notify.enrich import enrich
+from app.notify.render import render
 
 logger = logging.getLogger("bifrost.alerts")
 
-SEVERITY_RANK = {"info": 0, "warning": 1}
-
-# Live metric frames never alert.
-IGNORED_TOPICS = {"metrics.live"}
-
-# Injectable for tests.
-transport: httpx.AsyncBaseTransport | None = None
+SEVERITY_RANK = catalog.SEVERITY_RANK
 
 
-def render_message(event: Event) -> tuple[str, str]:
-    """(title, body) in plain human language per topic."""
-    data = event.data
-    if event.topic == "node.status":
-        status = data.get("status", "?")
-        who = data.get("name") or data.get("uuid", "?")[:8]
-        return (f"Node {who} is {status.upper()}", f"status → {status}")
-    if event.topic == "node.deleted":
-        who = data.get("name") or data.get("uuid", "?")[:8]
-        return (f"Node {who} removed", "deleted from the hub")
-    if event.topic == "k8s.cronjob.run":
-        name = data.get("cronjob", "?")
-        if data.get("succeeded"):
-            return (f"CronJob {name} ok", f"finished in {data.get('duration_s')}s")
-        return (
-            f"CronJob {name} FAILED",
-            data.get("failure_reason") or "no reason reported",
-        )
-    if event.topic == "disk.updated":
-        failed = [d["serial"] for d in data.get("disks", []) if d.get("smart_status") == "failed"]
-        if failed:
-            return ("Disk SMART FAILURE", f"disks: {', '.join(failed)}")
-        return ("Disks updated", "")
-    if event.topic == "container.event":
-        return (
-            f"Container {data.get('name', '?')}: {data.get('action', '?')}",
-            data.get("image") or "",
-        )
-    if event.topic == "endpoint.status":
-        if data.get("kind") == "cert":
-            return (
-                f"Certificate for {data.get('host')} expires in {data.get('cert_days')}d",
-                "renewal is due",
-            )
-        ok = data.get("ok")
-        if "host" in data:
-            status = data.get("status")
-            return (
-                f"Service {data.get('host')} is {'UP' if ok else 'DOWN'}",
-                f"HTTP {status}" if status else "unreachable through the gateway",
-            )
-        return (f"Endpoint {'up' if ok else 'DOWN'}", data.get("uuid", ""))
-    if event.topic == "image.update":
-        return (
-            f"Update available: {data.get('image')}",
-            f"latest {data.get('latest')}",
-        )
-    if event.topic == "gitops.commit":
-        return (f"GitOps commit: {data.get('message', '?')}", data.get("sha", "")[:7])
-    if event.topic.startswith("gitops.clone."):
-        node = data.get("node_name", "?")
-        where = f"{node}:{data.get('working_dir', '?')}"
-        if event.topic.endswith(".dirty"):
-            return (
-                f"Clone on {node} has local changes",
-                f"{where} — {data.get('changes', 0)} file(s) not in Git",
-            )
-        if event.topic.endswith(".behind"):
-            return (
-                f"Clone on {node} is behind",
-                f"{where} — {data.get('behind', '?')} commit(s) not pulled",
-            )
-        return (f"Clone on {node} is clean again", where)
-    if event.topic.startswith("action."):
-        label = data.get("label") or data.get("kind", "?")
-        if event.topic == "action.started":
-            return (f"Action started: {label}", data.get("target", ""))
-        if event.topic == "action.finished":
-            duration = data.get("duration_s")
-            return (f"Action done: {label}", f"in {duration}s" if duration is not None else "")
-        return (f"Action FAILED: {label}", data.get("error") or "no error reported")
-    if event.topic == "backup.overdue":
-        return (
-            f"Backup {data.get('name', '?')} OVERDUE",
-            f"no successful run in {data.get('expect_every_h')}h",
-        )
-    if event.topic == "backup.recovered":
-        return (f"Backup {data.get('name', '?')} back on schedule", "")
-    if event.topic.startswith("tailnet.device."):
-        online = event.topic.endswith(".online")
-        return (
-            f"Tailnet peer {data.get('subject', '?')} is {'ONLINE' if online else 'OFFLINE'}",
-            "back on the tailnet" if online else "stopped responding to the coordination server",
-        )
-    return (event.topic, json.dumps(data)[:300])
+def match_ok(match: dict | None, data: dict) -> bool:
+    """Every key must equal the event's value; a list value means any-of."""
+    if not match:
+        return True
+    for key, expected in match.items():
+        value = data.get(key)
+        if isinstance(expected, list):
+            if value not in expected:
+                return False
+        elif value != expected:
+            return False
+    return True
 
 
-async def send_notification(rule: AlertRule, event: Event) -> None:
-    title, body = render_message(event)
-    severity = _severity(event.topic, event.data)
-    async with httpx.AsyncClient(timeout=10, transport=transport) as client:
-        if rule.notifier == "ntfy":
-            response = await client.post(
-                rule.target,
-                content=body or title,
-                headers={
-                    "Title": title,
-                    "Priority": "high" if severity == "warning" else "default",
-                    "Tags": "warning" if severity == "warning" else "information_source",
-                },
-            )
-        elif rule.notifier == "telegram":
-            # rule.target is the chat id; the bot token is hub-level config.
-            token = settings.telegram_bot_token
-            if not token:
-                raise RuntimeError("BIFROST_TELEGRAM_BOT_TOKEN is not set")
-            response = await client.post(
-                f"https://api.telegram.org/bot{token}/sendMessage",
-                json={"chat_id": rule.target, "text": f"{title}\n{body}".strip()},
-            )
-        else:  # webhook
-            response = await client.post(
-                rule.target,
-                json={
-                    "topic": event.topic,
-                    "severity": severity,
-                    "ts": event.ts,
-                    "title": title,
-                    "body": body,
-                    "data": event.data,
-                },
-            )
-        response.raise_for_status()
-
-
-def _subject(event: Event) -> str:
-    return str(event.data.get("uuid") or event.data.get("cronjob") or event.data.get("name") or "")
+def _legacy_subject(data: dict) -> str:
+    return str(data.get("uuid") or data.get("cronjob") or data.get("name") or "")
 
 
 class AlertEngine:
-    def __init__(self) -> None:
+    def __init__(self, bus: EventBus | None = None, kick: Callable[[], None] | None = None) -> None:
+        self._bus = bus
+        self._kick = kick
         # None-sentinel matters: time.monotonic() is seconds since boot on
-        # Linux, so a freshly booted host has small values and a 0.0 sentinel
-        # would read as "sent moments ago", muting every alert for the first
-        # cooldown window after boot.
-        self._last_sent: dict[tuple[int, str, str], float | None] = {}
+        # Linux, so a freshly booted host has small values and a 0.0
+        # sentinel would read as "sent moments ago", muting every alert for
+        # the first cooldown window after boot.
+        self._last_sent: dict[tuple, float | None] = {}
 
-    def matching_rules(self, event: Event) -> list[AlertRule]:
-        severity = _severity(event.topic, event.data)
+    def matching_rules(self, topic: str, data: dict) -> list[AlertRule]:
+        severity = catalog.severity(topic, data)
         with session_scope() as session:
-            rules = session.scalars(select(AlertRule).where(AlertRule.enabled.is_(True))).all()
+            rules = session.scalars(
+                select(AlertRule).where(AlertRule.enabled.is_(True)).order_by(AlertRule.id)
+            ).all()
             matched = []
             for rule in rules:
-                if rule.kind not in ("*", event.topic):
+                if not catalog.kind_matches(rule.kind, topic):
                     continue
                 if SEVERITY_RANK[severity] < SEVERITY_RANK.get(rule.min_severity, 1):
+                    continue
+                try:
+                    match = json.loads(rule.match_json) if rule.match_json else None
+                except ValueError:
+                    match = None
+                if not match_ok(match, data):
                     continue
                 matched.append(rule)
             session.expunge_all()
         return matched
 
-    def cooled_down(self, rule: AlertRule, event: Event) -> bool:
-        key = (rule.id, event.topic, _subject(event))
+    def cooled_down(self, rule: AlertRule, topic: str, data: dict) -> bool:
+        spec = catalog.get(topic)
+        variant = spec.variant(data) if spec else None
+        subject = (spec.tag(data) if spec else None) or _legacy_subject(data)
+        key = (rule.id, topic, variant, subject)
         last = self._last_sent.get(key)
         if last is not None and time.monotonic() - last < rule.cooldown_s:
             return False
         self._last_sent[key] = time.monotonic()
         return True
 
-    async def handle(self, event: Event) -> None:
-        if event.topic in IGNORED_TOPICS:
-            return
-        for rule in self.matching_rules(event):
-            if not self.cooled_down(rule, event):
-                continue
-            try:
-                await send_notification(rule, event)
-            except Exception as exc:
-                logger.warning("notification via %s failed: %s", rule.notifier, exc)
+    def _record(self, event: Event, rules: list[AlertRule]) -> tuple[dict, int] | None:
+        spec = catalog.get(event.topic)
+        with session_scope() as session:
+            data = enrich(session, event.topic, event.data)
+            rendered = render(event.topic, data)
+            if rendered is None or spec is None:
+                return None
+            row = inbox.create(
+                session, rendered, source="rule", data=data, ts=event.ts, event_seq=event.seq
+            )
+            queued: set[tuple[str, str]] = set()
+            if spec.deliver:
+                now = int(time.time())
+                for rule in rules:
+                    if rule.notifier == "inbox":
+                        continue
+                    key = (rule.notifier, rule.target)
+                    if key in queued:
+                        continue  # two rules, one channel+target → one delivery
+                    queued.add(key)
+                    session.add(
+                        NotificationDelivery(
+                            notification_id=row.id,
+                            rule_id=rule.id,
+                            channel=rule.notifier,
+                            target=rule.target,
+                            status="pending",
+                            next_attempt_at=now,
+                            created_at=now,
+                        )
+                    )
+            return inbox.summary_of(row), len(queued)
+
+    async def handle(self, event: Event) -> int | None:
+        """Returns the notification id when one was created."""
+        spec = catalog.get(event.topic)
+        if spec is None or spec.variant(event.data) is None:
+            return None  # not in the catalogue, or nothing worth saying
+        if event.data.get("stale"):
+            return None  # persisted in the timeline, never delivered
+        rules = await asyncio.to_thread(self.matching_rules, event.topic, event.data)
+        rules = [r for r in rules if self.cooled_down(r, event.topic, event.data)]
+        if not rules:
+            return None
+        result = await asyncio.to_thread(self._record, event, rules)
+        if result is None:
+            return None
+        summary, queued = result
+        if self._bus is not None:
+            self._bus.publish("notify.created", summary)
+        if queued and self._kick is not None:
+            self._kick()
+        return summary["id"]
 
 
-async def alerts_engine(bus: EventBus) -> None:
-    engine = AlertEngine()
-    queue = bus.subscribe()
+async def alerts_engine(
+    bus: EventBus,
+    kick: Callable[[], None] | None = None,
+    queue: asyncio.Queue[Event] | None = None,
+) -> None:
+    """Pass a queue subscribed beforehand to see events published before
+    this task first runs (the lifespan does, for hub.upgraded)."""
+    engine = AlertEngine(bus, kick)
+    queue = queue or bus.subscribe()
     try:
         while True:
             event = await queue.get()

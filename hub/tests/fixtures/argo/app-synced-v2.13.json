@@ -1,0 +1,39 @@
+{
+  "apiVersion": "argoproj.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {"name": "berserk", "namespace": "argocd"},
+  "spec": {
+    "destination": {"namespace": "apps", "server": "https://kubernetes.default.svc"},
+    "project": "default",
+    "source": {"path": "k8s/apps/berserk", "repoURL": "https://git.example/gitops.git", "targetRevision": "HEAD"},
+    "syncPolicy": {"automated": {"prune": true, "selfHeal": true}}
+  },
+  "status": {
+    "health": {"status": "Healthy", "lastTransitionTime": "2026-12-20T10:01:10Z"},
+    "sync": {"status": "Synced", "revision": "e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3",
+             "comparedTo": {"source": {"path": "k8s/apps/berserk"}}},
+    "operationState": {
+      "operation": {"initiatedBy": {"automated": true}, "retry": {"limit": 5},
+                    "sync": {"revision": "e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3", "prune": true}},
+      "phase": "Succeeded",
+      "message": "successfully synced (all tasks run)",
+      "startedAt": "2026-12-20T10:00:28Z",
+      "finishedAt": "2026-12-20T10:00:31Z",
+      "syncResult": {"revision": "e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3",
+                     "resources": [{"group": "apps", "kind": "Deployment", "name": "berserk", "namespace": "apps",
+                                    "status": "Synced", "message": "deployment.apps/berserk configured"}]}
+    },
+    "resources": [
+      {"kind": "Service", "name": "berserk", "namespace": "apps", "status": "Synced", "version": "v1",
+       "health": {"status": "Healthy"}},
+      {"group": "apps", "kind": "Deployment", "name": "berserk", "namespace": "apps", "status": "Synced",
+       "version": "v1", "health": {"status": "Healthy"}},
+      {"group": "networking.k8s.io", "kind": "Ingress", "name": "berserk", "namespace": "apps",
+       "status": "Synced", "version": "v1", "health": {"status": "Healthy"}},
+      {"group": "batch", "kind": "CronJob", "name": "berserk-cleanup", "namespace": "apps",
+       "status": "Synced", "version": "v1"}
+    ],
+    "reconciledAt": "2026-12-20T10:01:12Z",
+    "sourceType": "Kustomize"
+  }
+}

@@ -6,6 +6,7 @@ import type { ConnectionState, ContainerInfo, DiskInfo, FsMount, NodeInfo, WsEve
 import { UiSocket } from '@/api/ws';
 import { useControlStore } from '@/stores/control';
 import { useMetricsStore } from '@/stores/metrics';
+import { useNotificationsStore } from '@/stores/notifications';
 
 /** Bus events kept for the timeline view; live metric frames never qualify. */
 const FEED_SIZE = 300;
@@ -40,6 +41,7 @@ export const useLiveStore = defineStore('live', () => {
 
   const metrics = useMetricsStore();
   const control = useControlStore();
+  const notifications = useNotificationsStore();
 
   const nodeList = computed(() =>
     [...nodes.values()].sort((a, b) => a.created_at - b.created_at),
@@ -122,13 +124,16 @@ export const useLiveStore = defineStore('live', () => {
     // messages across a reconnect: state may be stale → full re-snapshot.
     if (lastSeq.value > 0 && event.seq > lastSeq.value + 1) {
       requestSnapshot();
+      notifications.onGap();
     }
     lastSeq.value = Math.max(lastSeq.value, event.seq);
     if (event.topic !== 'metrics.live') {
       feed.value = [event, ...feed.value].slice(0, FEED_SIZE);
     }
 
-    if (event.topic.startsWith('action.')) {
+    if (event.topic.startsWith('notify.')) {
+      notifications.applyEvent(event.topic, event.data);
+    } else if (event.topic.startsWith('action.')) {
       control.applyEvent(event.topic, event.data);
       if (event.topic !== 'action.started' && event.data.kind === 'gitops.update') {
         updatesVersion.value += 1;

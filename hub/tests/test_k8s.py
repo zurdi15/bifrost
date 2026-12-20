@@ -572,7 +572,7 @@ def test_sync_loop_survives_a_cycle_that_raises(client, monkeypatch):
     cluster_id = _seed_cluster_with_workload(None)
     calls = {"n": 0}
 
-    async def flaky(cid, cli, bus):  # noqa: ANN001
+    async def flaky(cid, cli, bus, trackers=None):  # noqa: ANN001
         calls["n"] += 1
         if calls["n"] <= 2:
             raise RuntimeError("boom")  # the sync itself failed

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatBytes, formatDelta, formatUptime } from './format';
+import { formatBytes, formatDelta, formatRelative, formatUptime } from './format';
 
 describe('formatBytes', () => {
   it('formats across units', () => {
@@ -46,5 +46,14 @@ describe('formatDelta', () => {
   it('handles invalid input', () => {
     expect(formatDelta(-5)).toBe('—');
     expect(formatDelta(NaN)).toBe('—');
+  });
+});
+
+describe('formatRelative', () => {
+  it('picks a coarse unit', () => {
+    expect(formatRelative(1000, 1010, 'en')).toBe('now');
+    expect(formatRelative(1000, 1000 + 5 * 60, 'en')).toBe('5 min. ago');
+    expect(formatRelative(1000, 1000 + 3 * 3600, 'en')).toBe('3 hr. ago');
+    expect(formatRelative(1000, 1000 + 86_400, 'en')).toBe('yesterday');
   });
 });

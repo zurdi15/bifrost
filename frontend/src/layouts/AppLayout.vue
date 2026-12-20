@@ -6,6 +6,7 @@ import {
   mdiBellOutline,
   mdiCalendarClock,
   mdiHarddisk,
+  mdiInboxOutline,
   mdiPackageVariantClosed,
   mdiPencilOutline,
   mdiRadar,
@@ -23,6 +24,7 @@ import { LOCALES, persistLocale } from '@/i18n';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import { useLayoutStore } from '@/stores/layout';
 import { useLiveStore } from '@/stores/live';
+import { useNotificationsStore } from '@/stores/notifications';
 import { useUiStore } from '@/stores/ui';
 import { useUpdatesStore } from '@/stores/updates';
 import { formatClock } from '@/utils/format';
@@ -43,9 +45,11 @@ const route = useRoute();
 // Saved drag orders are needed by every view — load once here; so is the
 // registry's verdict, which the nav wears as a badge.
 const updates = useUpdatesStore();
+const notifications = useNotificationsStore();
 onMounted(() => {
   void useLayoutStore().load();
   void updates.load();
+  void notifications.refreshUnread();
 });
 
 const NAV = [
@@ -55,14 +59,18 @@ const NAV = [
   { to: '/jobs', key: 'nav.jobs', icon: mdiCalendarClock, exact: false },
   { to: '/gateway', key: 'nav.gateway', icon: mdiRouterNetwork, exact: false },
   { to: '/network', key: 'nav.tailnet', icon: mdiRadar, exact: false },
+  { to: '/inbox', key: 'nav.inbox', icon: mdiInboxOutline, exact: false, badge: 'inbox' },
   { to: '/events', key: 'nav.events', icon: mdiTimelineClockOutline, exact: false },
-  { to: '/updates', key: 'nav.updates', icon: mdiPackageVariantClosed, exact: false, badge: true },
+  { to: '/updates', key: 'nav.updates', icon: mdiPackageVariantClosed, exact: false, badge: 'updates' },
   { to: '/settings', key: 'nav.settings', icon: mdiBellOutline, exact: false },
 ];
 
-// The one nav item with a number on it: services with an update waiting.
-const badgeFor = (item: (typeof NAV)[number]): number =>
-  'badge' in item && item.badge ? updates.count : 0;
+// Numbers on nav items: unread notifications, services with an update waiting.
+const badgeFor = (item: (typeof NAV)[number]): number => {
+  if (!('badge' in item)) return 0;
+  if (item.badge === 'inbox') return notifications.unread;
+  return item.badge === 'updates' ? updates.count : 0;
+};
 
 // Drives the sliding pill in both navs (items are fixed-width).
 const activeIndex = computed(() => {
@@ -245,7 +253,7 @@ const hubDown = computed(() => live.connection !== 'live');
 .nav-link.active {
   color: var(--bf-brand);
 }
-/* Updates waiting: a small count riding the icon's shoulder. */
+/* Unread notifications / updates waiting: a small count on the icon's shoulder. */
 .badge {
   position: absolute;
   top: 0.15rem;

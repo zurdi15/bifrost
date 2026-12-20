@@ -43,3 +43,14 @@ export function formatClock(ts: number): string {
     second: '2-digit',
   });
 }
+
+/** "hace 5 min" / "5 min ago" — coarse, for lists that refresh each minute. */
+export function formatRelative(ts: number, now: number, locale: string): string {
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'short' });
+  const delta = Math.round(ts - now);
+  const abs = Math.abs(delta);
+  if (abs < 45) return rtf.format(0, 'second');
+  if (abs < 3600) return rtf.format(Math.round(delta / 60), 'minute');
+  if (abs < 86_400) return rtf.format(Math.round(delta / 3600), 'hour');
+  return rtf.format(Math.round(delta / 86_400), 'day');
+}

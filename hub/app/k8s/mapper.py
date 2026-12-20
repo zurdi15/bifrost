@@ -46,6 +46,7 @@ def map_argo_app(obj: dict) -> dict:
     """An argoproj.io Application → k8s_argo_apps row. `path` is the link to
     the kustomize folder; multi-source apps keep their first path."""
     from app.k8s.argo import trim_operation
+    from app.k8s.deploys import trim_resources
 
     meta = obj.get("metadata", {})
     spec = obj.get("spec", {})
@@ -62,6 +63,7 @@ def map_argo_app(obj: dict) -> dict:
         "revision": status.get("sync", {}).get("revision"),
         "operation_json": json.dumps(trim_operation(status.get("operationState"))),
         "conditions_json": json.dumps(status.get("conditions") or []),
+        "resources_json": json.dumps(trim_resources(status)),
     }
 
 

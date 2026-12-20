@@ -52,6 +52,8 @@ document disagree, fix one of them in the same change.
 | N8 | The app lives in this repo (`mobile/`): Capacitor + Vue 3 + Audhumla with its `bifrost` theme, SPA bundled in the APK (no `server.url`): it must open and show its cached inbox when the hub does not answer. The hub URL comes from the user, never from the build. |
 | N9 | Write actions in the app need a biometric (or device credential) prompt; destructive ones also need an explicit confirmation. Notification buttons open the app on that action — they never write in the background. |
 | N10 | Telegram stays a channel (generic notifier) for as long as a deployment wants it; nothing in the app depends on it. Remote package upgrades (`apt upgrade`) are out of scope. |
+| N11 | Rules decide what reaches the inbox, and the hub ships with useful ones: the F16 migration seeds three editable `inbox` rules (`*` at warning, `deploy.*` at info, `hub.upgraded` at info). A rule `kind` is `*`, an exact topic or a prefix wildcard (`deploy.*`, `k8s.workload.*`). |
+| N12 | Alert rules are writes: in `oidc` mode creating, editing, deleting or testing one needs an actor with `operate` (a webhook rule can ship every event anywhere). In `off` and `open` modes they stay open, as today. |
 
 ## Architecture
 
@@ -161,7 +163,8 @@ container_images                               -- last image seen per container 
   PRIMARY KEY (node_id, name)
 
 alert_rules      + match_json TEXT NULL        -- {"cronjob": "backup"}: every key must equal the event's value; a list means any-of
-k8s_argo_apps    + resources_json TEXT NULL    -- trimmed status.resources: [{kind, namespace, name}] for Deployment/StatefulSet/DaemonSet/CronJob
+k8s_argo_apps    + resources_json TEXT NULL    -- trimmed status.resources: [{kind, namespace, name}] for Deployment/StatefulSet/DaemonSet
+                                               -- (CronJobs keep no images in the inventory, so they cannot be diffed)
 ```
 
 The hub version is kept in the existing `settings` table under `hub_version`.
@@ -171,8 +174,14 @@ The hub version is kept in the existing `settings` table under `hub_version`.
 `app/notify/catalog.py` holds a `TopicSpec` per topic. `render.py` turns `(topic, data)`
 into text with `messages/es.py` or `messages/en.py`. The table is the contract for Spanish;
 English mirrors it. Placeholders come from the event payload; `{rev7}` is the first 7 chars of
-a revision, `{hh:mm}` local time (`TZ` of the container). Lines whose placeholders are all
-missing are dropped, never printed with `None`.
+a revision, `{hh:mm}` local time (`TZ` of the container). A line with any `{field}` missing
+is dropped, never printed with `None`; `[[…]]` marks an optional segment inside a line, dropped
+on its own when its fields are missing (`{distro}[[ en {node}]].`).
+
+Payloads are what the publishers send, **enriched** by the engine before rendering
+(`notify/enrich.py`, one DB read per event): `name` / `node` / `last_seen` from the node of
+`uuid`, `cluster` from `cluster_id`. `render()` itself stays pure. Publishers that already know
+a field still send it (`node.status` online now carries `name`, `k8s.stale` the cluster name).
 
 | Topic (condition) | Status | Category | Title (es) | Body (es) | Tag | Hub actions |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -180,15 +189,17 @@ missing are dropped, never printed with `None`.
 | `node.status` degraded | warn | system | `{node} degradado` | `Faltan latidos del agente; si sigue así pasará a sin conexión.` | `node:{uuid}` | — |
 | `node.status` online | ok | system | `{node} de vuelta` | `El agente vuelve a informar.` | `node:{uuid}` | — |
 | `node.deleted` | info | system | `{node} eliminado del hub` | | | — |
+| `k8s.cluster.discovered` | info | system | `Clúster detectado en {node}` | `{distro} · {api_url}` | | — |
 | `k8s.stale` | fail | system | `Clúster {cluster} sin respuesta` | `{error}. Sus tarjetas quedan en gris hasta que vuelva.` | `cluster:{id}` | — |
 | `k8s.recovered` *(new)* | ok | system | `Clúster {cluster} responde de nuevo` | | `cluster:{id}` | — |
 | `k8s.workload.failing` *(new)* | fail | system | `{workload} en {reason}` | `{namespace}/{workload} en {cluster}: {reason}, {restarts} reinicios.\nImagen {image}.` | `workload:{card_id}` | `restart` → `k8s.restart` |
 | `k8s.workload.recovered` *(new)* | ok | system | `{workload} recuperado` | `{namespace}/{workload} vuelve a estar listo.` | `workload:{card_id}` | — |
-| `k8s.cronjob.run` succeeded | ok | system | `{cronjob} terminado` | `Duración {duration}.` (+ `Tamaño {size} · {services} servicios · {failed} fallidos.` when the backups widget parsed the run) | `cronjob:{namespace}/{cronjob}` | — |
+| `k8s.cronjob.run` succeeded | ok | system | `{cronjob} terminado` | `Duración {duration}.` | `cronjob:{namespace}/{cronjob}` | — |
 | `k8s.cronjob.run` failed | fail | system | `{cronjob} ha fallado` | `{failure_reason}.\nDuración {duration}.` | `cronjob:{namespace}/{cronjob}` | `rerun` → `k8s.cronjob.run` |
 | `disk.updated` SMART failed | fail | system | `Disco {serial} con SMART en fallo` | `En {node}: {model}.` | `disk:{serial}` | — |
 | `endpoint.status` down | fail | system | `{host} caído` | `HTTP {status} a través del gateway.` / `Sin respuesta a través del gateway.` | `endpoint:{host}` | — |
 | `endpoint.status` up | ok | system | `{host} responde de nuevo` | | `endpoint:{host}` | — |
+| `endpoint.status` agentless down / up (payload has `uuid`, no `host`) | fail / ok | system | `{node} sin respuesta` / `{node} responde de nuevo` | `Ninguna comprobación contesta.` / `Latencia {latency_ms} ms.` | `node:{uuid}` | — |
 | `endpoint.status` cert | warn | system | `Certificado de {host} caduca en {cert_days} días` | `La renovación ya debería haber ocurrido.` | `cert:{host}` | — |
 | `image.update` | info | system | `Actualización disponible: {image}` | `Última versión: {latest}.` | `update:{image}` | — (url → `/updates`) |
 | `gitops.commit` | info | action | `Commit en GitOps: {message}` | `{sha7}` | | — |
@@ -228,6 +239,8 @@ Rules for the catalogue code:
 - Topics `metrics.live`, `notify.created`, `notify.read` and any other `notify.*` except
   `notify.external` never reach the rules engine (no loops). `notify.delivery_failed` and
   `device.push_gone` create inbox rows but never push deliveries.
+- ArgoCD's selfHeal starts sync operations too: each correction of drift surfaces as a
+  `deploy.synced` (info). Info rules see it; the seeded warning rule does not.
 - `events.PERSISTED_TOPICS` and `_severity` are derived from the catalogue. New topics
   persisted in the timeline: every `deploy.*` except `deploy.started`, `hub.upgraded`,
   `k8s.stale`, `k8s.recovered`, `k8s.workload.*`, `device.*`, `notify.delivery_failed`.
@@ -238,13 +251,16 @@ Rules for the catalogue code:
 `AlertEngine.handle(event)`:
 
 1. Skip ignored topics (above).
-2. `spec = catalog.get(topic)`; unknown topics still render with a generic fallback (title =
-   topic, body = compact JSON, 300 chars), as today.
-3. `matched` = enabled rules where `kind ∈ {'*', topic}`, `severity ≥ min_severity`,
+2. `spec = catalog.get(topic)`; a topic outside the catalogue (internal ones such as
+   `containers.updated`, `metrics.*`) never notifies, and neither does a catalogued topic
+   whose `variant_of` is `None` (e.g. `disk.updated` without a SMART failure). The old
+   generic fallback is gone: a `*` rule would otherwise flood the inbox.
+3. `matched` = enabled rules whose `kind` is `*`, the topic, or a `prefix.*` the topic starts
+   with, `severity ≥ min_severity`,
    `match_json` matches, and the per-(rule, topic, subject) cooldown has expired.
 4. If `event.data.get("stale")` is true (see deploys) or nothing matched → stop.
 5. One notification row: for `notify.external` reuse `data["notification_id"]`; otherwise
-   `render()` and insert (`source='rule'`).
+   enrich, `render()` and insert (`source='rule'`).
 6. One delivery per matched rule and target: `push` with target `*` expands to every device
    whose `push_state = 'ok'` (F19); `inbox` creates none (the rule only records the event);
    other notifiers use the rule's target. Inserts ignore the unique conflict.
@@ -255,7 +271,11 @@ API changes: `VALID_KINDS` disappears; `POST/PATCH /alert-rules` accept `kind �
 catalog topics`, `notifier ∈ {inbox, ntfy, webhook, telegram, push}` (`push` from F19;
 `inbox` takes no target and only records) and `match` (object). `GET /api/v1/alert-kinds` → `[{topic, severity_hint, label}]` for the UI.
 `POST /alert-rules/{id}/test` renders a fixed sample (`node.status` offline) through the
-rule's channel without creating a row, as today.
+rule's channel without creating a row, as today. An `inbox` rule answers `{sent: false}`
+(nothing to send); a `push` rule (F19) sends a `test` payload to its devices.
+
+The migration seeds the rules of N11 (`name` *Bandeja: avisos*, *Bandeja: despliegues*,
+*Bandeja: hub*, `notifier='inbox'`, `target=''`, `cooldown_s` 300 / 0 / 0).
 
 ### Delivery worker
 
@@ -274,7 +294,9 @@ rule's channel without creating a row, as today.
 - Telegram text keeps the `telegram-notify` shape, so the switch is invisible to readers:
   `"{icon} {title}\n📁 {project} · 🖥️ {host}\n\n{body}"` (icons ✅ ❌ ⚠️ ℹ️ ❓ by status,
   context line dropped when both are empty), plain text, cut at 4096.
-- ntfy: `Title`, `Priority` (`high` for alerts channel), `Tags`, `Click` = url. Webhook:
+- ntfy: JSON publish to the server root (`POST https://ntfy.sh/` with `{topic, title,
+  message, priority, tags, click}`; `priority` 4 for the alerts channel). Not headers: header
+  values must be ASCII and titles carry accents and emoji. Webhook:
   JSON `{topic, severity, status, category, ts, title, body, project, host, url, tag, data}`.
 - Channel senders take an injectable `httpx` transport, as `alerts.engine.transport` does now.
 
@@ -288,7 +310,7 @@ deploy is a **sync operation** (`status.operationState`), which auto-sync only s
 app whose manifests changed.
 
 Mapper: `map_argo_app` also keeps `resources_json` (from `status.resources`, kinds
-Deployment / StatefulSet / DaemonSet / CronJob, fields kind/namespace/name), and
+Deployment / StatefulSet / DaemonSet, fields kind/namespace/name), and
 `trim_operation` already keeps `phase`, `message`, `started_at`, `finished_at`, `revision`.
 
 Watcher (`k8s/watcher.py::_sync`): **before** any `_sync_table` call, read into plain dicts
@@ -303,8 +325,10 @@ which returns `[(topic, data)]` published after the session closes (like `k8s.cr
 
 `DeployTracker` (pure, in-memory, one per hub; `pending[(cluster_id, app)]`):
 
-1. **New operation** — `after.op_started` is set and differs from `before.op_started`
-   (or there is no `before`, i.e. a new app): create `Pending(from_revision =
+0. **Priming** — an app with no `before` (a new Application, or a cluster added to the hub,
+   or one whose ArgoCD just became readable) is only recorded: its `operationState` is
+   history, not news. Exception: its operation is `Running` → treat it as a new operation.
+1. **New operation** — `after.op_started` is set and differs from `before.op_started`: create `Pending(from_revision =
    before.op_revision or before.revision, to_revision = after.op_revision,
    images_before = images of the app's resources in images_before, started = now,
    degraded = 0)`; publish `deploy.started`. If a pending entry already exists, keep its
@@ -316,8 +340,10 @@ which returns `[(topic, data)]` published after the session closes (like `k8s.cr
      `deploy.finished`, none → `deploy.synced`.
    - `after.health == Degraded` → `degraded += 1`; at 3 consecutive syncs (≈ 90 s) →
      `deploy.failed` (reason = `Degraded` + the `pod_reason` of its failing pods).
-   - `now - started > DEPLOY_TIMEOUT_S` (600) → `deploy.failed` (reason = `sin llegar a
-     Healthy en 10 min ({health})`).
+   - `now - observed > DEPLOY_TIMEOUT_S` (600) → `deploy.failed` with `timeout_min: 10` and
+     no `reason`: the catalogue's `timeout` variant renders `sin llegar a Healthy en 10 min
+     ({health})`. Measured from `observed`, not `started`, so a hub restart mid-rollout
+     doesn't fail it instantly.
    - app missing from `after` → drop silently.
 3. **Restart edge**: the hub restarted while an operation was `Running` and it finished
    before the first sync → `before.op_phase == 'Running'` and `after.op_phase` terminal with
@@ -370,8 +396,9 @@ Also new: the watcher publishes `k8s.recovered {cluster_id, cluster}` where it n
 In `agent_ws.py`, where `apply_containers_full` runs, call
 `images.track(session, node_id, containers) -> list[Change]`:
 
-- consider only containers in state `running` and not hidden (`bifrost.hide`): the hub
-  announces itself through `hub.upgraded`;
+- consider only containers in state `running`, except the hub's own (image repository
+  `bifrost-hub`): it announces itself through `hub.upgraded`. Hidden containers
+  (`bifrost.hide`) still count — the agent is hidden and its roll-outs are deploys;
 - no row for `(node_id, name)` → insert, no event (first sight);
 - `row.image != info.image` → change; same image but both digests set and different →
   change with `digest_only: true`;
@@ -389,9 +416,11 @@ the phone, a thread in the inbox.
   `release.yml` passes `build-args: VERSION=${{ github.ref_name }}` (strip the `v`) for the
   hub image, as the agent already does.
 - `GET /api/v1/health` → `{"status": "ok", "version": "<BIFROST_VERSION>"}`.
-- After every subscriber has started, compare `settings['hub_version']` with the running
-  version; if both are known and differ, publish `hub.upgraded {from, to}`; store the new one.
-  `dev` never announces.
+- After every subscriber has subscribed (the tasks are created, then the lifespan yields to
+  the loop once — a publish right after `create_task` reaches nobody), compare
+  `settings['hub_version']` with the running version; if both are known and differ, publish
+  `hub.upgraded {from, to}`; store the new one. `dev` never announces. A leading `v` is
+  stripped (the release passes the tag name).
 
 ### Heartbeat
 
@@ -433,6 +462,8 @@ Retention: a daily task deletes rows older than `BIFROST_NOTIFY_RETENTION_D`.
   = status fail/warn/ask) plus an *unread* toggle; a row expands to the body (pre-wrap), its
   link, the delivery chips (channel + status) and the hub actions (as card menu actions do
   today); *Mark all read*. Live from the `notify` WS category; a seq gap refetches.
+- `/inbox/:id` opens the inbox with that row expanded (the link notifications and the
+  producer answer carry).
 - Nav entry with unread count badge.
 - Settings → Alerts: kind picker from `/alert-kinds`, the `match` field (key/value pairs),
   `push` notifier from F19.
@@ -445,7 +476,7 @@ Retention: a daily task deletes rows older than `BIFROST_NOTIFY_RETENTION_D`.
 | --- | --- |
 | `test_notify_catalog.py` | Every topic in the table renders in es and en without `None`/`{` leaking; severity/status/category/tag per condition; missing optional fields drop their line. |
 | `test_notify_engine.py` | Rule matching (kind, severity, `match_json` equality and any-of), cooldown subject, one row for two rules, unique delivery, an `inbox` rule records with no delivery, ignored topics, `stale` events create nothing. Uses `TestClient` + bus publish, like `test_alerts.py`. |
-| `test_notify_delivery.py` | Backoff schedule, 6th failure → `failed` + `notify.delivery_failed`, telegram text shape, ntfy headers, webhook JSON — with `httpx.MockTransport`. |
+| `test_notify_delivery.py` | Backoff schedule, 6th failure → `failed` + `notify.delivery_failed`, telegram text shape, ntfy JSON, webhook JSON — with `httpx.MockTransport`. |
 | `test_inbox_api.py` | Pagination by `before_id`, filters, read/all-read, archive, `notify.read` published, retention. |
 | `test_deploys.py` | `DeployTracker` on recorded sequences: quick sync (start and finish between polls), slow rollout, Failed op, Degraded ×3, timeout, revision-only commit across 30 apps → no events, config-only sync → `deploy.synced`, restart edge, stale. Fixtures: `tests/fixtures/argo/*.json` (real `kubectl get application -o json` shapes, trimmed). |
 | `test_workload_health.py` | Prime, 2-sync debounce, recovery, reasons outside the list ignored. |
@@ -623,7 +654,8 @@ having a shell on the host is the proof):
   service token's own `params.requested_by` is kept after it: `service:telegram-bot ·
   telegram:alice`.
 - Token management, device management and every existing operator-gated endpoint use
-  `require_operate`. Alert rules stay open, as today.
+  `require_operate`. Alert rule writes use `require_operate_if_identity` (N12): open in
+  `off`/`open` modes, `require_operate` in `oidc`.
 
 ### API
 
@@ -731,7 +763,9 @@ service token and `curl -H "Authorization: Bearer bfs_…" -X POST …/api/v1/ac
 | anything else | ignored (forward-compatible); `actions` in particular is never read |
 
 Headers: optional `Idempotency-Key` (≤ 64): the same key from the same token within 24 h
-answers the existing notification instead of creating one (CI retries).
+answers the existing notification instead of creating one (CI retries). Stored in
+`notifications.idempotency_key` (added by F18's revision) with a unique index on
+`(producer_id, idempotency_key)`; retention drops old keys with their rows.
 
 Answers: `201 {"id": 42, "url": "<PUBLIC_URL>/inbox/42"}` · `401` no/invalid/revoked token
 · `403` token without `notify` · `413` body over 16 KB · `422` validation (detail names the
@@ -835,7 +869,10 @@ JSON, UTF-8. Field names follow berserk's Web Push payload (`title`, `body`, `ta
   an undelivered message with the same topic).
 - `notify.read` → one `dismiss` payload per device with `push_state='ok'` (one delivery per
   device, no retries beyond the first backoff step), so reading on one screen clears the
-  others.
+  others. A dismiss does not fit a per-notification delivery: F19's revision adds
+  `notification_deliveries.kind` (`notification` | `dismiss`, default `notification`) and
+  `payload_json` (the ids), makes `notification_id` nullable, and a small `notify.read`
+  subscriber inserts them (the engine never sees `notify.*`).
 
 ### Push channel
 
