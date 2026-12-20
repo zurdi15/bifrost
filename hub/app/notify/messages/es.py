@@ -134,6 +134,27 @@ MESSAGES: dict[tuple[str, str], tuple[str, list[str]]] = {
     ("hub.upgraded", "upgraded"): ("bifrost {to} desplegado", ["El hub pasó de {from} a {to}."]),
     ("container.event", "event"): ("{name}: {action}", ["{image}"]),
     **{("notify.external", status): ("{title}", ["{body}"]) for status in STATUSES},
+    **{
+        ("metric.threshold.breached", severity): (
+            "{name} en {node}",
+            ["[[{subject}: ]]{reading}, pasado el límite de {limit}[[ desde hace {duration}]]."],
+        )
+        for severity in ("warn", "fail")
+    },
+    ("metric.threshold.recovered", "recovered"): (
+        "{name} en {node}: normal",
+        ["[[{subject}: ]]{reading} (límite {limit})."],
+    ),
+    ("fs.mount.lost", "lost"): (
+        "{mountpoint} desmontado en {node}",
+        ["Ya no aparece entre los montajes del nodo.[[ Dispositivo: {device}.]]"],
+    ),
+    ("fs.mount.stale", "stale"): (
+        "{mountpoint} no responde en {node}",
+        ["El montaje está colgado: quien lo lea se queda esperando.[[ Dispositivo: {device}.]]"],
+    ),
+    ("fs.mount.recovered", "remounted"): ("{mountpoint} montado de nuevo en {node}", []),
+    ("fs.mount.recovered", "responding"): ("{mountpoint} responde de nuevo en {node}", []),
     ("device.push_gone", "gone"): (
         "{device} ya no recibe avisos",
         ["Su suscripción push caducó[[ (de {owner})]]. Abre la app para renovarla."],

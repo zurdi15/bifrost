@@ -494,6 +494,83 @@ _add(
         host=lambda d: d.get("host"),
     )
 )
+
+
+# ── F21: what a deployment's own bot used to watch ──────────────────────────
+def _threshold_tag(d: Data) -> str:
+    return f"threshold:{d.get('threshold_id')}:{d.get('uuid')}:{d.get('subject') or ''}"
+
+
+def _node_route(d: Data) -> str | None:
+    return f"/nodes/{d['uuid']}" if d.get("uuid") else None
+
+
+_add(
+    TopicSpec(
+        "metric.threshold.breached",
+        "system",
+        {"warn": "warn", "fail": "fail"},
+        lambda d: d.get("severity") if d.get("severity") in ("warn", "fail") else "warn",
+        ("Umbral superado", "Threshold breached"),
+        tag=_threshold_tag,
+        host=node_of,
+        route=_node_route,
+    )
+)
+_add(
+    TopicSpec(
+        "metric.threshold.recovered",
+        "system",
+        {"recovered": "ok"},
+        lambda d: "recovered",
+        ("Umbral normalizado", "Threshold recovered"),
+        tag=_threshold_tag,
+        host=node_of,
+        route=_node_route,
+    )
+)
+
+
+def _mount_tag(d: Data) -> str:
+    return f"mount:{d.get('uuid')}:{d.get('mountpoint')}"
+
+
+_add(
+    TopicSpec(
+        "fs.mount.lost",
+        "system",
+        {"lost": "fail"},
+        lambda d: "lost",
+        ("Montaje perdido", "Mount lost"),
+        tag=_mount_tag,
+        host=node_of,
+        route=_node_route,
+    )
+)
+_add(
+    TopicSpec(
+        "fs.mount.stale",
+        "system",
+        {"stale": "warn"},
+        lambda d: "stale",
+        ("Montaje colgado", "Mount stale"),
+        tag=_mount_tag,
+        host=node_of,
+        route=_node_route,
+    )
+)
+_add(
+    TopicSpec(
+        "fs.mount.recovered",
+        "system",
+        {"remounted": "ok", "responding": "ok"},
+        lambda d: "remounted" if d.get("was") == "lost" else "responding",
+        ("Montaje recuperado", "Mount recovered"),
+        tag=_mount_tag,
+        host=node_of,
+        route=_node_route,
+    )
+)
 _add(
     TopicSpec(
         "device.push_gone",

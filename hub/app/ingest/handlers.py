@@ -285,19 +285,47 @@ def apply_smart(session: Session, node_id: int, disks: list[proto.SmartDisk]) ->
     return list(session.scalars(select(Disk).where(Disk.node_id == node_id).order_by(Disk.device)))
 
 
-def apply_fs(session: Session, node_id: int, mounts: list[proto.FsMountInfo]) -> list[dict]:
-    """Reconcile the node's mount snapshot; returns the serialized list."""
+# Mount points that disappeared, per node: their return is a recovery (F21).
+# In memory: after a hub restart a lost mount that comes back is just new.
+_lost_mounts: dict[int, set[str]] = {}
+
+
+def apply_fs(
+    session: Session,
+    node_id: int,
+    mounts: list[proto.FsMountInfo],
+    events: list[tuple[str, dict]] | None = None,
+) -> list[dict]:
+    """Reconcile the node's mount snapshot; returns the serialized list.
+
+    `events` collects what changed for the bus (F21): fs.mount.lost when a
+    mount point disappears, fs.mount.stale / fs.mount.recovered when its
+    stale flag flips, and .recovered when a lost one comes back."""
     existing = {
         m.mountpoint: m for m in session.scalars(select(FsMount).where(FsMount.node_id == node_id))
     }
+    lost = _lost_mounts.setdefault(node_id, set())
+    out = events if events is not None else []
     seen: set[str] = set()
     ts = now_ts()
     for info in mounts:
         seen.add(info.mountpoint)
         row = existing.get(info.mountpoint)
+        about = {"mountpoint": info.mountpoint, "device": info.device, "fstype": info.fstype}
         if row is None:
             row = FsMount(node_id=node_id, mountpoint=info.mountpoint)
             session.add(row)
+            if info.mountpoint in lost:
+                lost.discard(info.mountpoint)
+                out.append(("fs.mount.recovered", {**about, "was": "lost"}))
+            elif info.stale:
+                out.append(("fs.mount.stale", about))
+        elif bool(row.stale) != bool(info.stale):
+            out.append(
+                ("fs.mount.stale", about)
+                if info.stale
+                else ("fs.mount.recovered", {**about, "was": "stale"})
+            )
         row.device = info.device
         row.fstype = info.fstype
         row.total_bytes = info.total_bytes
@@ -306,6 +334,13 @@ def apply_fs(session: Session, node_id: int, mounts: list[proto.FsMountInfo]) ->
         row.updated_at = ts
     for mountpoint, row in existing.items():
         if mountpoint not in seen:
+            lost.add(mountpoint)
+            out.append(
+                (
+                    "fs.mount.lost",
+                    {"mountpoint": mountpoint, "device": row.device, "fstype": row.fstype},
+                )
+            )
             session.delete(row)
     session.flush()
     rows = session.scalars(

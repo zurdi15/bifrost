@@ -64,6 +64,10 @@ func (c *Collector) Collect(ctx context.Context) []protocol.Sample {
 		add("cpu.load5", round2(avg.Load5))
 		add("cpu.load15", round2(avg.Load15))
 	}
+	// Logical CPUs of the host (HOST_PROC): the hub divides load by it (F21).
+	if cores, err := cpu.CountsWithContext(ctx, true); err == nil && cores > 0 {
+		add("cpu.cores", float64(cores))
+	}
 
 	if vm, err := mem.VirtualMemoryWithContext(ctx); err == nil {
 		add("mem.total", float64(vm.Total))

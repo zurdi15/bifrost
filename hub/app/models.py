@@ -595,3 +595,22 @@ class Device(Base):
     push_auth: Mapped[str | None]
     push_state: Mapped[str] = mapped_column(default="none")  # none | ok | gone
     push_updated_at: Mapped[int | None]
+
+
+class Threshold(Base):
+    """A metric threshold (F21): `metric op value` held for `for_s` raises
+    metric.threshold.breached; back past value ∓ 5 % raises .recovered."""
+
+    __tablename__ = "thresholds"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str]
+    metric: Mapped[str]  # fs.used_pct | load5_per_core | mem.used_pct | disk.temp_c
+    node: Mapped[str] = mapped_column(default="*")  # '*' or a node uuid
+    subject: Mapped[str] = mapped_column(default="*")  # mount point, disk serial, or '*'
+    op: Mapped[str] = mapped_column(default=">")  # '>' | '<'
+    value: Mapped[float]
+    for_s: Mapped[int] = mapped_column(default=0)
+    severity: Mapped[str] = mapped_column(default="warn")  # warn | fail
+    enabled: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[int] = mapped_column(default=now_ts)

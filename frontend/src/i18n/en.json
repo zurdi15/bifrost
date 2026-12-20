@@ -844,5 +844,28 @@
       "gone": "push expired",
       "none": "no push"
     }
+  },
+  "thresholds": {
+    "title": "Thresholds",
+    "hint": "A metric past its value for a while raises “Threshold breached”; alert rules take it wherever you want.",
+    "empty": "No thresholds.",
+    "namePlaceholder": "name (e.g. Disk almost full)",
+    "add": "add threshold",
+    "remove": "remove threshold",
+    "fail": "the hub rejected the change",
+    "metricLabel": "metric",
+    "opLabel": "comparison",
+    "valueLabel": "value",
+    "severityLabel": "severity",
+    "metric": {
+      "fs_used_pct": "disk used",
+      "load5_per_core": "load per core",
+      "mem_used_pct": "memory used",
+      "disk_temp_c": "disk temperature"
+    },
+    "subject": {
+      "fs_used_pct": "mount (empty = all)",
+      "disk_temp_c": "serial (empty = all)"
+    }
   }
 }

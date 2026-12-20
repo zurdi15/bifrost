@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n';
 import { CSRF_HEADERS, api as hub } from '@/api/client';
 import type { AlertKind } from '@/api/types';
 import AccessSettings from '@/components/AccessSettings.vue';
+import ThresholdSettings from '@/components/ThresholdSettings.vue';
 import GitopsStatus from '@/components/GitopsStatus.vue';
 import BfButton from '@/lib/primitives/BfButton.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
@@ -235,6 +236,8 @@ async function test(rule: AlertRule): Promise<void> {
         <BfButton size="sm" @click="remove(rule)">✕</BfButton>
       </BfCard>
     </div>
+
+    <ThresholdSettings />
   </section>
 </template>
 

@@ -120,6 +120,27 @@ MESSAGES: dict[tuple[str, str], tuple[str, list[str]]] = {
     ("hub.upgraded", "upgraded"): ("bifrost {to} deployed", ["The hub went from {from} to {to}."]),
     ("container.event", "event"): ("{name}: {action}", ["{image}"]),
     **{("notify.external", status): ("{title}", ["{body}"]) for status in STATUSES},
+    **{
+        ("metric.threshold.breached", severity): (
+            "{name} on {node}",
+            ["[[{subject}: ]]{reading}, past the {limit} limit[[ for {duration}]]."],
+        )
+        for severity in ("warn", "fail")
+    },
+    ("metric.threshold.recovered", "recovered"): (
+        "{name} on {node}: back to normal",
+        ["[[{subject}: ]]{reading} (limit {limit})."],
+    ),
+    ("fs.mount.lost", "lost"): (
+        "{mountpoint} unmounted on {node}",
+        ["It is no longer among the node's mounts.[[ Device: {device}.]]"],
+    ),
+    ("fs.mount.stale", "stale"): (
+        "{mountpoint} not responding on {node}",
+        ["The mount hangs: anything reading it waits forever.[[ Device: {device}.]]"],
+    ),
+    ("fs.mount.recovered", "remounted"): ("{mountpoint} mounted again on {node}", []),
+    ("fs.mount.recovered", "responding"): ("{mountpoint} responding again on {node}", []),
     ("device.push_gone", "gone"): (
         "{device} no longer gets notifications",
         ["Its push subscription expired[[ ({owner}'s)]]. Open the app to renew it."],

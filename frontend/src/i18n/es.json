@@ -844,5 +844,28 @@
       "gone": "push caducado",
       "none": "sin push"
     }
+  },
+  "thresholds": {
+    "title": "Umbrales",
+    "hint": "Una métrica pasada de su valor durante un tiempo lanza «Umbral superado»; las reglas de alerta lo llevan a donde quieras.",
+    "empty": "Ningún umbral.",
+    "namePlaceholder": "nombre (p. ej. Disco casi lleno)",
+    "add": "añadir umbral",
+    "remove": "eliminar umbral",
+    "fail": "el hub rechazó el cambio",
+    "metricLabel": "métrica",
+    "opLabel": "comparación",
+    "valueLabel": "valor",
+    "severityLabel": "gravedad",
+    "metric": {
+      "fs_used_pct": "disco usado",
+      "load5_per_core": "carga por núcleo",
+      "mem_used_pct": "memoria usada",
+      "disk_temp_c": "temperatura de disco"
+    },
+    "subject": {
+      "fs_used_pct": "montaje (vacío = todos)",
+      "disk_temp_c": "nº de serie (vacío = todos)"
+    }
   }
 }

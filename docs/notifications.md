@@ -7,7 +7,7 @@ delivers them to a companion Android app over standard Web Push. The app also op
 homelab (restart, sync, update, reboot), so writes need an identity: the operator key gives
 way to an OIDC login plus per-machine tokens.
 
-Status: F16, F17, F18's ingest and F19 **implemented**; the rest planned. Contracts below are what the phases implement; when the code and this
+Status: F16, F17, F18's ingest, F19 and F21 **implemented**; F20 (the Android app) and the operator key's removal planned. Contracts below are what the phases implement; when the code and this
 document disagree, fix one of them in the same change.
 
 ## Principles
@@ -1159,6 +1159,22 @@ What a deployment's Telegram bot watched locally that the hub does not yet:
 - Tests: `test_thresholds.py`, `test_mount_events.py`.
 
 Done when the deployment's bot can be removed without losing any alert it sent.
+
+Implementation notes:
+
+- `load5_per_core` needs the node's core count: the agent sends `cpu.cores` (logical CPUs
+  of the host, read through `HOST_PROC`) with every metrics frame — an additive sample, no
+  protocol bump. An older agent simply never trips a load threshold.
+- The migration seeds the bot's two checks as thresholds, named in `BIFROST_NOTIFY_LOCALE`:
+  disk usage `> 90 %` for 5 min and load per core `> 1` for 10 min, both `warn`, every
+  node and mount. The bot's NAS check becomes `fs.mount.lost` / `fs.mount.stale`.
+- Hysteresis is 5 % of the threshold value; editing, disabling or deleting a threshold
+  drops its state without a `recovered`. `breached` and `recovered` share a tag
+  (`threshold:<id>:<node>:<subject>`), as the mount events do (`mount:<node>:<point>`), so
+  the phone replaces the alert with its recovery.
+- A lost mount that comes back raises `fs.mount.recovered`; that memory is in-process (after
+  a hub restart a returning mount is simply new).
+- Settings → Thresholds lists, toggles, removes and adds them.
 
 ## Later
 

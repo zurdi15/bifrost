@@ -255,8 +255,11 @@ async def agent_ws(ws: WebSocket) -> None:
                 conn.last_seq = msg.seq
                 ws.app.state.agent_rpc.on_result(msg.id, msg.ok, msg.result, msg.error)
             elif isinstance(msg, proto.Fs):
+                mount_events: list[tuple[str, dict]] = []
                 with session_scope() as session:
-                    serialized_mounts = handlers.apply_fs(session, node_id, msg.mounts)
+                    serialized_mounts = handlers.apply_fs(
+                        session, node_id, msg.mounts, mount_events
+                    )
                 conn.last_seq = msg.seq
                 # Feed usage into history so capacity trends are queryable.
                 ts = _effective_ts(msg.ts)
@@ -268,6 +271,8 @@ async def agent_ws(ws: WebSocket) -> None:
                 if fs_samples:
                     metrics.enqueue(node_id, ts, fs_samples)
                 bus.publish("fs.updated", {"uuid": node_uuid, "mounts": serialized_mounts})
+                for topic, about in mount_events:
+                    bus.publish(topic, {"uuid": node_uuid, **about})
             elif isinstance(msg, proto.Smart):
                 with session_scope() as session:
                     rows = handlers.apply_smart(session, node_id, msg.disks)

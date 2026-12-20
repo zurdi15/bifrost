@@ -252,6 +252,42 @@ SAMPLES: list[tuple[str, dict]] = [
             "title": "berserk 0.44.0 desplegado",
         },
     ),
+    *[
+        (
+            "metric.threshold.breached",
+            {
+                **_NODE,
+                "threshold_id": 1,
+                "name": "Disco casi lleno",
+                "metric": "fs.used_pct",
+                "subject": "/mnt/nas",
+                "op": ">",
+                "severity": severity,
+                "reading": "93.4%",
+                "limit": "90%",
+                "duration_s": 320,
+            },
+        )
+        for severity in ("warn", "fail")
+    ],
+    (
+        "metric.threshold.recovered",
+        {
+            **_NODE,
+            "threshold_id": 2,
+            "name": "Carga alta",
+            "metric": "load5_per_core",
+            "subject": None,
+            "op": ">",
+            "severity": "warn",
+            "reading": "0.62",
+            "limit": "1.00",
+        },
+    ),
+    ("fs.mount.lost", {**_NODE, "mountpoint": "/mnt/nas", "device": "nas:/vol1", "fstype": "nfs"}),
+    ("fs.mount.stale", {**_NODE, "mountpoint": "/mnt/nas", "device": "nas:/vol1", "fstype": "nfs"}),
+    ("fs.mount.recovered", {**_NODE, "mountpoint": "/mnt/nas", "was": "lost"}),
+    ("fs.mount.recovered", {**_NODE, "mountpoint": "/mnt/nas", "was": "stale"}),
     ("device.push_gone", {"device_id": 3, "device": "Pixel 8", "owner": "alice"}),
     *[
         (

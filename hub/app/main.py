@@ -19,6 +19,7 @@ from app.actions import k8s as k8s_actions
 from app.actions.runner import ActionRunner
 from app.agent_rpc import AgentRpc
 from app.alerts.engine import alerts_engine
+from app.alerts.thresholds import threshold_watch
 from app.api import actions as actions_api
 from app.api import alerts as alerts_api
 from app.api import auth as auth_api
@@ -37,6 +38,7 @@ from app.api import metrics as metrics_api
 from app.api import notifications as notifications_api
 from app.api import notify_ingest as notify_ingest_api
 from app.api import tailnet as tailnet_api
+from app.api import thresholds as thresholds_api
 from app.api import tokens as tokens_api
 from app.api import updates as updates_api
 from app.api import widgets as widgets_api
@@ -147,6 +149,7 @@ def create_app() -> FastAPI:
         recorder_queue = app.state.bus.subscribe()
         alerts_queue = app.state.bus.subscribe()
         dismiss_queue = app.state.bus.subscribe()
+        thresholds_queue = app.state.bus.subscribe()
         tasks = [
             asyncio.create_task(
                 events_recorder(app.state.bus, recorder_queue), name="events-recorder"
@@ -160,6 +163,9 @@ def create_app() -> FastAPI:
             asyncio.create_task(
                 dismiss_subscriber(app.state.bus, app.state.delivery.kick, dismiss_queue),
                 name="notify-dismiss",
+            ),
+            asyncio.create_task(
+                threshold_watch(app.state.bus, thresholds_queue), name="thresholds"
             ),
             asyncio.create_task(service_checks(app.state.bus), name="service-checks"),
             asyncio.create_task(registry_watch(app.state.bus), name="registry-watch"),
@@ -225,6 +231,7 @@ def create_app() -> FastAPI:
     app.include_router(auth_api.router, prefix=api_prefix)
     app.include_router(tokens_api.router, **member)
     app.include_router(devices_api.router, **member)
+    app.include_router(thresholds_api.router, **member)
     app.include_router(devices_api.open_router, prefix=api_prefix)
     app.include_router(notify_ingest_api.router, prefix=api_prefix)
     app.include_router(actions_api.router, **member)

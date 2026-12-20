@@ -87,7 +87,7 @@ plus per-machine tokens.
 - **F19 — Devices and Web Push** (implemented): VAPID, device push subscriptions, payload v1, dismiss sync.
 - **F20 — Android app** (`mobile/`): Capacitor + Vue + Audhumla, UnifiedPush, biometric
   writes.
-- **F21 — Parity**: threshold producers, mount events.
+- **F21 — Parity** (implemented): threshold producers, mount events.
 
 ## Future ideas
 
