@@ -3,6 +3,7 @@ import { computed, reactive, ref } from 'vue';
 
 import { ApiError, api } from '@/api/client';
 import { getOperatorKey, setOperatorKey } from '@/api/operator';
+import { UNAUTHORIZED_EVENT } from '@/api/unauthorized';
 import type {
   ActionInfo,
   ActionStatus,
@@ -52,6 +53,7 @@ export const useControlStore = defineStore('control', () => {
   // decides whether writes go through.
   const me = ref<MeInfo | null>(null);
   const loginUrl = ref<string | null>(null);
+  const readOpen = ref(true);
 
   const enabled = computed(() => mode.value !== 'off');
   const unlocked = computed(
@@ -61,6 +63,10 @@ export const useControlStore = defineStore('control', () => {
       (mode.value === 'oidc' && !!me.value?.can_operate),
   );
   const signedIn = computed(() => me.value?.kind === 'user');
+  /** OIDC with reading closed and nobody signed in: only the login screen. */
+  const needsLogin = computed(
+    () => loaded.value && mode.value === 'oidc' && !readOpen.value && !me.value?.can_operate,
+  );
 
   /** Off to the identity provider; it brings the browser back here. */
   function login(): void {
@@ -192,11 +198,20 @@ export const useControlStore = defineStore('control', () => {
     return !!node?.caps?.includes('docker.control');
   }
 
+  // Any 401 from the API means the session is gone: ask who we are again
+  // (needsLogin then brings the login screen back when reading is closed).
+  if (typeof window !== 'undefined') {
+    window.addEventListener(UNAUTHORIZED_EVENT, () => {
+      if (mode.value === 'oidc') void refreshMe();
+    });
+  }
+
   async function load(): Promise<void> {
     try {
       const info = await api.control();
       mode.value = info.mode;
       loginUrl.value = info.login_url ?? null;
+      readOpen.value = info.read_open ?? true;
     } catch {
       mode.value = 'off';
     }
@@ -220,7 +235,7 @@ export const useControlStore = defineStore('control', () => {
         if (!verified.value) setOperatorKey(null);
       }
     }
-    if (enabled.value) {
+    if (enabled.value && !needsLogin.value) {
       // Whatever was in flight before this page loaded belongs in the tray.
       try {
         const now = Math.floor(Date.now() / 1000);
@@ -386,6 +401,8 @@ export const useControlStore = defineStore('control', () => {
     unlocked,
     me,
     signedIn,
+    needsLogin,
+    readOpen,
     login,
     logout,
     refreshMe,

@@ -20,10 +20,15 @@ STATIC_CADDYFILE=${STATIC_CADDYFILE:-/etc/caddy/Caddyfile}
 OUT=${OUT:-/etc/caddy/bifrost.d/routes.caddy}
 CADDY_ADMIN=${CADDY_ADMIN:-http://caddy:2019}
 INTERVAL=${INTERVAL:-120}
+# A hub behind OIDC needs a service token to read the routes:
+#   docker exec bifrost-hub python -m app.cli token create --kind service --name caddy-sync
+BIFROST_TOKEN=${BIFROST_TOKEN:-}
+auth=()
+[[ -n $BIFROST_TOKEN ]] && auth=(-H "Authorization: Bearer $BIFROST_TOKEN")
 
 sync_once() {
 	local routes new current
-	routes=$(curl -fsS --max-time 10 "$HUB_URL/api/v1/gateway/routes?domain=$DOMAIN") || {
+	routes=$(curl -fsS --max-time 10 "${auth[@]}" "$HUB_URL/api/v1/gateway/routes?domain=$DOMAIN") || {
 		echo "hub unreachable; leaving $OUT untouched" >&2
 		return 0
 	}

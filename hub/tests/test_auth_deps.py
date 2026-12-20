@@ -157,8 +157,7 @@ def test_alert_rules_are_open_without_logins(client, monkeypatch):
 
 def test_alert_rules_need_operate_with_oidc(client, oidc):  # noqa: F811
     assert client.post("/api/v1/alert-rules", json=RULE).status_code == 401
-    # Reading them stays open.
-    assert client.get("/api/v1/alert-rules").status_code == 200
+    assert client.get("/api/v1/alert-rules").status_code == 401
     client.cookies.set("bf_session", make_session())
     assert client.post("/api/v1/alert-rules", json=RULE, headers=CSRF).status_code == 201
 

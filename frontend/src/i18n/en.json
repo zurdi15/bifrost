@@ -801,7 +801,8 @@
     "logout": "Sign out",
     "account": "{name}'s account",
     "operator": "can operate",
-    "readOnly": "read only"
+    "readOnly": "read only",
+    "gate": "This hub needs you to sign in."
   },
   "access": {
     "title": "Access",

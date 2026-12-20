@@ -11,6 +11,7 @@ control mode decides whether any of that applies:
 - oidc → a signed-in user or a machine token; the key still works, warned.
 """
 
+import asyncio
 import json
 import logging
 import secrets
@@ -203,6 +204,46 @@ def require_operate_if_identity(request: Request) -> Actor | None:
     if settings.control_mode != "oidc":
         return None
     return require_operate(request)
+
+
+def read_open() -> bool:
+    """Without OIDC the dashboard is readable by whoever reaches it (the
+    network is the protection); with OIDC only BIFROST_PUBLIC_READ says so."""
+    return settings.control_mode != "oidc" or settings.public_read
+
+
+def require_member(request: Request) -> Actor | None:
+    """Every API router but login, health and producer ingest: with OIDC,
+    Bifrost behaves like any other service — reading and writing both need
+    a signed-in user or a machine token that may operate. Producer tokens
+    only notify; they read nothing. Without OIDC nothing changes here (the
+    control endpoints keep their own gate)."""
+    if settings.control_mode != "oidc":
+        return None
+    if request.method in SAFE_METHODS and settings.public_read:
+        return None
+    return require_operate(request)
+
+
+def handshake_actor(conn: HTTPConnection) -> Actor | None:
+    """Who opens a read-only socket (/api/ws/ui, action logs): a bearer
+    token in the handshake (the app), or the session cookie from the hub's
+    own Origin (the browser)."""
+    token = bearer_of(conn)
+    if token is not None:
+        return actor_from_token(token, client_ip(conn))
+    cookie = conn.cookies.get(SESSION_COOKIE)
+    origin = conn.headers.get("origin")
+    if cookie and origin and origin == public_origin():
+        return actor_from_cookie(cookie)
+    return None
+
+
+async def socket_allowed(conn: HTTPConnection) -> bool:
+    if read_open():
+        return True
+    actor = await asyncio.to_thread(handshake_actor, conn)
+    return actor is not None and actor.can_operate
 
 
 def stamp(params: dict, actor: Actor | None) -> dict:

@@ -110,8 +110,9 @@ Hub (`BIFROST_*`):
 | `DATA_DIR` | `/data` | SQLite + bookmarks location |
 | `BOOKMARKS_FILE` | `<data>/bookmarks.yml` | Declarative bookmarks, synced both ways |
 | `METRICS_INTERVAL_S` … | `10/60/1800` | Agent cadences, pushed on connect |
-| `OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | *(empty)* | Turns the control plane on with logins: writes ask you to sign in with your identity provider; reading never does ([docs/notifications.md](docs/notifications.md#f17--identity-oidc-sessions-and-machine-tokens)) |
+| `OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | *(empty)* | Puts the hub behind your identity provider's login, like any other service — reading and writing ([docs/notifications.md](docs/notifications.md#f17--identity-oidc-sessions-and-machine-tokens)) |
 | `OIDC_OPERATOR_GROUPS` | *(empty)* | Comma list of groups allowed to operate; empty = any authenticated user |
+| `PUBLIC_READ` | `false` | With OIDC everything is behind the login; `true` keeps the dashboard readable without it |
 | `OPERATOR_KEY` | *(empty)* | **Deprecated.** The shared key write actions asked for before OIDC; still accepted, removed in the next phase |
 | `GITOPS_REPO` / `GITOPS_TOKEN` | *(empty)* | Your GitOps repo: versions, replicas and new services become commits there; drift between Git and what runs is shown on every card |
 

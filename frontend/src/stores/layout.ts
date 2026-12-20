@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia';
+import { CSRF_HEADERS } from '@/api/client';
 import { reactive, ref } from 'vue';
 
 export interface AmbientEntry {
@@ -40,7 +41,7 @@ export const useLayoutStore = defineStore('layout', () => {
     saveTimer = setTimeout(() => {
       void fetch('/api/v1/dashboard', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...CSRF_HEADERS },
         body: JSON.stringify({
           ambient: ambient.value,
           orders: Object.fromEntries(orders),

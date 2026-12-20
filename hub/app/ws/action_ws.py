@@ -8,6 +8,7 @@ import json
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app.actions.runner import ActionRunner, serialize_action
+from app.auth.deps import socket_allowed
 from app.db import session_scope
 from app.models import Action
 
@@ -26,6 +27,9 @@ def _final(action_id: int) -> dict | None:
 @router.websocket("/api/ws/actions/{action_id}")
 async def action_ws(ws: WebSocket, action_id: int) -> None:
     runner: ActionRunner = ws.app.state.actions
+    if not await socket_allowed(ws):
+        await ws.close(code=4401)
+        return
     await ws.accept()
     chunks, queue = runner.subscribe(action_id)
     try:

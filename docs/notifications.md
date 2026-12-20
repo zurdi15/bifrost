@@ -7,7 +7,7 @@ delivers them to a companion Android app over standard Web Push. The app also op
 homelab (restart, sync, update, reboot), so writes need an identity: the operator key gives
 way to an OIDC login plus per-machine tokens.
 
-Status: **planned**. Contracts below are what the phases implement; when the code and this
+Status: F16, F17 and F18's ingest **implemented**; the rest planned. Contracts below are what the phases implement; when the code and this
 document disagree, fix one of them in the same change.
 
 ## Principles
@@ -23,10 +23,11 @@ document disagree, fix one of them in the same change.
    (VAPID) and nothing else for push. Which distributor relays it (ntfy.sh, a self-hosted
    ntfy, an FCM bridge) is the phone's choice through UnifiedPush. Payloads are end-to-end
    encrypted: the relay sees ciphertext.
-5. **Reading needs no login; writing needs an identity.** The dashboard stays readable
-   without auth (network-layer protection, as before). Writes need an OIDC login (browser
-   or app) or a machine token. Machine tokens follow the agent pattern: random, shown once,
-   stored as sha256, revocable.
+5. **With OIDC, everything needs an identity** (N13). Reading and writing both need an OIDC
+   login (browser, Android app) or a machine token; the hub behaves like any other service
+   behind its login. `BIFROST_PUBLIC_READ=true` reopens reading for a hub already protected
+   at the network layer. Without OIDC the dashboard stays readable as before.
+   Machine tokens follow the agent pattern: random, shown once, stored as sha256, revocable.
 6. **The identity provider is needed to log in, not to operate.** A login turns into a
    hub-issued session (browser) or device token (app). If the IdP is down — it often runs
    in the cluster the app is meant to rescue — existing sessions and devices keep working,
@@ -54,6 +55,7 @@ document disagree, fix one of them in the same change.
 | N10 | Telegram stays a channel (generic notifier) for as long as a deployment wants it; nothing in the app depends on it. Remote package upgrades (`apt upgrade`) are out of scope. |
 | N11 | Rules decide what reaches the inbox, and the hub ships with useful ones: the F16 migration seeds three editable `inbox` rules (`*` at warning, `deploy.*` at info, `hub.upgraded` at info). A rule `kind` is `*`, an exact topic or a prefix wildcard (`deploy.*`, `k8s.workload.*`). |
 | N12 | Alert rules are writes: in `oidc` mode creating, editing, deleting or testing one needs an actor with `operate` (a webhook rule can ship every event anywhere). In `off` and `open` modes they stay open, as today. |
+| N13 | *(2026-12-20, supersedes "reading needs no login")* With OIDC configured the whole hub is behind the login, reads included: every API router depends on `require_member` (an actor that may operate), the UI and action-log sockets check the handshake (bearer header, or the cookie from the hub's own Origin). Open: `/health`, `/control`, `/auth/*`, `POST /notify`, the agents' socket. `BIFROST_PUBLIC_READ=true` keeps reading open. The SPA shows only a login screen until there is a session. The gateway feed's consumer (caddy-sync) sends a service token (`BIFROST_TOKEN`). |
 
 ## Architecture
 

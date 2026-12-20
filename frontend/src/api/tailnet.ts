@@ -1,5 +1,7 @@
 // Tailnet section feed — mirrors the hub poller payload (app/tailnet/poller.py).
 
+import { CSRF_HEADERS } from './client';
+
 export const INTERNET_ID = 'internet';
 
 export interface TailnetDevice {
@@ -49,7 +51,10 @@ export interface TailnetState {
 }
 
 async function request(path: string, init?: RequestInit): Promise<TailnetState> {
-  const response = await fetch(`/api/v1${path}`, init);
+  const response = await fetch(`/api/v1${path}`, {
+    ...init,
+    headers: { ...CSRF_HEADERS, ...(init?.headers as Record<string, string> | undefined) },
+  });
   if (!response.ok) {
     throw new Error(`${init?.method ?? 'GET'} ${path} → ${response.status}`);
   }

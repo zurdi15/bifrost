@@ -27,7 +27,7 @@ services:
     build: ./caddy-sync
     restart: unless-stopped
     env_file:
-      - .env # HUB_URL + DOMAIN (and NODE_ADDR_* overrides if needed)
+      - .env # HUB_URL + DOMAIN (+ BIFROST_TOKEN for a hub behind OIDC, NODE_ADDR_* overrides)
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - bifrost-routes:/etc/caddy/bifrost.d

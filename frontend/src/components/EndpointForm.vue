@@ -2,6 +2,7 @@
 import { nextTick, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { CSRF_HEADERS } from '@/api/client';
 import BfButton from '@/lib/primitives/BfButton.vue';
 import { useLiveStore } from '@/stores/live';
 
@@ -37,7 +38,7 @@ async function submit(): Promise<void> {
   try {
     const response = await fetch('/api/v1/nodes/endpoints', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...CSRF_HEADERS },
       body: JSON.stringify({
         name: name.value.trim(),
         checks: [{ kind: kind.value, target: target.value.trim() }],

@@ -274,3 +274,46 @@ describe('control store with OIDC (F17)', () => {
     expect(store.prompt).toBeNull();
   });
 });
+
+describe('reading behind the login (OIDC, read_open false)', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    vi.mocked(api.listActions).mockReset().mockResolvedValue([]);
+    vi.mocked(api.control)
+      .mockReset()
+      .mockResolvedValue({ mode: 'oidc', login_url: '/api/v1/auth/oidc/login', read_open: false });
+  });
+
+  it('nobody signed in: only the login screen', async () => {
+    vi.mocked(api.me).mockReset().mockResolvedValue({
+      kind: 'none',
+      name: null,
+      owner: null,
+      can_operate: false,
+      mode: 'oidc',
+      login_url: '/api/v1/auth/oidc/login',
+    });
+    const store = useControlStore();
+    expect(store.needsLogin).toBe(false); // not before the hub has answered
+    await store.load();
+    expect(store.needsLogin).toBe(true);
+  });
+
+  it('a 401 anywhere re-checks who we are', async () => {
+    const me = vi.mocked(api.me).mockReset().mockResolvedValue({
+      kind: 'user',
+      name: 'alice',
+      owner: null,
+      can_operate: true,
+      mode: 'oidc',
+      login_url: '/api/v1/auth/oidc/login',
+    });
+    const store = useControlStore();
+    await store.load();
+    expect(store.needsLogin).toBe(false);
+    me.mockResolvedValue({ ...(await me.getMockImplementation()!()), kind: 'none', can_operate: false });
+    window.dispatchEvent(new Event('bf:unauthorized'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(store.needsLogin).toBe(true);
+  });
+});

@@ -1,4 +1,5 @@
 import { OPERATOR_HEADER, operatorHeaders } from "./operator";
+import { UNAUTHORIZED_EVENT } from "./unauthorized";
 import type {
   ActionInfo,
   AlertKind,
@@ -76,6 +77,11 @@ async function raw(path: string, init?: RequestInit): Promise<Response> {
       ...(init?.headers as Record<string, string> | undefined),
     },
   });
+  // The session ended under us (expired, revoked, signed out elsewhere):
+  // the control store hears it and puts the login screen back.
+  if (response.status === 401 && !path.startsWith("/auth/")) {
+    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+  }
   if (!response.ok) {
     throw new ApiError(
       response.status,

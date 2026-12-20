@@ -9,12 +9,14 @@ protocol: [docs/protocol.md](docs/protocol.md), roadmap: [docs/roadmap.md](docs/
 
 - **Infrastructure-agnostic.** Never hardcode anything about a specific homelab (node names,
   IPs, Tailscale). The reference deployment lives only in `examples/`.
-- **Reading needs no login; writing needs an identity.** The dashboard stays readable
-  without auth (network-layer protection). Agents authenticate with their enroll token →
-  per-agent token (sha256). Writes are moving from the shared operator key to an OIDC login
-  (browser, Android app) plus per-machine tokens (`bfd_`/`bfs_`/`bfp_`, sha256) — decided,
-  phases F17–F18 of [docs/notifications.md](docs/notifications.md). Build nothing new on
-  the operator key.
+- **With OIDC, Bifrost is a service like any other: everything is behind the login.**
+  Reading and writing both need a signed-in user or a machine token (`bfd_` app, `bfs_`
+  service; `bfp_` producers only notify) — every API router depends on `require_member`,
+  the live sockets check the handshake. Open: health, `/control`, the login itself,
+  `POST /notify` (own token check) and the agents' socket (enroll token → per-agent token).
+  `BIFROST_PUBLIC_READ=true` reopens reading only. Without OIDC (`off`/`key`/`open`) the
+  dashboard stays readable as before. Writes go through `require_operate`; build nothing
+  new on the deprecated operator key ([docs/notifications.md](docs/notifications.md), F17).
 - **The protocol contract lives in `hub/app/ingest/protocol.py`** (Pydantic). The Go mirror
   is `agent/internal/protocol/`. Change both together; bump `PROTO_VERSION` on breaking
   changes (additive fields don't bump).

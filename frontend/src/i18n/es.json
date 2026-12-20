@@ -801,7 +801,8 @@
     "logout": "Cerrar sesión",
     "account": "cuenta de {name}",
     "operator": "puede operar",
-    "readOnly": "solo lectura"
+    "readOnly": "solo lectura",
+    "gate": "Este hub necesita que inicies sesión."
   },
   "access": {
     "title": "Acceso",

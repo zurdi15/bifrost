@@ -3,6 +3,7 @@ import { computed, onMounted, ref, shallowRef, type Component } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { mdiClose, mdiChevronLeft, mdiChevronRight, mdiCog, mdiResize } from '@mdi/js';
 
+import { CSRF_HEADERS } from '@/api/client';
 import BfButton from '@/lib/primitives/BfButton.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import BfCard from '@/lib/structural/BfCard.vue';
@@ -27,7 +28,7 @@ const configComponents = shallowRef(new Map<string, Component>());
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api/v1${path}`, {
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...CSRF_HEADERS },
     ...init,
   });
   if (!response.ok) throw new Error(`${path} → ${response.status}`);

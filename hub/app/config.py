@@ -74,6 +74,10 @@ class Settings(BaseSettings):
     session_ttl_d: int = 30
     device_idle_d: int = 90
     session_secret: str = ""  # signs the OIDC dance cookie; generated when empty
+    # With OIDC the whole hub is behind the login, like any other service:
+    # reading too. true keeps the dashboard readable without signing in
+    # (writes still need it) — for a hub already behind network-layer auth.
+    public_read: bool = False
 
     # GitOps repo the declarative layer commits to (docs/control-plane.md,
     # F10). https URL + token, or ssh URL + private key file. Unset → only

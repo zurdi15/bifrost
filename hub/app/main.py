@@ -4,7 +4,7 @@ import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
@@ -39,6 +39,7 @@ from app.api import tailnet as tailnet_api
 from app.api import tokens as tokens_api
 from app.api import updates as updates_api
 from app.api import widgets as widgets_api
+from app.auth.deps import require_member
 from app.bookmarks_file import bookmarks_file_watcher
 from app.bus import EventBus
 from app.checks.runner import checks_runner
@@ -196,28 +197,32 @@ def create_app() -> FastAPI:
     )
 
     api_prefix = "/api/v1"
+    # Everything behind the login once OIDC is on (require_member); open:
+    # health, the control mode, the login itself, producer ingest (its own
+    # token check) and the agents' socket (enroll tokens).
+    member = {"prefix": api_prefix, "dependencies": [Depends(require_member)]}
     app.include_router(health.router, prefix=api_prefix)
-    app.include_router(nodes.router, prefix=api_prefix)
-    app.include_router(containers_api.router, prefix=api_prefix)
-    app.include_router(disks_api.router, prefix=api_prefix)
-    app.include_router(k8s_api.router, prefix=api_prefix)
-    app.include_router(gateway_api.router, prefix=api_prefix)
-    app.include_router(widgets_api.router, prefix=api_prefix)
-    app.include_router(icons_api.router, prefix=api_prefix)
-    app.include_router(bookmarks_api.router, prefix=api_prefix)
-    app.include_router(alerts_api.router, prefix=api_prefix)
-    app.include_router(metrics_api.router, prefix=api_prefix)
-    app.include_router(tailnet_api.router, prefix=api_prefix)
-    app.include_router(events_api.router, prefix=api_prefix)
+    app.include_router(nodes.router, **member)
+    app.include_router(containers_api.router, **member)
+    app.include_router(disks_api.router, **member)
+    app.include_router(k8s_api.router, **member)
+    app.include_router(gateway_api.router, **member)
+    app.include_router(widgets_api.router, **member)
+    app.include_router(icons_api.router, **member)
+    app.include_router(bookmarks_api.router, **member)
+    app.include_router(alerts_api.router, **member)
+    app.include_router(metrics_api.router, **member)
+    app.include_router(tailnet_api.router, **member)
+    app.include_router(events_api.router, **member)
     app.include_router(control_router, prefix=api_prefix)
     app.include_router(auth_api.router, prefix=api_prefix)
-    app.include_router(tokens_api.router, prefix=api_prefix)
+    app.include_router(tokens_api.router, **member)
     app.include_router(notify_ingest_api.router, prefix=api_prefix)
-    app.include_router(actions_api.router, prefix=api_prefix)
-    app.include_router(updates_api.router, prefix=api_prefix)
-    app.include_router(gitops_api.router, prefix=api_prefix)
-    app.include_router(diff_api.router, prefix=api_prefix)
-    app.include_router(notifications_api.router, prefix=api_prefix)
+    app.include_router(actions_api.router, **member)
+    app.include_router(updates_api.router, **member)
+    app.include_router(gitops_api.router, **member)
+    app.include_router(diff_api.router, **member)
+    app.include_router(notifications_api.router, **member)
     if settings.dev:
         from app.api import dev as dev_api
 

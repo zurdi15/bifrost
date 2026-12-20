@@ -80,3 +80,7 @@ Host header:
 
 Priority ends up: hand-written vhost → generated Docker route → k8s ingress —
 all subdomains under the one wildcard certificate.
+
+A hub behind OIDC serves the routes only to an identity: create a service token
+(`docker exec bifrost-hub python -m app.cli token create --kind service --name caddy-sync`)
+and put it in the sidecar's `.env` as `BIFROST_TOKEN`.

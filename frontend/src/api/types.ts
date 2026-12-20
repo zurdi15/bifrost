@@ -369,6 +369,8 @@ export type ControlMode = 'off' | 'key' | 'open' | 'oidc';
 export interface ControlInfo {
   mode: ControlMode;
   login_url: string | null;
+  /** False: the hub is behind the login for reading too (OIDC). */
+  read_open?: boolean;
 }
 
 /** GET /auth/me (F17): who this browser is to the hub. */
