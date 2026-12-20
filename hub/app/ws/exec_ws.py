@@ -14,8 +14,8 @@ from sqlalchemy import select
 from app.actions import exec as exec_actions
 from app.actions.runner import serialize_action
 from app.actions.targets import DockerTarget, K8sTarget, parse_target
+from app.auth.deps import client_ip, stamp, ws_actor
 from app.config import settings
-from app.control import client_ip, operator_ok
 from app.db import session_scope
 from app.models import Action
 
@@ -51,7 +51,8 @@ async def exec_ws(ws: WebSocket) -> None:
     if settings.control_mode == "off":
         await refuse("control plane disabled")
         return
-    if not operator_ok(first.get("operator")):
+    actor = await asyncio.to_thread(ws_actor, ws, first)
+    if actor is None or not actor.can_operate:
         await refuse("forbidden")
         return
     try:
@@ -87,6 +88,7 @@ async def exec_ws(ws: WebSocket) -> None:
     }
     if isinstance(first.get("requested_by"), str):
         params["requested_by"] = first["requested_by"]
+    params = stamp(params, actor)
     state = ws.app.state
     try:
         action = state.actions.submit(kind, str(first.get("target")), params, client_ip(ws))

@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.actions.targets import DockerTarget, K8sTarget, parse_target
-from app.control import client_ip, require_operator
+from app.auth.deps import Actor, client_ip, require_operate, stamp
 from app.db import get_session
 from app.gitops import clones, files, scaffold
 from app.gitops import worker as gitops
@@ -113,7 +113,7 @@ async def _latest_sha(facade: gitops.Gitops, path: str) -> str | None:
     return entries[0]["sha"] if entries else None
 
 
-@router.get("/file", dependencies=[Depends(require_operator)])
+@router.get("/file", dependencies=[Depends(require_operate)])
 async def gitops_file(path: str, request: Request) -> PlainTextResponse:
     """A repo file as text; X-Bifrost-Base-Sha names the commit it is at, so
     an editor can detect a stale base when it writes back."""
@@ -140,8 +140,10 @@ class FileEdit(BaseModel):
     requested_by: str | None = None
 
 
-@router.put("/file", status_code=202, dependencies=[Depends(require_operator)])
-async def put_gitops_file(body: FileEdit, request: Request) -> JSONResponse:
+@router.put("/file", status_code=202)
+async def put_gitops_file(
+    body: FileEdit, request: Request, actor: Actor = Depends(require_operate)
+) -> JSONResponse:
     """The config editor's write: an action `gitops.file.set` on the file's
     owner. A base that is no longer the file's latest commit → 409 with the
     current content, never a silent overwrite."""
@@ -174,7 +176,7 @@ async def put_gitops_file(body: FileEdit, request: Request) -> JSONResponse:
         params["requested_by"] = body.requested_by
     try:
         action = request.app.state.actions.submit(
-            "gitops.file.set", target, params, client_ip(request)
+            "gitops.file.set", target, stamp(params, actor), client_ip(request)
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -203,7 +205,7 @@ async def gitops_history(path: str, request: Request, limit: int = 20) -> list[d
         return await facade.repo.log(path, min(max(limit, 1), 200))
 
 
-@router.post("/scaffold/preview", dependencies=[Depends(require_operator)])
+@router.post("/scaffold/preview", dependencies=[Depends(require_operate)])
 def scaffold_preview(body: dict, request: Request) -> dict:
     """The files a new service would add to the repo, before any commit."""
     facade = _facade(request)

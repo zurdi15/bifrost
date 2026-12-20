@@ -294,7 +294,13 @@
     "notice": {
       "off": "el control plane está apagado en el hub",
       "noCapability": "el agente de ese nodo no permite control (BIFROST_AGENT_CONTROL)",
-      "failed": "el hub rechazó la acción"
+      "failed": "el hub rechazó la acción",
+      "forbidden": "tu usuario no está en un grupo con permiso para operar",
+      "login": {
+        "forbidden": "inicio de sesión rechazado: tu usuario no está en un grupo de operadores",
+        "failed": "el inicio de sesión falló (proveedor de identidad)",
+        "expired": "ese enlace de acceso ya se usó o ha caducado"
+      }
     }
   },
   "actions": {
@@ -789,5 +795,44 @@
       "gone": "caducado",
       "skipped": "omitido"
     }
+  },
+  "identity": {
+    "login": "Iniciar sesión",
+    "logout": "Cerrar sesión",
+    "account": "cuenta de {name}",
+    "operator": "puede operar",
+    "readOnly": "solo lectura"
+  },
+  "access": {
+    "title": "Acceso",
+    "tokens": "Tokens",
+    "sessions": "Sesiones del navegador",
+    "loginHint": "Inicia sesión para ver y gestionar quién puede actuar sobre el hub.",
+    "keyHint": "Desbloquea con la clave de operador para gestionar los tokens.",
+    "noTokens": "Ningún token activo.",
+    "kind": {
+      "device": "dispositivo",
+      "service": "servicio",
+      "producer": "productor"
+    },
+    "kindLabel": "tipo de token",
+    "kindHint": {
+      "service": "opera como un usuario: bots, scripts",
+      "producer": "solo envía avisos (fase F18)"
+    },
+    "namePlaceholder": "nombre (p. ej. telegram-bot)",
+    "create": "crear token",
+    "revoke": "revocar",
+    "endSession": "cerrar",
+    "lastUsed": "usado {when}",
+    "lastSeen": "visto {when}",
+    "never": "nunca",
+    "thisBrowser": "este navegador",
+    "onceWarning": "Token de «{name}». Cópialo ahora: el hub no vuelve a mostrarlo.",
+    "copy": "copiar",
+    "copied": "copiado ✓",
+    "done": "hecho",
+    "createFail": "no se pudo crear el token",
+    "revokeFail": "el hub rechazó la revocación"
   }
 }

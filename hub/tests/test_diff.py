@@ -189,7 +189,7 @@ def test_diff_without_gitops_repo(client, monkeypatch):
 def test_live_yaml_is_operator_gated_and_masks_secrets(client, monkeypatch, gitops):  # noqa: F811
     cluster_id, _ = seed_cluster(client, monkeypatch)
     target = f"k8s:{cluster_id}:secret:apps:romm-secrets"
-    assert client.get("/api/v1/k8s/yaml", params={"target": target}).status_code == 403
+    assert client.get("/api/v1/k8s/yaml", params={"target": target}).status_code == 401
     body = client.get("/api/v1/k8s/yaml", params={"target": target}, headers=OP).json()
     assert body["kind"] == "secret" and body["name"] == "romm-secrets"
     assert "DB_PASSWD: '***'" in body["yaml"]

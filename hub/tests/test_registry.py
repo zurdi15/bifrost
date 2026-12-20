@@ -170,7 +170,7 @@ def test_policies_shape_the_proposal(client, monkeypatch):
 
         assert (
             client.put("/api/v1/updates/policy", json={"subject": target, "track": "x"}).status_code
-            == 403
+            == 401
         )
         bad = client.put(
             "/api/v1/updates/policy", json={"subject": target, "track": "x"}, headers=OP

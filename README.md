@@ -105,12 +105,14 @@ Hub (`BIFROST_*`):
 | `SERVICE_DOMAIN` | *(empty)* | Enables URL derivation + gateway feed |
 | `TELEGRAM_BOT_TOKEN` | *(empty)* | For the `telegram` alert notifier (rule target = chat id) |
 | `NOTIFY_LOCALE` | `en` | Language of notifications (`es`, `en`) — inbox and every channel ([docs/notifications.md](docs/notifications.md)) |
-| `PUBLIC_URL` | *(empty)* | The hub's external URL, for links in notifications |
+| `PUBLIC_URL` | *(empty)* | The hub's external URL: login redirect, links in notifications |
 | `HEARTBEAT_URL` | *(empty)* | Dead-man's switch pinged every `HEARTBEAT_INTERVAL_S` (60) |
 | `DATA_DIR` | `/data` | SQLite + bookmarks location |
 | `BOOKMARKS_FILE` | `<data>/bookmarks.yml` | Declarative bookmarks, synced both ways |
 | `METRICS_INTERVAL_S` … | `10/60/1800` | Agent cadences, pushed on connect |
-| `OPERATOR_KEY` | *(empty)* | Turns the control plane on: write actions ask for this key once per session ([docs/control-plane.md](docs/control-plane.md)) |
+| `OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | *(empty)* | Turns the control plane on with logins: writes ask you to sign in with your identity provider; reading never does ([docs/notifications.md](docs/notifications.md#f17--identity-oidc-sessions-and-machine-tokens)) |
+| `OIDC_OPERATOR_GROUPS` | *(empty)* | Comma list of groups allowed to operate; empty = any authenticated user |
+| `OPERATOR_KEY` | *(empty)* | **Deprecated.** The shared key write actions asked for before OIDC; still accepted, removed in the next phase |
 | `GITOPS_REPO` / `GITOPS_TOKEN` | *(empty)* | Your GitOps repo: versions, replicas and new services become commits there; drift between Git and what runs is shown on every card |
 
 Agent (`BIFROST_AGENT_*`):

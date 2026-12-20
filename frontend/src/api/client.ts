@@ -7,6 +7,11 @@ import type {
   ContainerInfo,
   CloneRow,
   ControlInfo,
+  CreatedToken,
+  MachineTokenInfo,
+  MeInfo,
+  SessionInfo,
+  TokenKind,
   EventInfo,
   FsMount,
   GitopsCommit,
@@ -32,6 +37,10 @@ import type {
 } from "./types";
 
 const BASE = "/api/v1";
+
+/** Sent on every call. A cross-site form can't add a custom header, so the
+ * hub refuses cookie-authenticated writes without it (F17 CSRF rule). */
+export const CSRF_HEADERS = { "X-Bifrost-Request": "1" } as const;
 
 /** A non-2xx answer. `status` lets callers tell 403 (key rejected) from
  * 404 (control plane off) from 409 (node cannot do that). */
@@ -62,6 +71,7 @@ async function raw(path: string, init?: RequestInit): Promise<Response> {
     ...init,
     headers: {
       "Content-Type": "application/json",
+      ...CSRF_HEADERS,
       ...operatorHeaders(),
       ...(init?.headers as Record<string, string> | undefined),
     },
@@ -175,6 +185,14 @@ export const api = {
 
   // ── control plane ──
   control: () => request<ControlInfo>("/control"),
+  me: () => request<MeInfo>("/auth/me"),
+  logout: () => request<{ logout_url: string | null }>("/auth/logout", { method: "POST" }),
+  sessions: () => request<SessionInfo[]>("/auth/sessions"),
+  revokeSession: (id: string) => request<void>(`/auth/sessions/${id}`, { method: "DELETE" }),
+  tokens: (kind?: TokenKind) => request<MachineTokenInfo[]>(`/tokens${query({ kind })}`),
+  createToken: (body: { kind: "service" | "producer"; name: string; scopes?: string[] }) =>
+    request<CreatedToken>("/tokens", { method: "POST", body: JSON.stringify(body) }),
+  revokeToken: (id: number) => request<void>(`/tokens/${id}`, { method: "DELETE" }),
   /** true when the hub accepts the key, false when it rejects it (403);
    * anything else (control plane off → 404, hub down) throws. */
   verifyOperator: async (key: string): Promise<boolean> => {

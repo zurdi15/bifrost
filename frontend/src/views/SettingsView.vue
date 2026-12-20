@@ -2,12 +2,14 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import { api as hub } from '@/api/client';
+import { CSRF_HEADERS, api as hub } from '@/api/client';
 import type { AlertKind } from '@/api/types';
+import AccessSettings from '@/components/AccessSettings.vue';
 import GitopsStatus from '@/components/GitopsStatus.vue';
 import BfButton from '@/lib/primitives/BfButton.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfCard from '@/lib/structural/BfCard.vue';
+import { useControlStore } from '@/stores/control';
 import { useUiStore } from '@/stores/ui';
 
 interface AlertRule {
@@ -24,6 +26,7 @@ interface AlertRule {
 
 const { t } = useI18n();
 const ui = useUiStore();
+const control = useControlStore();
 
 const rules = ref<AlertRule[]>([]);
 const feedback = ref('');
@@ -68,10 +71,13 @@ function matchText(match: Record<string, unknown> | null): string {
 }
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  // Writes to rules need a login once the hub has OIDC (N12); reads never.
+  if (init?.method && !(await control.ensureIdentity())) throw new Error('login');
   const response = await fetch(`/api/v1${path}`, {
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...CSRF_HEADERS },
     ...init,
   });
+  if (response.status === 401 && control.mode === 'oidc') control.login();
   if (!response.ok) throw new Error(String(response.status));
   return response.status === 204 ? (undefined as T) : response.json();
 }
@@ -114,17 +120,26 @@ async function addRule(): Promise<void> {
   await load();
 }
 
-async function toggle(rule: AlertRule): Promise<void> {
-  await api(`/alert-rules/${rule.id}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ enabled: !rule.enabled }),
-  });
+/** A write the hub may refuse (or a login may interrupt): the list is
+ * re-read either way, and nothing is thrown at the click handler. */
+async function write(path: string, init: RequestInit): Promise<void> {
+  try {
+    await api(path, init);
+  } catch {
+    /* refused or off to log in */
+  }
   await load();
 }
 
-async function remove(rule: AlertRule): Promise<void> {
-  await api(`/alert-rules/${rule.id}`, { method: 'DELETE' });
-  await load();
+function toggle(rule: AlertRule): Promise<void> {
+  return write(`/alert-rules/${rule.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ enabled: !rule.enabled }),
+  });
+}
+
+function remove(rule: AlertRule): Promise<void> {
+  return write(`/alert-rules/${rule.id}`, { method: 'DELETE' });
 }
 
 async function test(rule: AlertRule): Promise<void> {
@@ -141,6 +156,7 @@ async function test(rule: AlertRule): Promise<void> {
 <template>
   <section>
     <GitopsStatus class="gitops-card" />
+    <AccessSettings v-if="control.mode === 'oidc' || control.mode === 'key'" />
 
     <header class="section-head">
       <h2 class="title">{{ t('alerts.title') }}</h2>

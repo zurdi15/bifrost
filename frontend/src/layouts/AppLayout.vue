@@ -20,6 +20,7 @@ import ActionTray from '@/components/ActionTray.vue';
 import ConnectionPill from '@/components/ConnectionPill.vue';
 import OperatorPrompt from '@/components/OperatorPrompt.vue';
 import TopbarWeather from '@/components/TopbarWeather.vue';
+import IdentityMenu from '@/layouts/IdentityMenu.vue';
 import NavMore, { type NavEntry } from '@/layouts/NavMore.vue';
 import { LOCALES, persistLocale } from '@/i18n';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
@@ -165,6 +166,7 @@ const hubDown = computed(() => live.connection !== 'live');
         >
           <BfIcon :path="mdiPencilOutline" :size="14" />
         </button>
+        <IdentityMenu />
         <ConnectionPill />
         <span class="clock bf-metric">{{ clock }}</span>
         <TopbarWeather />

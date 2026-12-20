@@ -7,6 +7,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.sessions import SessionMiddleware
 
 from app.actions import declarative as declarative_actions
 from app.actions import docker as docker_actions
@@ -20,6 +21,7 @@ from app.agent_rpc import AgentRpc
 from app.alerts.engine import alerts_engine
 from app.api import actions as actions_api
 from app.api import alerts as alerts_api
+from app.api import auth as auth_api
 from app.api import bookmarks as bookmarks_api
 from app.api import containers as containers_api
 from app.api import diff as diff_api
@@ -33,6 +35,7 @@ from app.api import k8s as k8s_api
 from app.api import metrics as metrics_api
 from app.api import notifications as notifications_api
 from app.api import tailnet as tailnet_api
+from app.api import tokens as tokens_api
 from app.api import updates as updates_api
 from app.api import widgets as widgets_api
 from app.bookmarks_file import bookmarks_file_watcher
@@ -78,6 +81,14 @@ def create_app() -> FastAPI:
         settings.data_dir.mkdir(parents=True, exist_ok=True)
         init_engine()
         run_migrations()
+        if settings.operator_key:
+            logger.warning(
+                "BIFROST_OPERATOR_KEY is deprecated and goes away in the next phase: "
+                "log in with OIDC, and give scripts a service token "
+                "(python -m app.cli token create --kind service --name NAME)"
+            )
+        if settings.control_mode == "oidc" and not settings.public_base:
+            logger.error("BIFROST_OIDC_ISSUER is set without BIFROST_PUBLIC_URL: login will fail")
 
         app.state.bus = EventBus()
         app.state.agent_registry = AgentRegistry()
@@ -171,6 +182,17 @@ def create_app() -> FastAPI:
             await app.state.metrics.stop()
 
     app = FastAPI(title="bifrost-hub", lifespan=lifespan)
+    # Only the OIDC dance (state, nonce, PKCE verifier, where to go back)
+    # lives in this signed cookie, for ten minutes, on the auth paths.
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=auth_api.session_secret(),
+        session_cookie=auth_api.DANCE_COOKIE,
+        max_age=600,
+        path="/api/v1/auth",
+        same_site="lax",
+        https_only=auth_api.secure_cookies(),
+    )
 
     api_prefix = "/api/v1"
     app.include_router(health.router, prefix=api_prefix)
@@ -187,6 +209,8 @@ def create_app() -> FastAPI:
     app.include_router(tailnet_api.router, prefix=api_prefix)
     app.include_router(events_api.router, prefix=api_prefix)
     app.include_router(control_router, prefix=api_prefix)
+    app.include_router(auth_api.router, prefix=api_prefix)
+    app.include_router(tokens_api.router, prefix=api_prefix)
     app.include_router(actions_api.router, prefix=api_prefix)
     app.include_router(updates_api.router, prefix=api_prefix)
     app.include_router(gitops_api.router, prefix=api_prefix)

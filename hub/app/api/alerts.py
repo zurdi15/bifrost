@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.deps import require_operate_if_identity
 from app.config import settings
 from app.db import get_session, session_scope
 from app.models import AlertRule
@@ -85,7 +86,7 @@ def _validate(kind: str, notifier: str, target: str, min_severity: str, match: d
     _validate_match(match)
 
 
-@router.post("/alert-rules", status_code=201)
+@router.post("/alert-rules", status_code=201, dependencies=[Depends(require_operate_if_identity)])
 def create_rule(body: RuleCreate, session: Session = Depends(get_session)) -> dict:
     _validate(body.kind, body.notifier, body.target, body.min_severity, body.match)
     rule = AlertRule(
@@ -113,7 +114,7 @@ class RulePatch(BaseModel):
     match: dict | None = None
 
 
-@router.patch("/alert-rules/{rule_id}")
+@router.patch("/alert-rules/{rule_id}", dependencies=[Depends(require_operate_if_identity)])
 def patch_rule(rule_id: int, body: RulePatch, session: Session = Depends(get_session)) -> dict:
     rule = session.get(AlertRule, rule_id)
     if rule is None:
@@ -135,7 +136,11 @@ def patch_rule(rule_id: int, body: RulePatch, session: Session = Depends(get_ses
     return _rule_to_dict(rule)
 
 
-@router.delete("/alert-rules/{rule_id}", status_code=204)
+@router.delete(
+    "/alert-rules/{rule_id}",
+    status_code=204,
+    dependencies=[Depends(require_operate_if_identity)],
+)
 def delete_rule(rule_id: int, session: Session = Depends(get_session)) -> None:
     rule = session.get(AlertRule, rule_id)
     if rule is None:
@@ -143,7 +148,7 @@ def delete_rule(rule_id: int, session: Session = Depends(get_session)) -> None:
     session.delete(rule)
 
 
-@router.post("/alert-rules/{rule_id}/test")
+@router.post("/alert-rules/{rule_id}/test", dependencies=[Depends(require_operate_if_identity)])
 async def test_rule(rule_id: int) -> dict:
     """Render a fixed sample through the rule's channel; no inbox row."""
     with session_scope() as session:

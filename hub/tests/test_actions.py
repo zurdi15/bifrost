@@ -151,7 +151,7 @@ def test_submission_is_validated(client, operator):
         )
         assert (
             client.post("/api/v1/actions", json={"kind": "docker.restart", **base}).status_code
-            == 403
+            == 401
         )
 
     # Agent gone → offline node → 409.

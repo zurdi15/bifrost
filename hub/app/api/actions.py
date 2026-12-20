@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.actions import docker as docker_actions
 from app.actions.runner import ActionRunner, serialize_action
 from app.actions.targets import DockerTarget, K8sTarget, parse_target
-from app.control import client_ip, require_operator
+from app.auth.deps import Actor, client_ip, require_operate, stamp
 from app.db import get_session
 from app.k8s import ops
 from app.models import Action
@@ -43,13 +43,15 @@ def _http_error(exc: Exception) -> HTTPException:
     return HTTPException(status_code=502, detail=str(exc)[:300])
 
 
-@router.post("/actions", status_code=202, dependencies=[Depends(require_operator)])
-def create_action(body: ActionCreate, request: Request) -> dict:
+@router.post("/actions", status_code=202)
+def create_action(
+    body: ActionCreate, request: Request, actor: Actor = Depends(require_operate)
+) -> dict:
     try:
         return _runner(request).submit(
             body.kind,
             body.target,
-            body.params,
+            stamp(body.params, actor),
             client_ip(request),
         )
     except (ValueError, LookupError, PermissionError) as exc:
@@ -104,7 +106,7 @@ def get_action_log(
 
 
 @router.post(
-    "/actions/{action_id}/cancel", status_code=202, dependencies=[Depends(require_operator)]
+    "/actions/{action_id}/cancel", status_code=202, dependencies=[Depends(require_operate)]
 )
 async def cancel_action(action_id: int, request: Request) -> dict:
     cancelled = await _runner(request).cancel(action_id)
@@ -113,7 +115,7 @@ async def cancel_action(action_id: int, request: Request) -> dict:
     return {"id": action_id, "cancelling": True}
 
 
-@router.get("/inspect", dependencies=[Depends(require_operator)])
+@router.get("/inspect", dependencies=[Depends(require_operate)])
 async def inspect(target: str, request: Request) -> dict:
     """Live detail for a service: docker inspect through the agent, or the
     k8s describe (pods, container states, Warning events)."""

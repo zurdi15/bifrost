@@ -364,10 +364,52 @@ export type ConnectionState = 'connecting' | 'live' | 'reconnecting' | 'offline'
 
 // ── control plane (docs/control-plane.md) ──────────────────────────────────
 
-export type ControlMode = 'off' | 'key' | 'open';
+export type ControlMode = 'off' | 'key' | 'open' | 'oidc';
 
 export interface ControlInfo {
   mode: ControlMode;
+  login_url: string | null;
+}
+
+/** GET /auth/me (F17): who this browser is to the hub. */
+export interface MeInfo {
+  kind: 'user' | 'device' | 'service' | 'producer' | 'operator-key' | 'open' | 'none';
+  name: string | null;
+  owner: string | null;
+  can_operate: boolean;
+  mode: ControlMode;
+  login_url: string | null;
+}
+
+export type TokenKind = 'device' | 'service' | 'producer';
+
+export interface MachineTokenInfo {
+  id: number;
+  kind: TokenKind;
+  name: string;
+  prefix: string;
+  scopes: string[];
+  owner_name: string | null;
+  created_by: string;
+  created_at: number;
+  last_used_at: number | null;
+  last_used_ip: string | null;
+  expires_at: number | null;
+  revoked_at: number | null;
+}
+
+export interface CreatedToken extends MachineTokenInfo {
+  token: string;
+}
+
+export interface SessionInfo {
+  id: string;
+  created_at: number;
+  last_seen_at: number;
+  expires_at: number;
+  ip: string | null;
+  user_agent: string | null;
+  current: boolean;
 }
 
 export type ActionStatus =

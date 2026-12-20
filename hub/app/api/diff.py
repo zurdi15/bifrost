@@ -7,7 +7,7 @@ import asyncio
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from app.control import require_operator
+from app.auth.deps import require_operate
 from app.k8s import live
 
 router = APIRouter()
@@ -37,7 +37,7 @@ async def gitops_diff(target: str) -> dict:
         raise HTTPException(status_code=502, detail=str(exc)[:300]) from exc
 
 
-@router.get("/k8s/yaml", dependencies=[Depends(require_operator)])
+@router.get("/k8s/yaml", dependencies=[Depends(require_operate)])
 async def k8s_yaml(target: str) -> dict:
     parsed = _target(target)
     try:

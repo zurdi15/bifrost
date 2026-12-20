@@ -13,7 +13,7 @@ from app import registry
 from app.actions.runner import ActionRunner
 from app.api.containers import list_containers
 from app.api.k8s import k8s_services_list
-from app.control import require_operator
+from app.auth.deps import Actor, client_ip, require_operate, stamp
 from app.db import session_scope
 from app.gitops.files import parse_ref
 
@@ -87,7 +87,7 @@ class PolicyPut(BaseModel):
     ignore_re: str | None = None
 
 
-@router.put("/policy", dependencies=[Depends(require_operator)])
+@router.put("/policy", dependencies=[Depends(require_operate)])
 def put_policy(body: PolicyPut) -> dict:
     subject = body.subject.strip()
     if not subject:
@@ -100,14 +100,14 @@ def put_policy(body: PolicyPut) -> dict:
     return policy
 
 
-@router.delete("/policy/{subject:path}", status_code=204, dependencies=[Depends(require_operator)])
+@router.delete("/policy/{subject:path}", status_code=204, dependencies=[Depends(require_operate)])
 def delete_policy(subject: str) -> None:
     if not registry.policies.delete(subject):
         raise HTTPException(status_code=404, detail="no policy for that subject")
     _forget_listing()
 
 
-@router.post("/sweep", status_code=202, dependencies=[Depends(require_operator)])
+@router.post("/sweep", status_code=202, dependencies=[Depends(require_operate)])
 async def sweep_now(request: Request) -> dict:
     if registry.sweep.sweeping():
         return {"started": False, "running": True}
@@ -125,15 +125,17 @@ class ApplyBody(BaseModel):
     items: list[ApplyItem]
 
 
-@router.post("/apply", status_code=202, dependencies=[Depends(require_operator)])
-def apply_updates(body: ApplyBody, request: Request) -> dict:
+@router.post("/apply", status_code=202)
+def apply_updates(
+    body: ApplyBody, request: Request, actor: Actor = Depends(require_operate)
+) -> dict:
     runner: ActionRunner = request.app.state.actions
     try:
         return runner.submit(
             "gitops.update",
             "gitops:batch",
-            {"items": [item.model_dump() for item in body.items]},
-            request.client.host if request.client else None,
+            stamp({"items": [item.model_dump() for item in body.items]}, actor),
+            client_ip(request),
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

@@ -12,8 +12,8 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app.actions import docker as docker_actions
 from app.actions.targets import DockerTarget, K8sTarget, parse_target
+from app.auth.deps import ws_actor
 from app.config import settings
-from app.control import operator_ok
 from app.k8s import ops
 
 logger = logging.getLogger("bifrost.logs_ws")
@@ -41,7 +41,8 @@ async def logs_ws(ws: WebSocket) -> None:
     if settings.control_mode == "off":
         await refuse("control plane disabled")
         return
-    if not operator_ok(first.get("operator")):
+    actor = await asyncio.to_thread(ws_actor, ws, first)
+    if actor is None or not actor.can_operate:
         await refuse("forbidden")
         return
     try:

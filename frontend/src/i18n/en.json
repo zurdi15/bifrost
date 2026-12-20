@@ -294,7 +294,13 @@
     "notice": {
       "off": "the control plane is off on the hub",
       "noCapability": "that node's agent does not allow control (BIFROST_AGENT_CONTROL)",
-      "failed": "the hub refused the action"
+      "failed": "the hub refused the action",
+      "forbidden": "your user is not in a group allowed to operate",
+      "login": {
+        "forbidden": "sign-in refused: your user is not in an operator group",
+        "failed": "sign-in failed (identity provider)",
+        "expired": "that access link was already used or has expired"
+      }
     }
   },
   "actions": {
@@ -789,5 +795,44 @@
       "gone": "gone",
       "skipped": "skipped"
     }
+  },
+  "identity": {
+    "login": "Sign in",
+    "logout": "Sign out",
+    "account": "{name}'s account",
+    "operator": "can operate",
+    "readOnly": "read only"
+  },
+  "access": {
+    "title": "Access",
+    "tokens": "Tokens",
+    "sessions": "Browser sessions",
+    "loginHint": "Sign in to see and manage who can act on the hub.",
+    "keyHint": "Unlock with the operator key to manage tokens.",
+    "noTokens": "No active tokens.",
+    "kind": {
+      "device": "device",
+      "service": "service",
+      "producer": "producer"
+    },
+    "kindLabel": "token kind",
+    "kindHint": {
+      "service": "operates like a user: bots, scripts",
+      "producer": "only sends notifications (phase F18)"
+    },
+    "namePlaceholder": "name (e.g. telegram-bot)",
+    "create": "create token",
+    "revoke": "revoke",
+    "endSession": "end",
+    "lastUsed": "used {when}",
+    "lastSeen": "seen {when}",
+    "never": "never",
+    "thisBrowser": "this browser",
+    "onceWarning": "Token for “{name}”. Copy it now: the hub never shows it again.",
+    "copy": "copy",
+    "copied": "copied ✓",
+    "done": "done",
+    "createFail": "could not create the token",
+    "revokeFail": "the hub refused to revoke it"
   }
 }

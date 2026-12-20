@@ -143,7 +143,7 @@ def test_sweep_endpoint_is_gated_and_runs(client, gitops, monkeypatch):  # noqa:
         return {"checked": 0, "updates": 0}
 
     monkeypatch.setattr(sweep, "sweep_once", fake_sweep)
-    assert client.post("/api/v1/updates/sweep").status_code == 403
+    assert client.post("/api/v1/updates/sweep").status_code == 401
     response = client.post("/api/v1/updates/sweep", headers=OP)
     assert response.status_code == 202 and response.json()["started"] is True
     wait_for(lambda: calls["n"] == 1 or None)

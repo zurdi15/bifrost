@@ -71,17 +71,17 @@ additive — without them the hub behaves exactly as before.
   live-vs-Git diff and live YAML viewer for any k8s workload, "drifted" chip
   for drift ArgoCD ignores.
 
-## Notifications and identity (F16–F21, planned)
+## Notifications and identity (F16–F21, in progress)
 
 Design, decisions and contracts: [notifications.md](notifications.md). The hub becomes the
 notification centre (inbox, catalogue in es/en, deploy detection, external producers) and
 pushes to a companion Android app over Web Push; writes move from the operator key to OIDC
 plus per-machine tokens.
 
-- **F16 — Inbox and deploy events**: notifications + deliveries, es/en catalogue,
+- **F16 — Inbox and deploy events** *(implemented)*: notifications + deliveries, es/en catalogue,
   `deploy.*` from ArgoCD operations / Docker image changes / hub version, failing workloads,
   heartbeat to a dead-man's switch, Inbox view.
-- **F17 — Identity**: OIDC login (browser, app via one-time code), hub sessions, machine
+- **F17 — Identity** *(implemented)*: OIDC login (browser, app via one-time code), hub sessions, machine
   tokens, break-glass CLI; operator key deprecated.
 - **F18 — Producer ingest**: `POST /api/v1/notify`; operator key removed.
 - **F19 — Devices and Web Push**: VAPID, device push subscriptions, payload v1, dismiss sync.

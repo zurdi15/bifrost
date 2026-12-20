@@ -148,7 +148,7 @@ def submit(client, kind, target, params, expect=202):
 def test_preview_endpoint_is_gated_and_validates(client, cluster):
     cluster_id, api, facade, origin = cluster
     spec = paperless_spec(cluster_id)
-    assert client.post("/api/v1/gitops/scaffold/preview", json=spec).status_code == 403
+    assert client.post("/api/v1/gitops/scaffold/preview", json=spec).status_code == 401
     response = client.post("/api/v1/gitops/scaffold/preview", json=spec, headers=OP)
     assert response.status_code == 200, response.text
     assert "k8s/apps/paperless/deployment.yaml" in response.json()["files"]

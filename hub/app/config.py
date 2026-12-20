@@ -60,6 +60,21 @@ class Settings(BaseSettings):
     operator_key: str = ""
     control: str = ""  # "" | "open"
 
+    # Identity (docs/notifications.md, F17). An OIDC issuer switches the
+    # control mode to 'oidc': writes need a signed-in user (or a machine
+    # token); reading stays open. The operator key keeps working, with a
+    # warning, until F18 removes it.
+    oidc_issuer: str = ""
+    oidc_client_id: str = ""
+    oidc_client_secret: str = ""
+    oidc_scopes: str = "openid profile groups"
+    oidc_groups_claim: str = "groups"
+    oidc_operator_groups: str = ""  # comma list; empty = any authenticated user
+    oidc_logout_url: str = ""
+    session_ttl_d: int = 30
+    device_idle_d: int = 90
+    session_secret: str = ""  # signs the OIDC dance cookie; generated when empty
+
     # GitOps repo the declarative layer commits to (docs/control-plane.md,
     # F10). https URL + token, or ssh URL + private key file. Unset → only
     # the ephemeral layer exists; cards show no drift, no versions.
@@ -116,10 +131,17 @@ class Settings(BaseSettings):
 
     @property
     def control_mode(self) -> str:
-        """'key' with an operator key, 'open' when explicitly unlocked, else 'off'."""
+        """'oidc' with an issuer, 'key' with an operator key, 'open' when
+        explicitly unlocked, else 'off'."""
+        if self.oidc_issuer.strip():
+            return "oidc"
         if self.operator_key:
             return "key"
         return "open" if self.control.strip().lower() == "open" else "off"
+
+    @property
+    def operator_groups(self) -> list[str]:
+        return [g.strip() for g in self.oidc_operator_groups.split(",") if g.strip()]
 
     @property
     def hub_version(self) -> str:

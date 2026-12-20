@@ -642,8 +642,14 @@ having a shell on the host is the proof):
   (not revoked, not expired, device not idle) → session cookie (not revoked, not expired;
   rolls the expiry) → deprecated `X-Bifrost-Operator` (F17 only) → none.
 - `require_operate` (used everywhere `require_operator` is today): mode `off` → 404;
-  `open` → actor `open`; otherwise the actor must exist (401) and have `operate`
-  (403: a producer token, a user outside the groups).
+  `open` → actor `open`; otherwise the actor must exist (401: no credential, or a bad,
+  revoked, expired or idle one) and have `operate` (403: a producer token, a user outside
+  the groups). A bearer token, when sent, is the whole answer: a bad one is not rescued by
+  a cookie. Groups are re-checked on every request, so narrowing
+  `BIFROST_OIDC_OPERATOR_GROUPS` takes effect without revoking sessions; break-glass
+  sessions always operate.
+- `key` mode (no issuer, a key) also accepts machine tokens, so a service token can be
+  made and rolled out before OIDC is configured.
 - **CSRF**: a cookie-authenticated write must carry `X-Bifrost-Request: 1` (the SPA's API
   client adds it to every request); otherwise 403. Bearer-authenticated requests are exempt.
 - **WebSockets** (`/api/ws/logs`, `/api/ws/exec`): first frame `{"token": "bfd_…"}`, or the
@@ -652,7 +658,10 @@ having a shell on the host is the proof):
   could open a terminal). `{"operator": key}` accepted in F17 only.
 - `requested_by` is set by the server from the actor and overwrites the client's value; a
   service token's own `params.requested_by` is kept after it: `service:telegram-bot ·
-  telegram:alice`.
+  telegram:alice`. Labels: `user:alice`, `user:alice (Pixel 8)` for a device,
+  `service:<name>`. The deprecated operator key keeps the client's claim (or
+  `operator-key` without one), so existing bots keep their attribution until they move to
+  a service token; the open mode keeps the claim as before.
 - Token management, device management and every existing operator-gated endpoint use
   `require_operate`. Alert rule writes use `require_operate_if_identity` (N12): open in
   `off`/`open` modes, `require_operate` in `oidc`.
@@ -671,17 +680,23 @@ having a shell on the host is the proof):
 | POST | `/api/v1/tokens` | operate | `{kind: service\|producer, name, scopes?}` → `{…, token}` once |
 | PATCH | `/api/v1/tokens/{id}` | operate | `{name}` |
 | DELETE | `/api/v1/tokens/{id}` | operate | revoke (204) |
+| GET | `/api/v1/auth/sessions` | session | The signed-in user's live browser sessions: `{id (16 hex of the hash), created_at, last_seen_at, expires_at, ip, user_agent, current}` |
+| DELETE | `/api/v1/auth/sessions/{id}` | session | End one of them (204) — "sign out that other browser" |
 
 ### Dashboard
 
-- `OperatorPrompt.vue` and the operator key in `sessionStorage` go away; `stores/control.ts`
-  reads `/auth/me`. A write without a session goes to the login URL and comes back to the
-  same page.
+- `stores/control.ts` reads `/auth/me`. In `oidc` mode a write without a session goes to
+  the login URL and comes back to the same page; a signed-in user without `operate` gets a
+  notice instead of a login loop. `OperatorPrompt.vue` and the key in `sessionStorage`
+  stay for `key` mode only, and go with the key in F18.
+- A failed login comes back as `/?login_error=forbidden|failed|expired`: a notice, then
+  the router drops the parameter.
 - Top bar: who is signed in, *Sign out*.
 - API client: `X-Bifrost-Request: 1` on every request; 401 → login redirect for writes.
 - Settings → **Access**: service and producer tokens (create shows the token once with a copy
-  button and a warning; revoke), devices (owner, model, app version, last seen, push state
-  from F19; revoke), browser sessions of the current user (revoke others).
+  button and a warning; revoke), device tokens in the same list (owner; model, app version
+  and push state arrive with the `devices` table in F19), browser sessions of the current
+  user (end the others).
 
 ### Migration off the operator key (deployment steps, in order)
 

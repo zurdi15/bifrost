@@ -512,3 +512,59 @@ class ContainerImage(Base):
     image: Mapped[str]
     image_digest: Mapped[str | None]
     updated_at: Mapped[int] = mapped_column(default=now_ts)
+
+
+class AuthSession(Base):
+    """A browser signed in through OIDC (F17). The cookie carries 32 random
+    bytes; only their sha256 is stored, so a leaked database opens nothing."""
+
+    __tablename__ = "sessions"
+    __table_args__ = (Index("ix_sessions_sub", "sub"),)
+
+    id_sha256: Mapped[str] = mapped_column(primary_key=True)
+    sub: Mapped[str]
+    username: Mapped[str]
+    display_name: Mapped[str | None]
+    groups_json: Mapped[str] = mapped_column(default="[]")
+    created_at: Mapped[int] = mapped_column(default=now_ts)
+    last_seen_at: Mapped[int] = mapped_column(default=now_ts)
+    expires_at: Mapped[int]
+    revoked_at: Mapped[int | None]
+    ip: Mapped[str | None]
+    user_agent: Mapped[str | None]
+
+
+class MachineToken(Base):
+    """A bearer token for something that is not a browser: the Android app
+    (device, bfd_), a bot (service, bfs_), a notification producer
+    (producer, bfp_). Shown once; stored as sha256."""
+
+    __tablename__ = "machine_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str]  # device | service | producer
+    name: Mapped[str]
+    token_sha256: Mapped[str] = mapped_column(unique=True)
+    prefix: Mapped[str]
+    scopes_json: Mapped[str] = mapped_column(default="[]")
+    owner_sub: Mapped[str | None]
+    owner_name: Mapped[str | None]
+    created_by: Mapped[str]
+    created_at: Mapped[int] = mapped_column(default=now_ts)
+    last_used_at: Mapped[int | None]
+    last_used_ip: Mapped[str | None]
+    expires_at: Mapped[int | None]
+    revoked_at: Mapped[int | None]
+
+
+class OneTimeCode(Base):
+    """App-login exchange codes and break-glass links. In the DB, not in
+    memory, because the CLI that mints break-glass codes is another process."""
+
+    __tablename__ = "one_time_codes"
+
+    code_sha256: Mapped[str] = mapped_column(primary_key=True)
+    purpose: Mapped[str]  # app_login | break_glass
+    payload_json: Mapped[str] = mapped_column(default="{}")
+    expires_at: Mapped[int]
+    used_at: Mapped[int | None]

@@ -3,7 +3,14 @@ import { computed, reactive, ref } from 'vue';
 
 import { ApiError, api } from '@/api/client';
 import { getOperatorKey, setOperatorKey } from '@/api/operator';
-import type { ActionInfo, ActionStatus, ContainerInfo, ControlMode, NodeInfo } from '@/api/types';
+import type {
+  ActionInfo,
+  ActionStatus,
+  ContainerInfo,
+  ControlMode,
+  MeInfo,
+  NodeInfo,
+} from '@/api/types';
 import { wsUrl } from '@/api/ws';
 import { targetFor } from '@/utils/targets';
 
@@ -23,10 +30,16 @@ export interface ControlNotice {
   ts: number;
 }
 
+/** Where a login sends the browser back to: this very page. */
+function hereForLogin(): string {
+  return `${location.pathname}${location.search}${location.hash}`;
+}
+
 /**
  * The control plane, client side (docs/control-plane.md): the hub's control
- * mode, the operator key handshake, and the actions this browser is watching.
- * Writes never happen elsewhere — every button ends up in `run()`.
+ * mode, who this browser is (an OIDC session, F17) or the deprecated operator
+ * key handshake, and the actions this browser is watching. Writes never
+ * happen elsewhere — every button ends up in `run()`.
  */
 export const useControlStore = defineStore('control', () => {
   const mode = ref<ControlMode>('off');
@@ -35,10 +48,53 @@ export const useControlStore = defineStore('control', () => {
   // and re-verified on load).
   const verified = ref(false);
 
+  // Who the hub says we are (GET /auth/me). In 'oidc' mode this alone
+  // decides whether writes go through.
+  const me = ref<MeInfo | null>(null);
+  const loginUrl = ref<string | null>(null);
+
   const enabled = computed(() => mode.value !== 'off');
   const unlocked = computed(
-    () => mode.value === 'open' || (mode.value === 'key' && verified.value),
+    () =>
+      mode.value === 'open' ||
+      (mode.value === 'key' && verified.value) ||
+      (mode.value === 'oidc' && !!me.value?.can_operate),
   );
+  const signedIn = computed(() => me.value?.kind === 'user');
+
+  /** Off to the identity provider; it brings the browser back here. */
+  function login(): void {
+    const url = loginUrl.value ?? '/api/v1/auth/oidc/login';
+    location.assign(`${url}?next=${encodeURIComponent(hereForLogin())}`);
+  }
+
+  async function logout(): Promise<void> {
+    try {
+      const { logout_url: next } = await api.logout();
+      if (next) {
+        location.assign(next);
+        return;
+      }
+    } catch {
+      /* the cookie may already be gone: refresh who we are either way */
+    }
+    await refreshMe();
+  }
+
+  async function refreshMe(): Promise<void> {
+    try {
+      me.value = await api.me();
+    } catch {
+      me.value = null;
+    }
+  }
+
+  /** Alert rules and other identity-gated writes that never needed the
+   * operator key: only a login is asked for, and only in 'oidc' mode. */
+  function ensureIdentity(): Promise<boolean> {
+    if (mode.value !== 'oidc') return Promise.resolve(true);
+    return ensureUnlocked();
+  }
 
   // ── operator prompt ──
   // The prompt component renders when `prompt` is set and resolves the
@@ -50,6 +106,12 @@ export const useControlStore = defineStore('control', () => {
   function ensureUnlocked(): Promise<boolean> {
     if (!enabled.value) return Promise.resolve(false);
     if (unlocked.value) return Promise.resolve(true);
+    if (mode.value === 'oidc') {
+      // Signed in but not an operator: a login would change nothing.
+      if (me.value?.kind === 'user') notify('control.notice.forbidden');
+      else login();
+      return Promise.resolve(false);
+    }
     if (!pending) {
       pending = new Promise<boolean>((resolve) => {
         resolvePrompt = resolve;
@@ -132,11 +194,21 @@ export const useControlStore = defineStore('control', () => {
 
   async function load(): Promise<void> {
     try {
-      mode.value = (await api.control()).mode;
+      const info = await api.control();
+      mode.value = info.mode;
+      loginUrl.value = info.login_url ?? null;
     } catch {
       mode.value = 'off';
     }
+    if (mode.value === 'oidc') await refreshMe();
     loaded.value = true;
+    // The hub sends failed logins back as ?login_error=… (App.vue then
+    // drops it from the address bar so a reload doesn't repeat it).
+    const loginError = new URLSearchParams(location.search).get('login_error');
+    if (loginError) {
+      const known = ['forbidden', 'expired'].includes(loginError) ? loginError : 'failed';
+      notify(`control.notice.login.${known}`);
+    }
     if (mode.value === 'key') {
       const stored = getOperatorKey();
       if (stored) {
@@ -191,9 +263,15 @@ export const useControlStore = defineStore('control', () => {
     } catch (error) {
       if (error instanceof ApiError) {
         // The key stopped being accepted (rotated on the hub): ask again once.
-        if (error.status === 403 && mode.value === 'key' && !retried) {
+        if ((error.status === 401 || error.status === 403) && mode.value === 'key' && !retried) {
           forget();
           return submit(request, label, true);
+        }
+        // The session ended (expired, revoked elsewhere): log in again.
+        if (error.status === 401 && mode.value === 'oidc') {
+          me.value = null;
+          login();
+          return null;
         }
         if (error.status === 404) {
           mode.value = 'off';
@@ -306,6 +384,12 @@ export const useControlStore = defineStore('control', () => {
     verified,
     enabled,
     unlocked,
+    me,
+    signedIn,
+    login,
+    logout,
+    refreshMe,
+    ensureIdentity,
     prompt,
     actions,
     recent,
