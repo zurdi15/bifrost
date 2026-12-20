@@ -20,6 +20,7 @@ import ActionTray from '@/components/ActionTray.vue';
 import ConnectionPill from '@/components/ConnectionPill.vue';
 import OperatorPrompt from '@/components/OperatorPrompt.vue';
 import TopbarWeather from '@/components/TopbarWeather.vue';
+import NavMore, { type NavEntry } from '@/layouts/NavMore.vue';
 import { LOCALES, persistLocale } from '@/i18n';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import { useLayoutStore } from '@/stores/layout';
@@ -52,33 +53,60 @@ onMounted(() => {
   void notifications.refreshUnread();
 });
 
-const NAV = [
-  { to: '/', key: 'nav.dashboard', icon: mdiViewDashboardOutline, exact: true },
-  { to: '/nodes', key: 'nav.nodes', icon: mdiServer, exact: false },
-  { to: '/storage', key: 'nav.storage', icon: mdiHarddisk, exact: false },
-  { to: '/jobs', key: 'nav.jobs', icon: mdiCalendarClock, exact: false },
-  { to: '/gateway', key: 'nav.gateway', icon: mdiRouterNetwork, exact: false },
-  { to: '/network', key: 'nav.tailnet', icon: mdiRadar, exact: false },
-  { to: '/inbox', key: 'nav.inbox', icon: mdiInboxOutline, exact: false, badge: 'inbox' },
-  { to: '/events', key: 'nav.events', icon: mdiTimelineClockOutline, exact: false },
-  { to: '/updates', key: 'nav.updates', icon: mdiPackageVariantClosed, exact: false, badge: 'updates' },
-  { to: '/settings', key: 'nav.settings', icon: mdiBellOutline, exact: false },
+interface NavItem {
+  to: string;
+  key: string;
+  icon: string;
+  exact?: boolean;
+  badge?: 'inbox' | 'updates';
+  /** Where it sits: 'bar' = always visible, 'more' = behind ⋯. Per nav,
+   * because the phone dock has room for half of what the topbar shows. */
+  desk: 'bar' | 'more';
+  dock: 'bar' | 'more';
+}
+
+// Ordered as each nav shows it. Daily sections stay in sight; the rest
+// (often visited from a link anyway) live in the ⋯ menu.
+const NAV: NavItem[] = [
+  { to: '/', key: 'nav.dashboard', icon: mdiViewDashboardOutline, exact: true, desk: 'bar', dock: 'bar' },
+  { to: '/nodes', key: 'nav.nodes', icon: mdiServer, desk: 'bar', dock: 'bar' },
+  { to: '/storage', key: 'nav.storage', icon: mdiHarddisk, desk: 'bar', dock: 'more' },
+  { to: '/jobs', key: 'nav.jobs', icon: mdiCalendarClock, desk: 'bar', dock: 'more' },
+  { to: '/network', key: 'nav.tailnet', icon: mdiRadar, desk: 'bar', dock: 'more' },
+  { to: '/inbox', key: 'nav.inbox', icon: mdiInboxOutline, badge: 'inbox', desk: 'bar', dock: 'bar' },
+  { to: '/updates', key: 'nav.updates', icon: mdiPackageVariantClosed, badge: 'updates', desk: 'bar', dock: 'bar' },
+  { to: '/gateway', key: 'nav.gateway', icon: mdiRouterNetwork, desk: 'more', dock: 'more' },
+  { to: '/events', key: 'nav.events', icon: mdiTimelineClockOutline, desk: 'more', dock: 'more' },
+  { to: '/settings', key: 'nav.settings', icon: mdiBellOutline, desk: 'more', dock: 'more' },
 ];
 
 // Numbers on nav items: unread notifications, services with an update waiting.
-const badgeFor = (item: (typeof NAV)[number]): number => {
-  if (!('badge' in item)) return 0;
+const badgeFor = (item: NavItem): number => {
   if (item.badge === 'inbox') return notifications.unread;
   return item.badge === 'updates' ? updates.count : 0;
 };
 
-// Drives the sliding pill in both navs (items are fixed-width).
-const activeIndex = computed(() => {
-  const index = NAV.findIndex((item) =>
-    item.exact ? route.path === item.to : route.path.startsWith(item.to),
-  );
-  return index === -1 ? 0 : index;
-});
+const isActive = (item: NavItem): boolean =>
+  item.exact ? route.path === item.to : route.path.startsWith(item.to);
+
+function split(where: 'desk' | 'dock') {
+  return computed(() => {
+    const bar = NAV.filter((item) => item[where] === 'bar');
+    const more: NavEntry[] = NAV.filter((item) => item[where] === 'more').map((item) => ({
+      to: item.to,
+      key: item.key,
+      icon: item.icon,
+      badge: badgeFor(item),
+    }));
+    const moreActive = NAV.some((item) => item[where] === 'more' && isActive(item));
+    // Drives the sliding pill (items are fixed-width); the ⋯ slot is last.
+    const index = bar.findIndex(isActive);
+    const active = moreActive ? bar.length : Math.max(index, 0);
+    return { bar, more, moreActive, active, slots: bar.length + 1 };
+  });
+}
+const desk = split('desk');
+const dock = split('dock');
 
 const now = ref(Math.floor(Date.now() / 1000));
 const timer = setInterval(() => (now.value = Math.floor(Date.now() / 1000)), 1000);
@@ -100,10 +128,10 @@ const hubDown = computed(() => live.connection !== 'live');
       </RouterLink>
       <!-- Same language as the mobile dock: an icon cluster with a pill
            that glides to the active section. -->
-      <nav class="nav" :style="{ '--i': activeIndex }">
+      <nav class="nav" :style="{ '--i': desk.active }">
         <span class="nav-pill" aria-hidden="true" />
         <RouterLink
-          v-for="item in NAV"
+          v-for="item in desk.bar"
           :key="item.to"
           :to="item.to"
           class="nav-link bf-tip-bottom"
@@ -115,6 +143,7 @@ const hubDown = computed(() => live.connection !== 'live');
           <BfIcon :path="item.icon" :size="19" />
           <span v-if="badgeFor(item) > 0" class="badge bf-metric bf-pop-in">{{ badgeFor(item) }}</span>
         </RouterLink>
+        <NavMore :items="desk.more" :active="desk.moreActive" placement="down" :size="19" class="nav-more" />
       </nav>
       <div class="right">
         <button
@@ -155,12 +184,12 @@ const hubDown = computed(() => live.connection !== 'live');
          Icons only; the label lives in aria/title. -->
     <nav
       class="dock"
-      :style="{ '--i': activeIndex, '--n': NAV.length }"
+      :style="{ '--i': dock.active, '--n': dock.slots }"
       :aria-label="t('nav.dashboard')"
     >
       <span class="dock-pill" aria-hidden="true" />
       <RouterLink
-        v-for="item in NAV"
+        v-for="item in dock.bar"
         :key="item.to"
         :to="item.to"
         class="dock-link"
@@ -172,6 +201,7 @@ const hubDown = computed(() => live.connection !== 'live');
         <BfIcon :path="item.icon" :size="21" />
         <span v-if="badgeFor(item) > 0" class="badge bf-metric">{{ badgeFor(item) }}</span>
       </RouterLink>
+      <NavMore :items="dock.more" :active="dock.moreActive" placement="up" :size="21" class="dock-more" />
     </nav>
   </div>
 </template>
@@ -200,6 +230,9 @@ const hubDown = computed(() => live.connection !== 'live');
 /* Wordmark left, nav dead-center, status right. */
 .topbar {
   view-transition-name: bf-topbar;
+  /* Above the page, so the ⋯ menu floats over it. */
+  position: relative;
+  z-index: 11;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
@@ -249,6 +282,10 @@ const hubDown = computed(() => live.connection !== 'live');
 }
 .nav-link:hover {
   color: var(--bf-ink);
+}
+.nav-more {
+  --more-w: 3rem;
+  --more-h: 2.1rem;
 }
 .nav-link.active {
   color: var(--bf-brand);
@@ -332,6 +369,7 @@ const hubDown = computed(() => live.connection !== 'live');
   background: var(--bf-brand-tint);
 }
 .clock {
+  white-space: nowrap;
   font-size: 0.85rem;
   color: var(--bf-ink-secondary);
 }
@@ -409,6 +447,10 @@ const hubDown = computed(() => live.connection !== 'live');
   }
   .dock-link.active {
     color: var(--bf-brand);
+  }
+  .dock-more {
+    --more-w: var(--dock-item);
+    --more-h: var(--dock-item);
   }
 }
 </style>
