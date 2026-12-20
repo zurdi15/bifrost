@@ -10,11 +10,15 @@ import asyncio
 import base64
 import binascii
 import contextlib
+import contextvars
 import itertools
 from collections.abc import Callable
 
 from app.ingest import protocol as proto
 from app.ws.registry import AgentRegistry
+
+# How long telling an agent to stop may take before we give up on it.
+CANCEL_SEND_S = 5.0
 
 LogSink = Callable[[str], None]
 BytesSink = Callable[[bytes], None]
@@ -30,6 +34,8 @@ class AgentRpc:
         # Results for ids nobody is waiting on (hub restarted mid-action) go
         # here so the persisted action row can still be closed.
         self.on_orphan_result: Callable[[str, bool, dict, str], None] | None = None
+        # Cancels in flight (see request): referenced so they are not collected mid-send.
+        self._stopping: set[asyncio.Task] = set()
 
     def stream_id(self) -> str:
         return f"s-{next(self._ids)}"
@@ -60,8 +66,7 @@ class AgentRpc:
                 ok, result, error = await asyncio.wait_for(future, timeout)
             except (TimeoutError, asyncio.CancelledError):
                 # Whoever gave up (deadline or caller) — tell the agent to stop.
-                with contextlib.suppress(Exception):
-                    await self.cancel(registry, node_uuid, id)
+                self._tell_agent_to_stop(registry, node_uuid, id)
                 raise
             if not ok:
                 raise RuntimeError(error or "action failed")
@@ -70,6 +75,21 @@ class AgentRpc:
             self._pending.pop(id, None)
             self._sinks.pop(id, None)
             self._bytes_sinks.pop(id, None)
+
+    def _tell_agent_to_stop(self, registry: AgentRegistry, node_uuid: str, id: str) -> None:  # noqa: A002
+        """Send action_cancel from a task of its own. Awaiting it here lost it: the caller's
+        cancel scope (a closed log viewer's connection) keeps re-delivering cancellation while
+        it unwinds, killing the send, and the agent went on streaming for nobody. A fresh
+        context keeps that scope out of the new task."""
+
+        async def send() -> None:
+            with contextlib.suppress(Exception):
+                async with asyncio.timeout(CANCEL_SEND_S):
+                    await self.cancel(registry, node_uuid, id)
+
+        task = asyncio.get_running_loop().create_task(send(), context=contextvars.Context())
+        self._stopping.add(task)
+        task.add_done_callback(self._stopping.discard)
 
     async def cancel(self, registry: AgentRegistry, node_uuid: str, id: str) -> None:  # noqa: A002
         conn = registry.get(node_uuid)
