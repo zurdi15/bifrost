@@ -489,7 +489,12 @@ class NotificationDelivery(Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    notification_id: Mapped[int] = mapped_column(ForeignKey("notifications.id", ondelete="CASCADE"))
+    # NULL for a dismiss or a test push (F19): they belong to no notification.
+    notification_id: Mapped[int | None] = mapped_column(
+        ForeignKey("notifications.id", ondelete="CASCADE")
+    )
+    kind: Mapped[str] = mapped_column(default="notification")  # notification | dismiss | test
+    payload_json: Mapped[str | None]  # dismiss: {"ids": [...]}; test: {"title", "body"}
     rule_id: Mapped[int | None] = mapped_column(ForeignKey("alert_rules.id", ondelete="SET NULL"))
     channel: Mapped[str]  # push | telegram | ntfy | webhook
     target: Mapped[str]
@@ -570,3 +575,23 @@ class OneTimeCode(Base):
     payload_json: Mapped[str] = mapped_column(default="{}")
     expires_at: Mapped[int]
     used_at: Mapped[int | None]
+
+
+class Device(Base):
+    """A phone running the app (F19): born with its bfd_ token at the app
+    login, and its Web Push subscription once the app registers one."""
+
+    __tablename__ = "devices"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_id: Mapped[int] = mapped_column(
+        ForeignKey("machine_tokens.id", ondelete="CASCADE"), unique=True
+    )
+    platform: Mapped[str] = mapped_column(default="android")
+    model: Mapped[str | None]
+    app_version: Mapped[str | None]
+    push_endpoint: Mapped[str | None]  # a capability URL: never log more than its host
+    push_p256dh: Mapped[str | None]
+    push_auth: Mapped[str | None]
+    push_state: Mapped[str] = mapped_column(default="none")  # none | ok | gone
+    push_updated_at: Mapped[int | None]

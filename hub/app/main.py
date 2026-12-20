@@ -24,6 +24,7 @@ from app.api import alerts as alerts_api
 from app.api import auth as auth_api
 from app.api import bookmarks as bookmarks_api
 from app.api import containers as containers_api
+from app.api import devices as devices_api
 from app.api import diff as diff_api
 from app.api import disks as disks_api
 from app.api import events as events_api
@@ -54,6 +55,7 @@ from app.k8s.watcher import K8sManager
 from app.metrics.store import MetricsStore
 from app.notify import inbox as notify_inbox
 from app.notify.delivery import DeliveryWorker
+from app.notify.dismiss import dismiss_subscriber
 from app.notify.heartbeat import heartbeat_loop
 from app.notify.version import check_upgrade
 from app.registry.sweep import registry_watch
@@ -144,6 +146,7 @@ def create_app() -> FastAPI:
         # task first runs (hub.upgraded, just below) must still reach it.
         recorder_queue = app.state.bus.subscribe()
         alerts_queue = app.state.bus.subscribe()
+        dismiss_queue = app.state.bus.subscribe()
         tasks = [
             asyncio.create_task(
                 events_recorder(app.state.bus, recorder_queue), name="events-recorder"
@@ -153,6 +156,10 @@ def create_app() -> FastAPI:
             asyncio.create_task(
                 alerts_engine(app.state.bus, app.state.delivery.kick, alerts_queue),
                 name="alerts-engine",
+            ),
+            asyncio.create_task(
+                dismiss_subscriber(app.state.bus, app.state.delivery.kick, dismiss_queue),
+                name="notify-dismiss",
             ),
             asyncio.create_task(service_checks(app.state.bus), name="service-checks"),
             asyncio.create_task(registry_watch(app.state.bus), name="registry-watch"),
@@ -217,6 +224,8 @@ def create_app() -> FastAPI:
     app.include_router(control_router, prefix=api_prefix)
     app.include_router(auth_api.router, prefix=api_prefix)
     app.include_router(tokens_api.router, **member)
+    app.include_router(devices_api.router, **member)
+    app.include_router(devices_api.open_router, prefix=api_prefix)
     app.include_router(notify_ingest_api.router, prefix=api_prefix)
     app.include_router(actions_api.router, **member)
     app.include_router(updates_api.router, **member)

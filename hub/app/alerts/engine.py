@@ -17,7 +17,7 @@ from sqlalchemy import select
 
 from app.bus import Event, EventBus
 from app.db import session_scope
-from app.models import AlertRule, Notification, NotificationDelivery
+from app.models import AlertRule, Device, MachineToken, Notification, NotificationDelivery
 from app.notify import catalog, inbox
 from app.notify.enrich import enrich
 from app.notify.render import render
@@ -26,6 +26,18 @@ logger = logging.getLogger("bifrost.alerts")
 
 # A producer's notification (F18): its row exists before the event does.
 EXTERNAL = "notify.external"
+
+
+def push_devices(session) -> list[str]:  # noqa: ANN001
+    """Ids (as delivery targets) of the devices push can reach right now."""
+    rows = session.execute(
+        select(Device.id)
+        .join(MachineToken, MachineToken.id == Device.token_id)
+        .where(Device.push_state == "ok", MachineToken.revoked_at.is_(None))
+        .order_by(Device.id)
+    ).all()
+    return [str(row[0]) for row in rows]
+
 
 SEVERITY_RANK = catalog.SEVERITY_RANK
 
@@ -113,24 +125,32 @@ class AlertEngine:
             queued: set[tuple[str, str]] = set()
             if spec.deliver:
                 now = int(time.time())
+                phones: list[str] | None = None
                 for rule in rules:
                     if rule.notifier == "inbox":
                         continue
-                    key = (rule.notifier, rule.target)
-                    if key in queued:
-                        continue  # two rules, one channel+target → one delivery
-                    queued.add(key)
-                    session.add(
-                        NotificationDelivery(
-                            notification_id=row.id,
-                            rule_id=rule.id,
-                            channel=rule.notifier,
-                            target=rule.target,
-                            status="pending",
-                            next_attempt_at=now,
-                            created_at=now,
+                    targets = [rule.target]
+                    if rule.notifier == "push" and rule.target == "*":
+                        # Every phone with a live subscription, each its own delivery.
+                        if phones is None:
+                            phones = push_devices(session)
+                        targets = phones
+                    for target in targets:
+                        key = (rule.notifier, target)
+                        if key in queued:
+                            continue  # two rules, one channel+target → one delivery
+                        queued.add(key)
+                        session.add(
+                            NotificationDelivery(
+                                notification_id=row.id,
+                                rule_id=rule.id,
+                                channel=rule.notifier,
+                                target=target,
+                                status="pending",
+                                next_attempt_at=now,
+                                created_at=now,
+                            )
                         )
-                    )
             return inbox.summary_of(row), len(queued)
 
     async def handle(self, event: Event) -> int | None:

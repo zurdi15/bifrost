@@ -2,6 +2,7 @@
 
     docker exec bifrost-hub python -m app.cli login-link
     docker exec bifrost-hub python -m app.cli token create --kind service --name bot
+    docker exec bifrost-hub python -m app.cli device create --name probe --owner alice
 
 Having a shell there is the proof of authority: this is how the first
 service token is made before anyone can log in, and how to get back in when
@@ -17,7 +18,7 @@ from sqlalchemy import select
 from app.auth.credentials import TOKEN_PREFIX, mint_code, mint_token, serialize_token
 from app.config import settings
 from app.db import init_engine, session_scope
-from app.models import MachineToken
+from app.models import Device, MachineToken
 
 
 def _login_link(args: argparse.Namespace) -> int:
@@ -79,6 +80,28 @@ def _token_revoke(args: argparse.Namespace) -> int:
     return 0
 
 
+def _device_create(args: argparse.Namespace) -> int:
+    """A device without the app's login: the push probe, or a phone set up
+    by hand. Revoke it when done — push rules with target * reach it."""
+    with session_scope() as session:
+        row, token = mint_token(
+            session,
+            kind="device",
+            name=args.name,
+            created_by="cli",
+            owner_sub=f"cli:{args.owner}",
+            owner_name=args.owner,
+        )
+        session.flush()
+        device = Device(token_id=row.id, platform=args.platform)
+        session.add(device)
+        session.flush()
+        device_id = device.id
+    print(token)
+    print(f"device #{device_id} {args.name!r} of {args.owner} — shown once", file=sys.stderr)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -100,6 +123,14 @@ def build_parser() -> argparse.ArgumentParser:
     revoke = tsub.add_parser("revoke", help="revoke a token by id")
     revoke.add_argument("id", type=int)
     revoke.set_defaults(func=_token_revoke)
+
+    device = sub.add_parser("device", help="devices (phones) without the app login")
+    dsub = device.add_subparsers(dest="device_command", required=True)
+    dcreate = dsub.add_parser("create", help="create a device and print its bfd_ token once")
+    dcreate.add_argument("--name", required=True)
+    dcreate.add_argument("--owner", required=True, help="the user it acts for")
+    dcreate.add_argument("--platform", default="android")
+    dcreate.set_defaults(func=_device_create)
     return parser
 
 

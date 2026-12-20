@@ -8,6 +8,7 @@ to pending at start.
 
 import asyncio
 import contextlib
+import json
 import logging
 import time
 
@@ -25,6 +26,8 @@ BATCH = 20
 IN_FLIGHT = 4
 BACKOFF_S = (30, 120, 600, 1800, 7200)
 MAX_ATTEMPTS = len(BACKOFF_S) + 1
+# A dismiss or a test push is only worth a quick second try (F19).
+MAX_ATTEMPTS_EPHEMERAL = 2
 ERROR_MAX = 300
 SHRUNK_BODY = 500
 
@@ -96,7 +99,7 @@ class DeliveryWorker:
         with session_scope() as session:
             rows = session.execute(
                 select(NotificationDelivery, Notification)
-                .join(Notification, Notification.id == NotificationDelivery.notification_id)
+                .outerjoin(Notification, Notification.id == NotificationDelivery.notification_id)
                 .where(
                     NotificationDelivery.status == "pending",
                     NotificationDelivery.next_attempt_at <= now,
@@ -115,13 +118,23 @@ class DeliveryWorker:
                 )
                 if result.rowcount != 1:
                     continue
+                payload = json.loads(delivery.payload_json or "{}")
+                if delivery.kind == "dismiss":
+                    view = {"dismiss": payload.get("ids", [])}
+                elif delivery.kind == "test":
+                    view = {"test": payload}
+                elif notification is not None:
+                    view = inbox.view_of(notification)
+                else:
+                    continue  # its notification is gone (retention)
                 claimed.append(
                     {
                         "id": delivery.id,
+                        "kind": delivery.kind,
                         "channel": delivery.channel,
                         "target": delivery.target,
                         "attempts": delivery.attempts,
-                        "view": inbox.view_of(notification),
+                        "view": view,
                     }
                 )
         return claimed
@@ -139,6 +152,8 @@ class DeliveryWorker:
             raise
         except channels.Gone as exc:
             await asyncio.to_thread(self._finish, item, "gone", _short_error(exc))
+            if exc.event is not None and self._bus is not None:
+                self._bus.publish(*exc.event)
             return
         except Exception as exc:  # noqa: BLE001 — any failure is a retry
             error = _short_error(exc)
@@ -150,9 +165,10 @@ class DeliveryWorker:
                 attempts,
                 error,
             )
-            if attempts >= MAX_ATTEMPTS:
+            notification = item.get("kind", "notification") == "notification"
+            if attempts >= (MAX_ATTEMPTS if notification else MAX_ATTEMPTS_EPHEMERAL):
                 await asyncio.to_thread(self._finish, item, "failed", error, attempts=attempts)
-                if self._bus is not None:
+                if self._bus is not None and notification:
                     self._bus.publish(
                         "notify.delivery_failed",
                         {

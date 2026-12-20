@@ -79,6 +79,11 @@ class Settings(BaseSettings):
     # (writes still need it) — for a hub already behind network-layer auth.
     public_read: bool = False
 
+    # Web Push (F19): the JWT `sub` push services may use to reach you. The
+    # VAPID key lives in <data>/vapid.pem — back it up with the data dir, a
+    # new key invalidates every phone's subscription.
+    vapid_subject: str = "mailto:bifrost@localhost"
+
     # GitOps repo the declarative layer commits to (docs/control-plane.md,
     # F10). https URL + token, or ssh URL + private key file. Unset → only
     # the ephemeral layer exists; cards show no drift, no versions.

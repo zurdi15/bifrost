@@ -35,7 +35,8 @@ from app.auth.deps import (
 )
 from app.config import settings
 from app.db import session_scope
-from app.models import AuthSession
+from app.models import AuthSession, Device
+from app.notify import vapid
 
 log = logging.getLogger(__name__)
 
@@ -398,11 +399,24 @@ def device_session(body: DeviceSession) -> dict:
             owner_sub=payload["sub"],
             owner_name=payload["username"],
         )
-        device_id = row.id
+        session.flush()
+        device = Device(
+            token_id=row.id,
+            platform=body.platform or "android",
+            model=body.model,
+            app_version=body.app_version,
+        )
+        session.add(device)
+        session.flush()
+        device_id = device.id
     return {
         "device_id": device_id,
         "token": token,
         "owner": {"sub": payload["sub"], "username": payload["username"]},
         "scopes": ["operate"],
-        "hub": {"version": settings.hub_version, "api": 1, "vapid_public_key": None},
+        "hub": {
+            "version": settings.hub_version,
+            "api": 1,
+            "vapid_public_key": vapid.keys().public_key,
+        },
     }

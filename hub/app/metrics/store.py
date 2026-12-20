@@ -154,15 +154,18 @@ class MetricsStore:
         deadline = time.monotonic() + FLUSH_INTERVAL_S
         while True:
             timeout = max(deadline - time.monotonic(), 0.05)
+            item = None
             try:
                 async with asyncio.timeout(timeout):
                     if self._flush_event.is_set():
                         raise TimeoutError
-                    node_id, ts, samples = await self._queue.get()
-                    rows = await asyncio.to_thread(self._to_rows_sync, node_id, ts, samples)
-                    pending.extend(rows)
+                    item = await self._queue.get()
             except TimeoutError:
                 pass
+            if item is not None:
+                # Outside the timeout: cancelling the conversion midway would
+                # drop a sample already taken off the queue.
+                pending.extend(await asyncio.to_thread(self._to_rows_sync, *item))
             forced = self._flush_event.is_set()
             if pending and (
                 forced or len(pending) >= FLUSH_MAX_ROWS or time.monotonic() >= deadline

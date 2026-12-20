@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.alerts.engine import push_devices
 from app.auth.deps import require_operate_if_identity
 from app.config import settings
 from app.db import get_session, session_scope
@@ -15,7 +16,7 @@ from app.notify.render import render
 
 router = APIRouter()
 
-NOTIFIERS = ("inbox", "ntfy", "webhook", "telegram")
+NOTIFIERS = ("inbox", "push", "ntfy", "webhook", "telegram")
 MATCH_MAX_KEYS = 10
 
 
@@ -81,6 +82,10 @@ def _validate(kind: str, notifier: str, target: str, min_severity: str, match: d
         )
     if notifier != "inbox" and not target.strip():
         raise HTTPException(status_code=422, detail=f"a {notifier} rule needs a target")
+    if notifier == "push" and not (target.strip() == "*" or target.strip().isdigit()):
+        raise HTTPException(
+            status_code=422, detail="a push rule targets * (every phone) or a device id"
+        )
     if min_severity not in ("info", "warning"):
         raise HTTPException(status_code=422, detail="min_severity must be info or warning")
     _validate_match(match)
@@ -177,8 +182,15 @@ async def test_rule(rule_id: int) -> dict:
         "tag": rendered.tag,
         "data": data,
     }
+    targets = [rule.target]
+    if rule.notifier == "push" and rule.target == "*":
+        with session_scope() as session:
+            targets = push_devices(session)
+        if not targets:
+            raise HTTPException(status_code=409, detail="no phone has a push subscription")
     try:
-        await channels.send(rule.notifier, rule.target, view)
+        for target in targets:
+            await channels.send(rule.notifier, target, view)
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"delivery failed: {exc}") from exc
     return {"sent": True}

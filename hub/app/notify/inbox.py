@@ -146,9 +146,17 @@ def mark_read(
 
 
 def purge(now: int | None = None) -> int:
-    cutoff = (now or int(time.time())) - settings.notify_retention_d * 86400
+    now = now or int(time.time())
+    cutoff = now - settings.notify_retention_d * 86400
     with session_scope() as session:
         result = session.execute(delete(Notification).where(Notification.ts < cutoff))
+        # Dismiss and test pushes belong to no notification: a day is plenty.
+        session.execute(
+            delete(NotificationDelivery).where(
+                NotificationDelivery.notification_id.is_(None),
+                NotificationDelivery.created_at < now - 86400,
+            )
+        )
         return result.rowcount or 0
 
 

@@ -252,6 +252,7 @@ SAMPLES: list[tuple[str, dict]] = [
             "title": "berserk 0.44.0 desplegado",
         },
     ),
+    ("device.push_gone", {"device_id": 3, "device": "Pixel 8", "owner": "alice"}),
     *[
         (
             "notify.external",

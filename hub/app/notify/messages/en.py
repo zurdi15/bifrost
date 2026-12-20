@@ -120,11 +120,18 @@ MESSAGES: dict[tuple[str, str], tuple[str, list[str]]] = {
     ("hub.upgraded", "upgraded"): ("bifrost {to} deployed", ["The hub went from {from} to {to}."]),
     ("container.event", "event"): ("{name}: {action}", ["{image}"]),
     **{("notify.external", status): ("{title}", ["{body}"]) for status in STATUSES},
+    ("device.push_gone", "gone"): (
+        "{device} no longer gets notifications",
+        ["Its push subscription expired[[ ({owner}'s)]]. Open the app to renew it."],
+    ),
     ("notify.delivery_failed", "failed"): (
         "A notification did not arrive via {channel}",
         ["“{title}”: {error} after {attempts} attempts."],
     ),
 }
+
+# The push a phone asks for to check the path end to end (F19).
+TEST_PUSH = ("Bifrost test", "If you can read this, notifications get through.")
 
 FIXED = {
     "no_answer": "No answer through the gateway.",

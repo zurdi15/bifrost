@@ -496,6 +496,19 @@ _add(
 )
 _add(
     TopicSpec(
+        "device.push_gone",
+        "system",
+        {"gone": "warn"},
+        lambda d: "gone",
+        ("Móvil sin avisos push", "Phone lost push"),
+        tag=lambda d: f"device:{d.get('device_id')}:push",
+        project=lambda d: "bifrost",
+        host=lambda d: d.get("device"),
+        route=lambda d: "/settings",
+    )
+)
+_add(
+    TopicSpec(
         "notify.delivery_failed",
         "system",
         {"failed": "warn"},
