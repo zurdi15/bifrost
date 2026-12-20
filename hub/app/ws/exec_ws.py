@@ -14,7 +14,7 @@ from sqlalchemy import select
 from app.actions import exec as exec_actions
 from app.actions.runner import serialize_action
 from app.actions.targets import DockerTarget, K8sTarget, parse_target
-from app.auth.deps import client_ip, stamp, ws_actor
+from app.auth.deps import client_ip, stamp, ws_actor, ws_subprotocol
 from app.config import settings
 from app.db import session_scope
 from app.models import Action
@@ -35,7 +35,7 @@ def _action(action_id: int) -> dict | None:
 
 @router.websocket("/api/ws/exec")
 async def exec_ws(ws: WebSocket) -> None:
-    await ws.accept()
+    await ws.accept(subprotocol=ws_subprotocol(ws))
     try:
         async with asyncio.timeout(OPEN_TIMEOUT_S):
             first = json.loads(await ws.receive_text())

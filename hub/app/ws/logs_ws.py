@@ -12,7 +12,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app.actions import docker as docker_actions
 from app.actions.targets import DockerTarget, K8sTarget, parse_target
-from app.auth.deps import ws_actor
+from app.auth.deps import ws_actor, ws_subprotocol
 from app.config import settings
 from app.k8s import ops
 
@@ -25,7 +25,7 @@ OPEN_TIMEOUT_S = 10.0
 
 @router.websocket("/api/ws/logs")
 async def logs_ws(ws: WebSocket) -> None:
-    await ws.accept()
+    await ws.accept(subprotocol=ws_subprotocol(ws))
     try:
         async with asyncio.timeout(OPEN_TIMEOUT_S):
             first = json.loads(await ws.receive_text())

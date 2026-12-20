@@ -160,3 +160,27 @@ def test_reading_dismisses_on_every_phone(client, oidc):  # noqa: F811
         assert sorted(r.target for r in rows) == sorted([str(first), str(second)])
         assert all(r.kind == "dismiss" and r.notification_id is None for r in rows)
         assert {json.dumps(json.loads(r.payload_json)) for r in rows} == {'{"ids": [4, 5]}'}
+
+
+def test_app_logout_revokes_its_token_and_push(client, oidc):  # noqa: F811
+    headers, _ = device()
+    client.put("/api/v1/devices/me/push", json=SUB, headers=headers)
+    assert client.post("/api/v1/auth/logout", headers=headers).status_code == 200
+    assert client.get("/api/v1/devices/me", headers=headers).status_code == 401
+    with session_scope() as session:
+        [row] = session.scalars(select(Device)).all()
+        assert row.push_state == "none" and row.push_endpoint is None
+
+
+def test_live_socket_takes_the_token_as_a_subprotocol(client, oidc):  # noqa: F811
+    import pytest
+    from starlette.websockets import WebSocketDisconnect
+
+    _, token = make_token("device", "Pixel 8", owner_name="alice", owner_sub="sub-alice")
+    with client.websocket_connect("/api/ws/ui", subprotocols=["bifrost.bearer", token]) as ws:
+        assert ws.accepted_subprotocol == "bifrost.bearer"
+    with (
+        pytest.raises(WebSocketDisconnect),
+        client.websocket_connect("/api/ws/ui", subprotocols=["bifrost.bearer", "bfd_nope"]) as ws,
+    ):
+        ws.receive_text()

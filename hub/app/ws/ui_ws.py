@@ -6,7 +6,7 @@ import time
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
-from app.auth.deps import socket_allowed
+from app.auth.deps import socket_allowed, ws_subprotocol
 from app.bus import EventBus
 
 logger = logging.getLogger("bifrost.ui_ws")
@@ -63,7 +63,7 @@ async def ui_ws(ws: WebSocket) -> None:
     if not await socket_allowed(ws):
         await ws.close(code=4401)  # before accept: the handshake gets a 403
         return
-    await ws.accept()
+    await ws.accept(subprotocol=ws_subprotocol(ws))
 
     subscriptions: set[str] = {"metrics", "nodes", "containers", "k8s", "events", "notify"}
     queue = bus.subscribe()

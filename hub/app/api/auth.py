@@ -23,6 +23,7 @@ from joserfc.errors import JoseError
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
+from app.api.health import API_LEVEL
 from app.auth.credentials import consume_code, mint_code, mint_token, random_secret, s256, sha256
 from app.auth.deps import (
     BREAK_GLASS_SUB,
@@ -35,7 +36,7 @@ from app.auth.deps import (
 )
 from app.config import settings
 from app.db import session_scope
-from app.models import AuthSession, Device
+from app.models import AuthSession, Device, MachineToken
 from app.notify import vapid
 
 log = logging.getLogger(__name__)
@@ -321,6 +322,18 @@ def logout(request: Request, response: Response) -> dict:
             row = session.get(AuthSession, actor.session_id)
             if row is not None and row.revoked_at is None:
                 row.revoked_at = int(time.time())
+    elif actor is not None and actor.kind == "device" and actor.token_id is not None:
+        # The app signing out: its token dies with it, and push stops.
+        now = int(time.time())
+        with session_scope() as session:
+            token = session.get(MachineToken, actor.token_id)
+            if token is not None and token.revoked_at is None:
+                token.revoked_at = now
+            device = session.scalar(select(Device).where(Device.token_id == actor.token_id))
+            if device is not None:
+                device.push_endpoint = device.push_p256dh = device.push_auth = None
+                device.push_state = "none"
+                device.push_updated_at = now
     response.delete_cookie(SESSION_COOKIE, path="/")
     return {"logout_url": settings.oidc_logout_url or None}
 
@@ -416,7 +429,7 @@ def device_session(body: DeviceSession) -> dict:
         "scopes": ["operate"],
         "hub": {
             "version": settings.hub_version,
-            "api": 1,
+            "api": API_LEVEL,
             "vapid_public_key": vapid.keys().public_key,
         },
     }

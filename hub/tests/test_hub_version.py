@@ -16,7 +16,7 @@ from app.notify.version import check_upgrade
 def test_version_strip_and_health(client, monkeypatch):
     monkeypatch.setattr(settings, "version", "v0.35.0")
     assert settings.hub_version == "0.35.0"
-    assert client.get("/api/v1/health").json() == {"status": "ok", "version": "0.35.0"}
+    assert client.get("/api/v1/health").json() == {"status": "ok", "version": "0.35.0", "api": 1}
     monkeypatch.setattr(settings, "version", "dev")
     assert client.get("/api/v1/health").json()["version"] == "dev"
 

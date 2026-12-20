@@ -11,6 +11,8 @@ disabled cluster so the watcher never tries to reach it.
 Usage (dev.sh --seed does this for you):
     cd hub && uv run python scripts/dev_seed.py [--hub http://localhost:8000]
 
+Against a hub behind OIDC, pass a service token in BIFROST_TOKEN.
+
 Runs until Ctrl-C, keeping the fake agents alive.
 """
 
@@ -404,7 +406,11 @@ async def main() -> None:
     )
     args = parser.parse_args()
 
-    async with httpx.AsyncClient(base_url=args.hub, timeout=10) as client:
+    # A hub behind OIDC wants a machine token for its API:
+    #   docker exec … python -m app.cli token create --kind service --name seed
+    token = os.environ.get("BIFROST_TOKEN", "").strip()
+    auth = {"Authorization": f"Bearer {token}"} if token else {}
+    async with httpx.AsyncClient(base_url=args.hub, timeout=10, headers=auth) as client:
         await wait_healthy(client)
         await seed_rest(client)
     seed_k8s(Path(args.data_dir))

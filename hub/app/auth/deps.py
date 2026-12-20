@@ -150,10 +150,33 @@ def actor_from_key(key: str | None) -> Actor | None:
     return Actor(kind="operator-key", name="operator-key", scopes=["operate"], via="key")
 
 
+# A browser or WebView cannot set headers on a WebSocket: the app offers the
+# subprotocols ["bifrost.bearer", "<token>"] and the hub picks the first.
+WS_BEARER = "bifrost.bearer"
+
+
+def ws_subprotocols(conn: HTTPConnection) -> list[str]:
+    header = conn.headers.get("sec-websocket-protocol", "")
+    return [part.strip() for part in header.split(",") if part.strip()]
+
+
+def ws_subprotocol(conn: HTTPConnection) -> str | None:
+    """The subprotocol to accept with: bifrost.bearer when offered."""
+    return WS_BEARER if WS_BEARER in ws_subprotocols(conn) else None
+
+
 def bearer_of(conn: HTTPConnection) -> str | None:
     header = conn.headers.get("authorization", "")
     scheme, _, value = header.partition(" ")
-    return value.strip() if scheme.lower() == "bearer" and value.strip() else None
+    if scheme.lower() == "bearer" and value.strip():
+        return value.strip()
+    if conn.scope.get("type") == "websocket":
+        offered = ws_subprotocols(conn)
+        if WS_BEARER in offered:
+            index = offered.index(WS_BEARER)
+            if index + 1 < len(offered):
+                return offered[index + 1]
+    return None
 
 
 def current_actor(conn: HTTPConnection) -> Actor | None:
@@ -286,6 +309,8 @@ def ws_actor(conn: HTTPConnection, first: dict) -> Actor | None:
     if settings.control_mode == "open":
         return OPEN_ACTOR
     token = first.get("token")
+    if not (isinstance(token, str) and token):
+        token = bearer_of(conn)  # offered as a subprotocol (the app)
     if isinstance(token, str) and token:
         return actor_from_token(token, client_ip(conn))
     cookie = conn.cookies.get(SESSION_COOKIE)
