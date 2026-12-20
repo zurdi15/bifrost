@@ -818,7 +818,7 @@
     "kindLabel": "token kind",
     "kindHint": {
       "service": "operates like a user: bots, scripts",
-      "producer": "only sends notifications (phase F18)"
+      "producer": "only sends notifications: POST /api/v1/notify"
     },
     "namePlaceholder": "name (e.g. telegram-bot)",
     "create": "create token",

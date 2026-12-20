@@ -452,6 +452,7 @@ class Notification(Base):
     __table_args__ = (
         Index("ix_notifications_ts", "ts"),
         Index("ix_notifications_tag", "tag"),
+        Index("ux_notifications_idempotency", "producer_id", "idempotency_key", unique=True),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -472,6 +473,7 @@ class Notification(Base):
     data_json: Mapped[str] = mapped_column(default="{}")
     producer_id: Mapped[int | None]
     source_name: Mapped[str | None]
+    idempotency_key: Mapped[str | None]  # producer retries (F18), unique per producer
     read_at: Mapped[int | None]
     archived_at: Mapped[int | None]
 

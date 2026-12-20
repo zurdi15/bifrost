@@ -252,4 +252,19 @@ SAMPLES: list[tuple[str, dict]] = [
             "title": "berserk 0.44.0 desplegado",
         },
     ),
+    *[
+        (
+            "notify.external",
+            {
+                "notification_id": 0,
+                "status": status,
+                "category": "agent",
+                "title": f"bifrost: tests {status}",
+                "body": "pytest: 3 failed",
+                "project": "bifrost",
+                "source": "claude-code",
+            },
+        )
+        for status in ("ok", "fail", "warn", "info", "ask")
+    ],
 ]

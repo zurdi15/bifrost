@@ -268,7 +268,10 @@ const deliveryTone = (status: string): 'up' | 'warn' | 'down' | 'neutral' =>
               </BfButton>
             </div>
             <div class="foot">
-              <span class="meta bf-metric">{{ item.topic }} · {{ formatClock(item.ts) }}</span>
+              <span class="meta bf-metric"
+                >{{ item.source === 'producer' ? item.source_name : item.topic }} ·
+                {{ formatClock(item.ts) }}</span
+              >
               <span class="deliveries">
                 <BfChip
                   v-for="d in deliveries[item.id] ?? []"

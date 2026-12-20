@@ -480,6 +480,20 @@ _add(
         host=node_of,
     )
 )
+# A producer's own notification (F18): the producer wrote the text; the row
+# already exists when this is published, the engine only routes deliveries.
+_add(
+    TopicSpec(
+        "notify.external",
+        "agent",
+        {status: status for status in STATUSES},
+        lambda d: d.get("status") if d.get("status") in STATUSES else "ok",
+        ("Aviso de un productor", "Producer notification"),
+        tag=lambda d: d.get("tag"),
+        project=lambda d: d.get("project"),
+        host=lambda d: d.get("host"),
+    )
+)
 _add(
     TopicSpec(
         "notify.delivery_failed",

@@ -17,12 +17,15 @@ from sqlalchemy import select
 
 from app.bus import Event, EventBus
 from app.db import session_scope
-from app.models import AlertRule, NotificationDelivery
+from app.models import AlertRule, Notification, NotificationDelivery
 from app.notify import catalog, inbox
 from app.notify.enrich import enrich
 from app.notify.render import render
 
 logger = logging.getLogger("bifrost.alerts")
+
+# A producer's notification (F18): its row exists before the event does.
+EXTERNAL = "notify.external"
 
 SEVERITY_RANK = catalog.SEVERITY_RANK
 
@@ -90,14 +93,23 @@ class AlertEngine:
 
     def _record(self, event: Event, rules: list[AlertRule]) -> tuple[dict, int] | None:
         spec = catalog.get(event.topic)
+        if spec is None:
+            return None
         with session_scope() as session:
-            data = enrich(session, event.topic, event.data)
-            rendered = render(event.topic, data)
-            if rendered is None or spec is None:
-                return None
-            row = inbox.create(
-                session, rendered, source="rule", data=data, ts=event.ts, event_seq=event.seq
-            )
+            if event.topic == EXTERNAL:
+                # The producer's row is already in the inbox (POST /notify):
+                # rules only decide where else it goes.
+                row = session.get(Notification, event.data.get("notification_id"))
+                if row is None or row.source != "producer":
+                    return None
+            else:
+                data = enrich(session, event.topic, event.data)
+                rendered = render(event.topic, data)
+                if rendered is None:
+                    return None
+                row = inbox.create(
+                    session, rendered, source="rule", data=data, ts=event.ts, event_seq=event.seq
+                )
             queued: set[tuple[str, str]] = set()
             if spec.deliver:
                 now = int(time.time())
@@ -136,7 +148,7 @@ class AlertEngine:
         if result is None:
             return None
         summary, queued = result
-        if self._bus is not None:
+        if self._bus is not None and event.topic != EXTERNAL:
             self._bus.publish("notify.created", summary)
         if queued and self._kick is not None:
             self._kick()

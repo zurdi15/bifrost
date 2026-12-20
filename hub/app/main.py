@@ -34,6 +34,7 @@ from app.api import icons as icons_api
 from app.api import k8s as k8s_api
 from app.api import metrics as metrics_api
 from app.api import notifications as notifications_api
+from app.api import notify_ingest as notify_ingest_api
 from app.api import tailnet as tailnet_api
 from app.api import tokens as tokens_api
 from app.api import updates as updates_api
@@ -211,6 +212,7 @@ def create_app() -> FastAPI:
     app.include_router(control_router, prefix=api_prefix)
     app.include_router(auth_api.router, prefix=api_prefix)
     app.include_router(tokens_api.router, prefix=api_prefix)
+    app.include_router(notify_ingest_api.router, prefix=api_prefix)
     app.include_router(actions_api.router, prefix=api_prefix)
     app.include_router(updates_api.router, prefix=api_prefix)
     app.include_router(gitops_api.router, prefix=api_prefix)

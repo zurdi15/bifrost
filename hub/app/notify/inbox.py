@@ -85,7 +85,11 @@ def view_of(row: Notification) -> dict:
         "data": json.loads(row.data_json or "{}"),
         "read_at": row.read_at,
         "archived_at": row.archived_at,
-        "producer": None,
+        "producer": (
+            {"id": row.producer_id, "name": json.loads(row.data_json or "{}").get("producer")}
+            if row.producer_id is not None
+            else None
+        ),
         "source_name": row.source_name,
     }
 

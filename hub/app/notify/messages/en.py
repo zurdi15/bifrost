@@ -1,5 +1,7 @@
 """English catalogue: mirrors es.py key for key (test_notify_catalog checks)."""
 
+from app.notify.catalog import STATUSES
+
 WORDS = {
     "unknown": "unknown",
     "action.restart": "Restart",
@@ -117,6 +119,7 @@ MESSAGES: dict[tuple[str, str], tuple[str, list[str]]] = {
     ),
     ("hub.upgraded", "upgraded"): ("bifrost {to} deployed", ["The hub went from {from} to {to}."]),
     ("container.event", "event"): ("{name}: {action}", ["{image}"]),
+    **{("notify.external", status): ("{title}", ["{body}"]) for status in STATUSES},
     ("notify.delivery_failed", "failed"): (
         "A notification did not arrive via {channel}",
         ["“{title}”: {error} after {attempts} attempts."],

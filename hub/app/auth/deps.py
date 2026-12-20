@@ -45,6 +45,7 @@ class Actor:
     sub: str | None = None
     owner: str | None = None
     via: str = "none"  # bearer | cookie | key | open
+    token_id: int | None = None  # the machine token behind a bearer actor
     session_id: str | None = None  # sha256 of the cookie, for logout
 
     @property
@@ -107,6 +108,7 @@ def actor_from_token(token: str, ip: str | None = None) -> Actor | None:
             sub=row.owner_sub,
             owner=row.owner_name,
             via="bearer",
+            token_id=row.id,
         )
 
 

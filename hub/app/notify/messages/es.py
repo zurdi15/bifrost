@@ -5,6 +5,8 @@ with a missing field is dropped. `[[…]]` is an optional segment, dropped on
 its own when one of its fields is missing.
 """
 
+from app.notify.catalog import STATUSES
+
 WORDS = {
     "unknown": "desconocido",
     "action.restart": "Reiniciar",
@@ -131,6 +133,7 @@ MESSAGES: dict[tuple[str, str], tuple[str, list[str]]] = {
     ),
     ("hub.upgraded", "upgraded"): ("bifrost {to} desplegado", ["El hub pasó de {from} a {to}."]),
     ("container.event", "event"): ("{name}: {action}", ["{image}"]),
+    **{("notify.external", status): ("{title}", ["{body}"]) for status in STATUSES},
     ("notify.delivery_failed", "failed"): (
         "Un aviso no llegó por {channel}",
         ["«{title}»: {error} tras {attempts} intentos."],

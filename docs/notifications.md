@@ -782,15 +782,19 @@ answers the existing notification instead of creating one (CI retries). Stored i
 `notifications.idempotency_key` (added by F18's revision) with a unique index on
 `(producer_id, idempotency_key)`; retention drops old keys with their rows.
 
-Answers: `201 {"id": 42, "url": "<PUBLIC_URL>/inbox/42"}` · `401` no/invalid/revoked token
+Answers: `201 {"id": 42, "url": "<PUBLIC_URL>/inbox/42"}` (`200` with the same body when an
+`Idempotency-Key` replays an existing one) · `401` no/invalid/revoked token
 · `403` token without `notify` · `413` body over 16 KB · `422` validation (detail names the
 field) · `429` over the token's budget (`Retry-After`).
 
 Rate limit: token bucket per token in memory, 30 per minute, burst 10.
 
-Effect: insert the row (`source='producer'`, `producer_id`, `source_name`), publish
-`notify.external {notification_id, status, category, project, tag, source}`; the engine
-routes it like any event (rules on `notify.external` or `*`, severity from status).
+Effect: insert the row (`source='producer'`, `producer_id`, `source_name` = `source` or
+the token's name) — it is in the inbox whatever the rules say — publish `notify.created`
+and `notify.external {notification_id, status, category, project, host, tag, source}`; the
+engine routes it like any event (rules on `notify.external` or `*`, severity from status)
+but reuses the row instead of rendering one: it only adds deliveries. The token is required
+in every control mode, `open` included.
 
 Reference client: any HTTP client.
 
@@ -801,6 +805,9 @@ curl -fsS -X POST "$BIFROST_URL/api/v1/notify" \
 ```
 
 ### Operator key removed
+
+*Not done yet, on purpose:* the ingest above shipped first; the key goes once the
+deployment has followed F17's migration steps (service tokens handed out, key unset).
 
 `BIFROST_OPERATOR_KEY` is no longer read; if it is set, the hub logs an error at startup
 saying it is ignored. Control modes: `off`, `open`, `oidc`. Update `CLAUDE.md`,

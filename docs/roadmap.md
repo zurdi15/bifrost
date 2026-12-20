@@ -83,7 +83,7 @@ plus per-machine tokens.
   heartbeat to a dead-man's switch, Inbox view.
 - **F17 — Identity** *(implemented)*: OIDC login (browser, app via one-time code), hub sessions, machine
   tokens, break-glass CLI; operator key deprecated.
-- **F18 — Producer ingest**: `POST /api/v1/notify`; operator key removed.
+- **F18 — Producer ingest** *(ingest implemented; key removal waits for the deployment)*: `POST /api/v1/notify`; operator key removed.
 - **F19 — Devices and Web Push**: VAPID, device push subscriptions, payload v1, dismiss sync.
 - **F20 — Android app** (`mobile/`): Capacitor + Vue + Audhumla, UnifiedPush, biometric
   writes.
