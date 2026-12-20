@@ -113,12 +113,13 @@ class Settings(BaseSettings):
 
     # Notifications (docs/notifications.md, F16). Locale of rendered text
     # (es | en), days rows are kept, external base URL for links, and an
-    # optional dead-man's switch pinged every heartbeat_interval_s.
+    # optional dead-man's switch pinged every heartbeat_ping_interval_s (not the agents'
+    # heartbeat_interval_s above: that one drives degraded/offline).
     notify_locale: str = "en"
     notify_retention_d: int = 90
     public_url: str = ""
     heartbeat_url: str = ""
-    heartbeat_interval_s: int = 60
+    heartbeat_ping_interval_s: int = 60
 
     # Baked into the image at build time (Dockerfile ARG VERSION); "dev"
     # locally. A leading "v" (the release passes the tag name) is ignored.

@@ -36,4 +36,4 @@ async def heartbeat_loop() -> None:
             if not failing:
                 logger.warning("heartbeat ping failed: %s", exc)
             failing = True
-        await asyncio.sleep(max(MIN_INTERVAL_S, settings.heartbeat_interval_s))
+        await asyncio.sleep(max(MIN_INTERVAL_S, settings.heartbeat_ping_interval_s))

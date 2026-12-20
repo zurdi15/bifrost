@@ -63,7 +63,7 @@ def test_heartbeat_pings_and_survives(monkeypatch):
 
     monkeypatch.setattr(channels, "transport", httpx.MockTransport(handler))
     monkeypatch.setattr(settings, "heartbeat_url", "https://hc.example/ping/x")
-    monkeypatch.setattr(settings, "heartbeat_interval_s", 0)
+    monkeypatch.setattr(settings, "heartbeat_ping_interval_s", 0)
     monkeypatch.setattr(heartbeat, "MIN_INTERVAL_S", 0.01)
 
     async def scenario():
@@ -80,3 +80,13 @@ def test_heartbeat_pings_and_survives(monkeypatch):
 def test_heartbeat_disabled_without_url(monkeypatch):
     monkeypatch.setattr(settings, "heartbeat_url", "")
     asyncio.run(asyncio.wait_for(heartbeat.heartbeat_loop(), 1))
+
+
+def test_dead_mans_switch_interval_is_not_the_agents_heartbeat():
+    """F16's ping interval once shadowed the agents' heartbeat (15 → 60 s, so a dead node
+    took three minutes to go offline). Two settings, two defaults."""
+    from app.config import Settings
+
+    fresh = Settings()
+    assert fresh.heartbeat_interval_s == 15
+    assert fresh.heartbeat_ping_interval_s == 60

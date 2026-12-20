@@ -115,7 +115,7 @@ an inbox. No auth changes.
 | `BIFROST_NOTIFY_LOCALE` | `en` | `es` or `en`: language of rendered notifications (all channels). |
 | `BIFROST_NOTIFY_RETENTION_D` | `90` | Days notifications (and their deliveries) are kept. |
 | `BIFROST_PUBLIC_URL` | *(empty)* | External base URL of the hub (`https://hub.example`). Used for links in notifications; required from F17 on (OIDC redirect, Origin checks). |
-| `BIFROST_HEARTBEAT_URL` | *(empty)* | GET every `BIFROST_HEARTBEAT_INTERVAL_S` (60). Point it at a dead-man's switch (healthchecks.io, Uptime Kuma push monitor). |
+| `BIFROST_HEARTBEAT_URL` | *(empty)* | GET every `BIFROST_HEARTBEAT_PING_INTERVAL_S` (60). Point it at a dead-man's switch (healthchecks.io, Uptime Kuma push monitor). |
 | `BIFROST_VERSION` | `dev` | Baked into the image at build time (see below); not set by hand. |
 
 ### Schema (one Alembic revision, `notifications`)
@@ -428,7 +428,7 @@ the phone, a thread in the inbox.
 ### Heartbeat
 
 `notify/heartbeat.py`: when `BIFROST_HEARTBEAT_URL` is set, `GET` it every
-`BIFROST_HEARTBEAT_INTERVAL_S` with a 10 s timeout. Failures log one warning per streak and
+`BIFROST_HEARTBEAT_PING_INTERVAL_S` with a 10 s timeout. Failures log one warning per streak and
 never raise. It reports the process, not health: the dead-man's switch catches a dead hub,
 a dead host and a dead network alike.
 
