@@ -53,6 +53,23 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
 
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npm test
+      # guard + vue-tsc + vite build; the APK itself is built on mobile-v* tags (mobile.yml)
+      - run: npm run build
+
   images:
     runs-on: ubuntu-latest
     needs: [hub, agent, frontend]

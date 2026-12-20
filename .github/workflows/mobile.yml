@@ -1,0 +1,78 @@
+# The Android app (mobile/): a signed APK per mobile-vX.Y.Z tag, attached to that tag's
+# GitHub Release. Distribution is the APK itself (or Obtainium pointed at this repo), no
+# Play Store. Its own tag line: the app releases apart from the hub and agent images.
+name: mobile
+
+on:
+  push:
+    tags: ["mobile-v*"]
+  # Rebuild by hand for an existing tag (a fix landed after the tag): runs the chosen ref's
+  # code and uploads to the release of `tag`.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (mobile-vX.Y.Z)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Check the tag matches package.json
+        run: |
+          VERSION="${RELEASE_TAG#mobile-v}"
+          test "$VERSION" = "$(node -p "require('./package.json').version")" || {
+            echo "tag $RELEASE_TAG but mobile/package.json says $(node -p "require('./package.json').version")" >&2
+            exit 1
+          }
+
+      - run: npm ci
+      - run: npm run test
+      - run: npm run build
+      - run: npx cap sync android
+
+      - name: Build the signed APK
+        working-directory: mobile/android
+        env:
+          BF_KEYSTORE_PASSWORD: ${{ secrets.BIFROST_ANDROID_KEYSTORE_PASSWORD }}
+          BF_KEY_ALIAS: ${{ secrets.BIFROST_ANDROID_KEY_ALIAS }}
+          BF_KEY_PASSWORD: ${{ secrets.BIFROST_ANDROID_KEY_PASSWORD }}
+          KEYSTORE_B64: ${{ secrets.BIFROST_ANDROID_KEYSTORE_B64 }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/bifrost.keystore"
+          export BF_KEYSTORE_FILE="$RUNNER_TEMP/bifrost.keystore"
+          VERSION="${RELEASE_TAG#mobile-v}"
+          IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION"
+          # Monotonic from the semver: 0.1.0 → 100, 1.2.3 → 10203.
+          export BF_VERSION_NAME="$VERSION"
+          export BF_VERSION_CODE=$(( MAJOR * 10000 + MINOR * 100 + PATCH ))
+          ./gradlew --no-daemon assembleRelease
+          rm -f "$RUNNER_TEMP/bifrost.keystore"
+          mv app/build/outputs/apk/release/app-release.apk "bifrost-${RELEASE_TAG}.apk"
+
+      - name: Attach the APK to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$RELEASE_TAG" > /dev/null 2>&1 \
+            || gh release create "$RELEASE_TAG" --title "Bifrost app ${RELEASE_TAG#mobile-v}" --notes "Android app. Install the APK, or follow this repository in Obtainium."
+          gh release upload "$RELEASE_TAG" "android/bifrost-${RELEASE_TAG}.apk" --clobber

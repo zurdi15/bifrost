@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- From Audhumla's bifrost theme (dark scheme): accent and canvas. -->
+    <color name="bf_accent">#60A5FA</color>
+    <color name="bf_canvas">#0A0D16</color>
+</resources>

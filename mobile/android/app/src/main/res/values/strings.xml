@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name" translatable="false">Bifrost</string>
+    <string name="title_activity_main" translatable="false">Bifrost</string>
+    <string name="package_name" translatable="false">dev.zurdi.bifrost</string>
+    <string name="custom_url_scheme" translatable="false">dev.zurdi.bifrost</string>
+    <string name="channel_alerts">Alerts</string>
+    <string name="channel_alerts_description">Something failed or needs you: a service down, a full disk, a failed deploy.</string>
+    <string name="channel_deploys">Deploys</string>
+    <string name="channel_deploys_description">New versions rolled out to your services.</string>
+    <string name="channel_agents">Agents</string>
+    <string name="channel_agents_description">Hosts and their agents coming and going.</string>
+    <string name="channel_info">Information</string>
+    <string name="channel_info_description">Everything else, quietly.</string>
+</resources>

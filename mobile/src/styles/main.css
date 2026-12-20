@@ -1,0 +1,16 @@
+@import 'tailwindcss';
+@import 'audhumla/tailwind.css';
+@import 'audhumla/fonts.css';
+@import 'audhumla/base.css';
+@import 'audhumla/themes/bifrost.css';
+
+html,
+body {
+  overscroll-behavior: none;
+}
+
+/* A long word (a URL in a title) must never widen the page: mobile browsers zoom the layout
+   viewport out to fit it, and every fixed sheet then sits below the screen. */
+html {
+  overflow-x: clip;
+}

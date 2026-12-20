@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed icon (Android 13+): the mark alone, inside the adaptive icon's safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="836"
+    android:viewportHeight="836">
+    <group
+        android:translateX="164"
+        android:translateY="164">
+        <path android:pathData="M 91.6 218.8 L 275.4 35.0" android:strokeColor="#FFFFFFFF" android:strokeWidth="48" android:strokeLineCap="round" />
+        <path android:pathData="M 119.9 269.8 L 303.7 85.9" android:strokeColor="#FFFFFFFF" android:strokeWidth="48" android:strokeLineCap="round" />
+        <path android:pathData="M 148.1 320.7 L 332.0 136.8" android:strokeColor="#FFFFFFFF" android:strokeWidth="48" android:strokeLineCap="round" />
+        <path android:pathData="M 176.4 371.6 L 360.3 187.7" android:strokeColor="#FFFFFFFF" android:strokeWidth="48" android:strokeLineCap="round" />
+        <path android:pathData="M 204.7 422.5 L 388.6 238.6" android:strokeColor="#FFFFFFFF" android:strokeWidth="48" android:strokeLineCap="round" />
+        <path android:pathData="M 233.0 473.4 L 416.8 289.6" android:strokeColor="#FFFFFFFF" android:strokeWidth="48" android:strokeLineCap="round" />
+    </group>
+</vector>

@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="channel_alerts">Alertas</string>
+    <string name="channel_alerts_description">Algo falló o te necesita: un servicio caído, un disco lleno, un despliegue fallido.</string>
+    <string name="channel_deploys">Despliegues</string>
+    <string name="channel_deploys_description">Versiones nuevas desplegadas en tus servicios.</string>
+    <string name="channel_agents">Agentes</string>
+    <string name="channel_agents_description">Hosts y sus agentes que se conectan o se pierden.</string>
+    <string name="channel_info">Información</string>
+    <string name="channel_info_description">Todo lo demás, sin molestar.</string>
+</resources>

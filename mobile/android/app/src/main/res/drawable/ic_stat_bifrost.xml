@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Bifrost mark in one colour, for the status bar (Android tints it). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <group
+        android:pivotX="256"
+        android:pivotY="256"
+        android:scaleX="0.98"
+        android:scaleY="0.98"
+        android:translateX="2"
+        android:translateY="2">
+        <path android:pathData="M 91.6 218.8 L 275.4 35.0" android:strokeColor="#FFFFFFFF" android:strokeWidth="48" android:strokeLineCap="round" />
+        <path android:pathData="M 119.9 269.8 L 303.7 85.9" android:strokeColor="#FFFFFFFF" android:strokeWidth="48" android:strokeLineCap="round" />
+        <path android:pathData="M 148.1 320.7 L 332.0 136.8" android:strokeColor="#FFFFFFFF" android:strokeWidth="48" android:strokeLineCap="round" />
+        <path android:pathData="M 176.4 371.6 L 360.3 187.7" android:strokeColor="#FFFFFFFF" android:strokeWidth="48" android:strokeLineCap="round" />
+        <path android:pathData="M 204.7 422.5 L 388.6 238.6" android:strokeColor="#FFFFFFFF" android:strokeWidth="48" android:strokeLineCap="round" />
+        <path android:pathData="M 233.0 473.4 L 416.8 289.6" android:strokeColor="#FFFFFFFF" android:strokeWidth="48" android:strokeLineCap="round" />
+    </group>
+</vector>
