@@ -4,7 +4,8 @@ export type ControlMode = 'off' | 'key' | 'open' | 'oidc';
 
 export interface Health {
   status: string;
-  version: string;
+  /** Missing on hubs from before the app. */
+  version?: string;
   /** Raised when the app needs something an older hub lacks. Missing on hubs before it. */
   api?: number;
 }

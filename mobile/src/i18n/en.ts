@@ -53,7 +53,9 @@ const en: typeof es = {
     problems: {
       unreachable: 'The hub cannot be reached. Are you on its network or VPN?',
       'not-bifrost': 'That address answers, but it is not a Bifrost hub.',
-      'too-old': 'The hub is too old for this app ({version}). Update the hub.',
+      'too-old': 'This is a Bifrost hub{version} from before this app. Update the hub.',
+      'too-old-no-login':
+        'This is a Bifrost hub{version} from before this app, with no login (mode {mode}). Update the hub and set up OIDC on it to use the app.',
       'no-login': 'The hub has no login (mode {mode}). Set up OIDC on the hub to use the app.',
       'insecure-login': 'Unencrypted login.',
     },

@@ -81,7 +81,7 @@ async function checkHub() {
   checked.value = result;
   if (result.problem) {
     urlError.value = t(`onboarding.problems.${result.problem}`, {
-      version: result.version,
+      version: result.version ? ` ${result.version}` : '',
       mode: result.mode,
     });
     return;

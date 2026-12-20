@@ -4,13 +4,15 @@ import { computed, ref } from 'vue';
 
 import { ApiError, configure, whenUnauthorized } from '../api/client';
 import { hub } from '../api/hub';
-import type { ControlMode } from '../api/types';
+import type { ControlMode, Health } from '../api/types';
 import { cacheClear } from '../lib/cache';
 import { challengeOf, newVerifier } from '../lib/pkce';
 import { isAndroid, native } from '../native';
 
 /** The API level this app needs from the hub (hub/app/api/health.py API_LEVEL). */
 export const NEEDS_API = 1;
+
+const MODES: readonly ControlMode[] = ['off', 'key', 'open', 'oidc'];
 
 const KEYS = { session: 'session', pending: 'pending-login' } as const;
 
@@ -24,7 +26,8 @@ interface Saved {
   vapid: string | null;
 }
 
-export type HubProblem = 'unreachable' | 'not-bifrost' | 'too-old' | 'no-login' | 'insecure-login';
+export type HubProblem =
+  'unreachable' | 'not-bifrost' | 'too-old' | 'too-old-no-login' | 'no-login' | 'insecure-login';
 
 export interface HubCheck {
   url: string;
@@ -75,26 +78,33 @@ export const useSession = defineStore('session', () => {
     ready.value = true;
   }
 
-  /** What the onboarding needs to know about a URL before logging in there. */
+  /**
+   * What the onboarding needs to know about a URL before logging in there. A Bifrost hub is
+   * told apart by its two open endpoints together: /health says ok and /control names a mode.
+   * Hubs from before the app answer /health without `version` or `api`: they are still Bifrost,
+   * just too old, and the person should hear that rather than "not a hub".
+   */
   async function check(url: string): Promise<HubCheck> {
     const base: HubCheck = { url, mode: 'off', version: '', problem: null };
-    let health;
+    let health: Health;
     try {
       health = await hub.health(url);
     } catch (error) {
       return { ...base, problem: error instanceof ApiError ? 'not-bifrost' : 'unreachable' };
     }
-    if (health?.status !== 'ok' || typeof health.version !== 'string')
-      return { ...base, problem: 'not-bifrost' };
-    const version = health.version;
-    if ((health.api ?? 0) < NEEDS_API) return { ...base, version, problem: 'too-old' };
+    if (health?.status !== 'ok') return { ...base, problem: 'not-bifrost' };
     let mode: ControlMode;
     try {
       mode = (await hub.control(url)).mode;
     } catch {
-      return { ...base, version, problem: 'not-bifrost' };
+      return { ...base, problem: 'not-bifrost' };
     }
-    if (mode !== 'oidc' && mode !== 'open') return { ...base, mode, version, problem: 'no-login' };
+    if (!MODES.includes(mode)) return { ...base, problem: 'not-bifrost' };
+    const version = typeof health.version === 'string' ? health.version : '';
+    const canLogin = mode === 'oidc' || mode === 'open';
+    if ((health.api ?? 0) < NEEDS_API)
+      return { ...base, mode, version, problem: canLogin ? 'too-old' : 'too-old-no-login' };
+    if (!canLogin) return { ...base, mode, version, problem: 'no-login' };
     return { ...base, mode, version };
   }
 

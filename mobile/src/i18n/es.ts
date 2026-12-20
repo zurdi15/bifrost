@@ -51,7 +51,9 @@ export default {
     problems: {
       unreachable: 'No se llega al hub. ¿Estás en su red o con la VPN?',
       'not-bifrost': 'Esa dirección responde, pero no es un hub de Bifrost.',
-      'too-old': 'El hub es demasiado antiguo para esta app ({version}). Actualiza el hub.',
+      'too-old': 'Es un hub de Bifrost{version}, anterior a esta app. Actualiza el hub.',
+      'too-old-no-login':
+        'Es un hub de Bifrost{version}, anterior a esta app y sin inicio de sesión (modo {mode}). Actualiza el hub y configura OIDC en él para usar la app.',
       'no-login':
         'El hub no tiene inicio de sesión (modo {mode}). Configura OIDC en el hub para usar la app.',
       'insecure-login': 'Inicio de sesión sin cifrar.',
