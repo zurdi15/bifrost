@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, onScopeDispose, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
-import { useRoute, useRouter } from "vue-router";
+import { computed, onMounted, onScopeDispose, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useRoute, useRouter } from 'vue-router';
 import {
   mdiAlertOutline,
   mdiArchiveArrowDownOutline,
@@ -9,25 +9,17 @@ import {
   mdiCloseCircleOutline,
   mdiHelpCircleOutline,
   mdiInformationOutline,
-} from "@mdi/js";
+} from '@mdi/js';
 
-import { api } from "@/api/client";
-import type {
-  HubAction,
-  NotificationDelivery,
-  NotificationItem,
-} from "@/api/types";
-import BfButton from "@/lib/primitives/BfButton.vue";
-import BfChip from "@/lib/primitives/BfChip.vue";
-import BfIcon from "@/lib/primitives/BfIcon.vue";
-import { useControlStore } from "@/stores/control";
-import { useLiveStore } from "@/stores/live";
-import {
-  INBOX_FILTERS,
-  type InboxFilter,
-  useNotificationsStore,
-} from "@/stores/notifications";
-import { formatClock, formatRelative } from "@/utils/format";
+import { api } from '@/api/client';
+import type { HubAction, NotificationDelivery, NotificationItem } from '@/api/types';
+import BfButton from '@/lib/primitives/BfButton.vue';
+import BfChip from '@/lib/primitives/BfChip.vue';
+import BfIcon from '@/lib/primitives/BfIcon.vue';
+import { useControlStore } from '@/stores/control';
+import { useLiveStore } from '@/stores/live';
+import { INBOX_FILTERS, type InboxFilter, useNotificationsStore } from '@/stores/notifications';
+import { formatClock, formatRelative } from '@/utils/format';
 
 // The hub's inbox (docs/notifications.md, F16): every notification a rule
 // recorded, whoever produced it. Rows expand in place; /inbox/:id opens one.
@@ -39,19 +31,16 @@ const live = useLiveStore();
 const control = useControlStore();
 
 const GLYPH: Record<string, { icon: string; tone: string }> = {
-  ok: { icon: mdiCheckCircleOutline, tone: "up" },
-  fail: { icon: mdiCloseCircleOutline, tone: "down" },
-  warn: { icon: mdiAlertOutline, tone: "warn" },
-  ask: { icon: mdiHelpCircleOutline, tone: "brand" },
-  info: { icon: mdiInformationOutline, tone: "muted" },
+  ok: { icon: mdiCheckCircleOutline, tone: 'up' },
+  fail: { icon: mdiCloseCircleOutline, tone: 'down' },
+  warn: { icon: mdiAlertOutline, tone: 'warn' },
+  ask: { icon: mdiHelpCircleOutline, tone: 'brand' },
+  info: { icon: mdiInformationOutline, tone: 'muted' },
 };
 const glyph = (status: string) => GLYPH[status] ?? GLYPH.info;
 
 const now = ref(Math.floor(Date.now() / 1000));
-const tick = setInterval(
-  () => (now.value = Math.floor(Date.now() / 1000)),
-  60_000,
-);
+const tick = setInterval(() => (now.value = Math.floor(Date.now() / 1000)), 60_000);
 onScopeDispose(() => clearInterval(tick));
 
 const openId = ref<number | null>(null);
@@ -85,7 +74,7 @@ async function open(id: number, push = true): Promise<void> {
   if (openId.value === id) {
     openId.value = null;
     confirming.value = null;
-    if (push) void router.replace("/inbox");
+    if (push) void router.replace('/inbox');
     return;
   }
   openId.value = id;
@@ -109,31 +98,21 @@ function toggleUnread(): void {
   void inbox.setFilter(inbox.filter, !inbox.unreadOnly);
 }
 
-async function runAction(
-  item: NotificationItem,
-  action: HubAction,
-): Promise<void> {
+async function runAction(item: NotificationItem, action: HubAction): Promise<void> {
   const key = `${item.id}:${action.id}`;
   if (action.destructive && confirming.value !== key) {
     confirming.value = key;
     return;
   }
   confirming.value = null;
-  await control.run(
-    action.kind,
-    action.target,
-    `${action.label} · ${item.title}`,
-    action.params,
-  );
+  await control.run(action.kind, action.target, `${action.label} · ${item.title}`, action.params);
 }
 
 /** Links inside the hub open in-app; anything else in a new tab. */
 function internalPath(url: string): string | null {
   try {
     const parsed = new URL(url, location.origin);
-    return parsed.origin === location.origin
-      ? parsed.pathname + parsed.search + parsed.hash
-      : null;
+    return parsed.origin === location.origin ? parsed.pathname + parsed.search + parsed.hash : null;
   } catch {
     return null;
   }
@@ -149,10 +128,9 @@ const groups = computed<Group[]>(() => {
   yesterday.setDate(today.getDate() - 1);
   const label = (ts: number): string => {
     const d = new Date(ts * 1000);
-    if (d.toDateString() === today.toDateString()) return t("events.today");
-    if (d.toDateString() === yesterday.toDateString())
-      return t("events.yesterday");
-    return d.toLocaleDateString([], { dateStyle: "medium" });
+    if (d.toDateString() === today.toDateString()) return t('events.today');
+    if (d.toDateString() === yesterday.toDateString()) return t('events.yesterday');
+    return d.toLocaleDateString([], { dateStyle: 'medium' });
   };
   const out: Group[] = [];
   for (const row of inbox.items) {
@@ -165,25 +143,23 @@ const groups = computed<Group[]>(() => {
 });
 
 const context = (item: NotificationItem): string =>
-  [item.project, item.host].filter(Boolean).join(" · ");
+  [item.project, item.host].filter(Boolean).join(' · ');
 
-const deliveryTone = (status: string): "up" | "warn" | "down" | "neutral" =>
-  status === "sent"
-    ? "up"
-    : status === "failed" || status === "gone"
-      ? "down"
-      : status === "pending"
-        ? "warn"
-        : "neutral";
+const deliveryTone = (status: string): 'up' | 'warn' | 'down' | 'neutral' =>
+  status === 'sent'
+    ? 'up'
+    : status === 'failed' || status === 'gone'
+      ? 'down'
+      : status === 'pending'
+        ? 'warn'
+        : 'neutral';
 </script>
 
 <template>
   <section class="inbox">
     <header class="section-head">
-      <h2 class="title">{{ t("inbox.title") }}</h2>
-      <BfChip v-if="live.connection === 'live'" tone="up" mono>{{
-        t("events.live")
-      }}</BfChip>
+      <h2 class="title">{{ t('inbox.title') }}</h2>
+      <BfChip v-if="live.connection === 'live'" tone="up" mono>{{ t('events.live') }}</BfChip>
       <span class="spacer" />
       <span class="segmented" role="group" :aria-label="t('inbox.filter')">
         <button
@@ -205,22 +181,16 @@ const deliveryTone = (status: string): "up" | "warn" | "down" | "neutral" =>
         :aria-pressed="inbox.unreadOnly"
         @click="toggleUnread"
       >
-        {{ t("inbox.unreadOnly") }}
-        <span v-if="inbox.unread > 0" class="count bf-metric">{{
-          inbox.unread
-        }}</span>
+        {{ t('inbox.unreadOnly') }}
+        <span v-if="inbox.unread > 0" class="count bf-metric">{{ inbox.unread }}</span>
       </button>
-      <BfButton
-        size="sm"
-        :disabled="inbox.unread === 0"
-        @click="inbox.markAllRead()"
-      >
-        {{ t("inbox.markAllRead") }}
+      <BfButton size="sm" :disabled="inbox.unread === 0" @click="inbox.markAllRead()">
+        {{ t('inbox.markAllRead') }}
       </BfButton>
     </header>
 
     <p v-if="inbox.loaded && inbox.items.length === 0" class="empty">
-      {{ inbox.unreadOnly ? t("inbox.emptyUnread") : t("inbox.empty") }}
+      {{ inbox.unreadOnly ? t('inbox.emptyUnread') : t('inbox.empty') }}
     </p>
 
     <div v-for="group in groups" :key="group.day" class="group">
@@ -250,9 +220,7 @@ const deliveryTone = (status: string): "up" | "warn" | "down" | "neutral" =>
             </span>
             <span class="main">
               <span class="row-title">{{ item.title }}</span>
-              <span v-if="context(item)" class="context bf-metric">{{
-                context(item)
-              }}</span>
+              <span v-if="context(item)" class="context bf-metric">{{ context(item) }}</span>
             </span>
             <time
               class="when bf-metric"
@@ -271,12 +239,8 @@ const deliveryTone = (status: string): "up" | "warn" | "down" | "neutral" =>
           <div v-if="openId === item.id" class="detail bf-rise-in">
             <p v-if="item.body" class="body">{{ item.body }}</p>
             <p v-if="item.url" class="link-line">
-              <RouterLink
-                v-if="internalPath(item.url)"
-                :to="internalPath(item.url)!"
-                class="link"
-              >
-                {{ t("inbox.open") }}
+              <RouterLink v-if="internalPath(item.url)" :to="internalPath(item.url)!" class="link">
+                {{ t('inbox.open') }}
               </RouterLink>
               <a
                 v-else
@@ -288,30 +252,23 @@ const deliveryTone = (status: string): "up" | "warn" | "down" | "neutral" =>
                 {{ item.url }}
               </a>
             </p>
-            <div
-              v-if="item.actions.length > 0 && control.mode !== 'off'"
-              class="actions"
-            >
+            <div v-if="item.actions.length > 0 && control.mode !== 'off'" class="actions">
               <BfButton
                 v-for="action in item.actions"
                 :key="action.id"
                 size="sm"
-                :variant="
-                  confirming === `${item.id}:${action.id}` ? 'primary' : 'ghost'
-                "
+                :variant="confirming === `${item.id}:${action.id}` ? 'primary' : 'ghost'"
                 @click="runAction(item, action)"
               >
                 {{
                   confirming === `${item.id}:${action.id}`
-                    ? t("inbox.confirm", { action: action.label })
+                    ? t('inbox.confirm', { action: action.label })
                     : action.label
                 }}
               </BfButton>
             </div>
             <div class="foot">
-              <span class="meta bf-metric"
-                >{{ item.topic }} · {{ formatClock(item.ts) }}</span
-              >
+              <span class="meta bf-metric">{{ item.topic }} · {{ formatClock(item.ts) }}</span>
               <span class="deliveries">
                 <BfChip
                   v-for="d in deliveries[item.id] ?? []"
@@ -325,13 +282,9 @@ const deliveryTone = (status: string): "up" | "warn" | "down" | "neutral" =>
                 </BfChip>
               </span>
               <span class="spacer" />
-              <BfButton
-                size="sm"
-                :aria-label="t('inbox.archive')"
-                @click="inbox.archive(item.id)"
-              >
+              <BfButton size="sm" :aria-label="t('inbox.archive')" @click="inbox.archive(item.id)">
                 <BfIcon :path="mdiArchiveArrowDownOutline" :size="14" />
-                {{ t("inbox.archive") }}
+                {{ t('inbox.archive') }}
               </BfButton>
             </div>
           </div>
@@ -341,7 +294,7 @@ const deliveryTone = (status: string): "up" | "warn" | "down" | "neutral" =>
 
     <div v-if="inbox.hasMore" class="more">
       <BfButton size="sm" :disabled="inbox.loading" @click="inbox.loadMore()">{{
-        t("inbox.more")
+        t('inbox.more')
       }}</BfButton>
     </div>
   </section>

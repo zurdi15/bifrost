@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, ref, useId, watch } from "vue";
-import { useI18n } from "vue-i18n";
-import { useRoute } from "vue-router";
-import { mdiDotsHorizontal } from "@mdi/js";
+import { computed, onScopeDispose, ref, useId, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useRoute } from 'vue-router';
+import { mdiDotsHorizontal } from '@mdi/js';
 
-import BfIcon from "@/lib/primitives/BfIcon.vue";
+import BfIcon from '@/lib/primitives/BfIcon.vue';
 
 // The nav's overflow: sections visited less often, behind one ⋯ slot. The
 // menu floats over the page (never pushes it) and closes on navigation,
@@ -20,7 +20,7 @@ const props = defineProps<{
   items: NavEntry[];
   /** One of these is the current page: the slot wears the active colour. */
   active: boolean;
-  placement: "down" | "up";
+  placement: 'down' | 'up';
   size: number;
 }>();
 
@@ -31,9 +31,7 @@ const root = ref<HTMLElement | null>(null);
 const button = ref<HTMLButtonElement | null>(null);
 const menuId = useId();
 
-const badge = computed(() =>
-  props.items.reduce((sum, item) => sum + item.badge, 0),
-);
+const badge = computed(() => props.items.reduce((sum, item) => sum + item.badge, 0));
 
 function isCurrent(item: NavEntry): boolean {
   return route.path === item.to || route.path.startsWith(`${item.to}/`);
@@ -48,16 +46,16 @@ function onPointerDown(event: PointerEvent): void {
   if (!root.value?.contains(event.target as Node)) close();
 }
 function onKey(event: KeyboardEvent): void {
-  if (event.key === "Escape") close(true);
+  if (event.key === 'Escape') close(true);
 }
 
 watch(open, (isOpen) => {
   if (isOpen) {
-    document.addEventListener("pointerdown", onPointerDown, true);
-    document.addEventListener("keydown", onKey);
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('keydown', onKey);
   } else {
-    document.removeEventListener("pointerdown", onPointerDown, true);
-    document.removeEventListener("keydown", onKey);
+    document.removeEventListener('pointerdown', onPointerDown, true);
+    document.removeEventListener('keydown', onKey);
   }
 });
 watch(
@@ -94,9 +92,7 @@ onScopeDispose(() => close());
         >
           <BfIcon :path="item.icon" :size="18" />
           <span class="label">{{ t(item.key) }}</span>
-          <span v-if="item.badge > 0" class="count bf-metric">{{
-            item.badge
-          }}</span>
+          <span v-if="item.badge > 0" class="count bf-metric">{{ item.badge }}</span>
         </RouterLink>
       </li>
     </ul>

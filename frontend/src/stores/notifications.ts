@@ -1,17 +1,12 @@
-import { defineStore } from "pinia";
-import { computed, ref } from "vue";
+import { defineStore } from 'pinia';
+import { computed, ref } from 'vue';
 
-import { api } from "@/api/client";
-import type { NotificationItem, NotificationSummary } from "@/api/types";
+import { api } from '@/api/client';
+import type { NotificationItem, NotificationSummary } from '@/api/types';
 
 /** The inbox filter: a channel, or everything. */
-export type InboxFilter = "all" | "alerts" | "deploys" | "agents";
-export const INBOX_FILTERS: readonly InboxFilter[] = [
-  "all",
-  "alerts",
-  "deploys",
-  "agents",
-];
+export type InboxFilter = 'all' | 'alerts' | 'deploys' | 'agents';
+export const INBOX_FILTERS: readonly InboxFilter[] = ['all', 'alerts', 'deploys', 'agents'];
 
 const PAGE = 50;
 
@@ -20,9 +15,9 @@ const PAGE = 50;
  * by `notify.created` / `notify.read` on the UI socket; the live store hands
  * those over (and tells us about seq gaps) so this store never imports it.
  */
-export const useNotificationsStore = defineStore("notifications", () => {
+export const useNotificationsStore = defineStore('notifications', () => {
   const items = ref<NotificationItem[]>([]);
-  const filter = ref<InboxFilter>("all");
+  const filter = ref<InboxFilter>('all');
   const unreadOnly = ref(false);
   const nextBeforeId = ref<number | null>(null);
   const unread = ref(0);
@@ -39,7 +34,7 @@ export const useNotificationsStore = defineStore("notifications", () => {
     return {
       limit: PAGE,
       before_id: beforeId,
-      channel: filter.value === "all" ? undefined : filter.value,
+      channel: filter.value === 'all' ? undefined : filter.value,
       unread: unreadOnly.value ? true : undefined,
     };
   }
@@ -62,8 +57,7 @@ export const useNotificationsStore = defineStore("notifications", () => {
       nextBeforeId.value = page.next_before_id;
       error.value = null;
     } catch (e) {
-      if (mine === generation)
-        error.value = e instanceof Error ? e.message : String(e);
+      if (mine === generation) error.value = e instanceof Error ? e.message : String(e);
     } finally {
       if (mine === generation) {
         loading.value = false;
@@ -80,27 +74,21 @@ export const useNotificationsStore = defineStore("notifications", () => {
       const page = await api.notifications(params(nextBeforeId.value));
       if (mine !== generation) return;
       const known = new Set(items.value.map((i) => i.id));
-      items.value = [
-        ...items.value,
-        ...page.items.filter((i) => !known.has(i.id)),
-      ];
+      items.value = [...items.value, ...page.items.filter((i) => !known.has(i.id))];
       nextBeforeId.value = page.next_before_id;
     } finally {
       if (mine === generation) loading.value = false;
     }
   }
 
-  function setFilter(
-    next: InboxFilter,
-    onlyUnread = unreadOnly.value,
-  ): Promise<void> {
+  function setFilter(next: InboxFilter, onlyUnread = unreadOnly.value): Promise<void> {
     filter.value = next;
     unreadOnly.value = onlyUnread;
     return load();
   }
 
-  function matches(n: Pick<NotificationSummary, "channel">): boolean {
-    return filter.value === "all" || n.channel === filter.value;
+  function matches(n: Pick<NotificationSummary, 'channel'>): boolean {
+    return filter.value === 'all' || n.channel === filter.value;
   }
 
   async function applyCreated(summary: NotificationSummary): Promise<void> {
@@ -138,10 +126,8 @@ export const useNotificationsStore = defineStore("notifications", () => {
   }
 
   function applyEvent(topic: string, data: Record<string, unknown>): void {
-    if (topic === "notify.created")
-      void applyCreated(data as unknown as NotificationSummary);
-    else if (topic === "notify.read" && Array.isArray(data.ids))
-      applyRead(data.ids as number[]);
+    if (topic === 'notify.created') void applyCreated(data as unknown as NotificationSummary);
+    else if (topic === 'notify.read' && Array.isArray(data.ids)) applyRead(data.ids as number[]);
   }
 
   /** The socket dropped frames: counts and the list may be stale. */
@@ -151,9 +137,7 @@ export const useNotificationsStore = defineStore("notifications", () => {
   }
 
   async function markRead(ids: number[]): Promise<void> {
-    const pending = ids.filter(
-      (id) => items.value.find((i) => i.id === id)?.read_at === null,
-    );
+    const pending = ids.filter((id) => items.value.find((i) => i.id === id)?.read_at === null);
     if (pending.length === 0) return;
     // Optimistic: the row and the badge move now; the count is re-read once
     // the hub has it (asking before the POST lands would undo the badge).
