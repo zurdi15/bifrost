@@ -18,7 +18,7 @@ export const useLive = defineStore('live', () => {
     socket ??= new LiveSocket({
       onEvent: (event) => {
         if (event.topic.startsWith('notify.')) inbox.applyEvent(event.topic, event.data);
-        else snapshot.applyEvent(event.topic, event.data);
+        else snapshot.applyEvent(event);
       },
       onResync: () => {
         void inbox.load();

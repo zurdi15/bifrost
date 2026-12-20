@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { App as CapApp } from '@capacitor/app';
-import { Bell, Boxes, CircleArrowUp, GitBranch, Server } from '@lucide/vue';
+import { Bell, CircleArrowUp, Ellipsis, LayoutGrid, Server } from '@lucide/vue';
 import {
   AuBottomNav,
   AuConfirmHost,
@@ -17,7 +17,7 @@ import LogSheet from './components/LogSheet.vue';
 import { locale } from './i18n';
 import { isAndroid, native, type PushPayload } from './native';
 import { onDeepLink, type DeepLink } from './native/links';
-import type { Section } from './router';
+import type { Tab } from './router';
 import { useActions } from './stores/actions';
 import { useInbox } from './stores/inbox';
 import { useLive } from './stores/live';
@@ -44,7 +44,8 @@ const setupDone = ref(false);
 const offeredHub = ref<string | null>(null);
 const showShell = computed(() => session.ready && session.signedIn && setupDone.value);
 
-const nav = computed<AuBottomNavItem<Section>[]>(() => [
+const nav = computed<AuBottomNavItem<Tab>[]>(() => [
+  { value: 'panel', label: t('nav.panel'), icon: LayoutGrid, to: '/panel' },
   {
     value: 'inbox',
     label: t('nav.inbox'),
@@ -53,12 +54,11 @@ const nav = computed<AuBottomNavItem<Section>[]>(() => [
     badge: inbox.unread || undefined,
     badgeLabel: t('inbox.unread'),
   },
-  { value: 'services', label: t('nav.services'), icon: Boxes, to: '/services' },
-  { value: 'argo', label: t('nav.argo'), icon: GitBranch, to: '/argo' },
-  { value: 'updates', label: t('nav.updates'), icon: CircleArrowUp, to: '/updates' },
   { value: 'nodes', label: t('nav.nodes'), icon: Server, to: '/nodes' },
+  { value: 'updates', label: t('nav.updates'), icon: CircleArrowUp, to: '/updates' },
+  { value: 'more', label: t('nav.more'), icon: Ellipsis, to: '/more' },
 ]);
-const active = computed(() => (route.name as Section | undefined) ?? 'inbox');
+const active = computed<Tab>(() => route.meta.tab ?? 'panel');
 
 function onPayload(payload: PushPayload) {
   inbox.applyPush(payload);
@@ -95,7 +95,7 @@ async function handleLink(link: DeepLink) {
 async function finishSetup() {
   setupDone.value = true;
   localStorage.setItem(SETUP_KEY, '1');
-  await router.replace('/inbox');
+  await router.replace('/panel');
   await bootstrap();
 }
 
@@ -128,7 +128,7 @@ onMounted(async () => {
   });
   if (isAndroid) {
     await CapApp.addListener('backButton', ({ canGoBack }) => {
-      if (canGoBack && route.name !== 'inbox') router.back();
+      if (canGoBack && route.name !== 'panel') router.back();
       else void CapApp.minimizeApp();
     });
   }
@@ -145,10 +145,10 @@ defineExpose({ signedOut });
       @done="finishSetup"
     />
     <template v-else-if="showShell">
-      <AppHeader :section="active" />
+      <AppHeader />
       <main class="au-dock-pb mx-auto w-full max-w-2xl">
         <RouterView v-slot="{ Component }">
-          <component :is="Component" @signed-out="signedOut" />
+          <component :is="Component" v-bind="route.name === 'settings' ? { onSignedOut: signedOut } : {}" />
         </RouterView>
       </main>
       <AuBottomNav :items="nav" :active="active" :as="RouterLink" :label="t('nav.label')" />

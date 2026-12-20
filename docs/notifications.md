@@ -1069,18 +1069,25 @@ the login: an older hub gets *actualiza el hub*. The device session answer carri
 
 ### Screens
 
-Bottom navigation (`AuBottomNav`, badge = unread count): **Avisos · Servicios · Argo ·
-Versiones · Nodos** (*Actualizaciones* does not fit a fifth of a phone); Settings from the
-header. The title of each screen says it in full.
+Since 0.2.0 the app is the dashboard on a phone: every section of the web, ported natively with
+Audhumla, not a web view. Bottom navigation (`AuBottomNav`, badge = unread count): **Panel ·
+Avisos · Nodos · Versiones · Más**; *Más* holds the rest, and every detail screen belongs to the
+tab it was opened from (header back arrow, title from the screen).
 
-| Screen | Data | Content |
+| Screen | Route | Content (as the web's) |
 | --- | --- | --- |
-| Avisos | `GET /notifications`, WS `notify`, local cache | Day headings, rows (status glyph, title, `project · host`, relative time), unread mark, filter *Todo · Alertas · Despliegues · Agentes* (= the notification's `channel`), pull to refresh, swipe to mark read / archive. Detail in a sheet: body, link, hub actions (confirm + biometric), deliveries. Opening marks read. |
-| Servicios | `GET /snapshot` | Grouped by host/cluster, search, state glyph. Sheet: state, health, reason, image, update, Argo chips; actions from `actionsFor` (restart / stop / start / resume); *Estado* (`GET /inspect`); *Logs* (WS `/api/ws/logs`, bearer subprotocol) in a mono log view; *Abrir* (browser). |
-| Argo | `GET /k8s/argo` + snapshot targets | Apps with sync/health; detail: revision, recent `deploy.*` notifications of the app (tag prefix `deploy:<app>:`), *Refresh*, *Hard refresh*, *Sync*; *Revertir* when the last deploy failed with a rollback. |
-| Actualizaciones | `GET /updates` | Groups as the bot's `classify_updates`; multi-select; *Actualizar (n)* → `POST /updates/apply`, followed to the end. |
-| Nodos | `GET /snapshot` nodes, `/nodes/{uuid}` | Status, CPU/mem/disk (mono tabular), filesystems, speedtest, *Reiniciar* / *Apagar* (host control): confirmation that asks to type the node's name, then biometric. |
-| Ajustes | `/auth/me`, `/devices/me`, `pushStatus` | Hub URL and version, this device and owner, push distributor and state, *Enviar prueba*, language, *Cerrar sesión* (revokes the token). No light/dark switch: the bifrost theme has one, dark, scheme. |
+| Panel | `/panel` | Weather, services/bookmarks tabs, search, group by group/node/state, hidden and per-node filters, the web's saved order, machines; bookmarks CRUD; *Nuevo servicio*. |
+| Service | `/services/:target` | The web's drawer as tabs: overview (facts, actions from `availableActions`, inspect, customize, remove), logs (tail, pod, container, previous), terminal (xterm over `/api/ws/exec`), version (tags, policy, adopt, replicas, Argo, commits and revert), config (ConfigMap/Secret editors, repo files with edit, diff and commit), diff (Git vs live, live YAML), history. The tab lives in the hash, so Events links land on it. |
+| Avisos | `/inbox` | Day headings, filters, swipe to read/archive, detail sheet with hub actions. |
+| Nodos | `/nodes`, `/nodes/:uuid` | Live sparklines, endpoints and *Añadir endpoint*; node page with gauges, history charts (1h–7d), filesystems, compose projects and deploy, speedtest, reboot/shutdown (type the name), edit and remove. |
+| Versiones | `/updates` | The web's Updates: candidates per class, per-service and default policy, check now, select per host, *Actualizar N*. |
+| Más | `/more` | Storage (SMART + filesystems), Jobs (run, suspend), Gateway, Red (tailnet with ACL reach, or Bifrost's own net; map, list, device dossier), Events (families, live), Argo, new-service wizard, settings. |
+| Ajustes | `/settings`, `/settings/*` | Hub, this device, push, language, sign out; access (phones, tokens, sessions), alert rules, thresholds, GitOps status. |
+
+Shared logic is not rewritten: `mobile/src/utils/*`, `composables/useTailnetLayout.ts` and
+`api/hub-types.ts` are byte-for-byte copies of the web's (a test fails when they drift; copy
+again after changing the web's), and the web's strings are the app's `web.` namespace.
+**A feature added to the web is added to the app in the same change.**
 
 Write flow (every action): `AuConfirm` (destructive tone where it applies) →
 `native.authenticate` → `POST /actions` (or `/updates/apply`) → follow
@@ -1104,10 +1111,9 @@ last copy with its age. Push keeps arriving without the private network.
 
 ### Domain port from the Telegram bot
 
-`domain/services.ts`, `domain/updates.ts` port the pure helpers of the GitOps repo's bot
-(`services_from_snapshot`, `state_icon` → tone, `actions_for`, `classify_updates`,
-`applicable_updates`, `with_tag`, `looks_semver`, `targets_by_app`), with its test cases
-ported to vitest.
+`domain/services.ts` ports the pure helpers of the GitOps repo's bot (`services_from_snapshot`,
+`state_icon` → tone, `actions_for`, `targets_by_app`), with its test cases ported to vitest.
+The updates screen uses the web's `utils/updates.ts` instead since 0.2.0.
 
 ### Audhumla additions (released from Audhumla first)
 

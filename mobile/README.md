@@ -1,7 +1,8 @@
 # Bifrost for Android
 
-The hub's companion app: the notification inbox with Web Push, and the homelab's day-to-day
-writes (restart, sync, update, reboot) behind your fingerprint. Design and contracts:
+The dashboard on a phone: everything the web shows (panel, services with logs and a terminal,
+nodes and their history, updates, storage, jobs, gateway, network, events, settings), plus the
+notification inbox with push, and every write behind your fingerprint. Design and contracts:
 [docs/notifications.md, F20](../docs/notifications.md#f20--android-app-mobile).
 
 Capacitor 8 · Vue 3 · TypeScript · Pinia · vue-i18n (es, en) · Tailwind 4 ·
@@ -31,6 +32,10 @@ npm run test      # vitest
 npm run build     # audhumla guard + vue-tsc + vite build
 npx cap sync android
 ```
+
+`src/utils/*`, `src/composables/useTailnetLayout.ts` and `src/api/hub-types.ts` are copies of
+the web's files (`frontend/src/…`), checked byte for byte by the tests and kept out of Prettier:
+change them in the web and copy them over. The web's strings come in under `web.` (`useWebT`).
 
 In the browser, push reports *no distributor*, the vault is `localStorage` and the fingerprint
 is a `confirm()`. Deep links can be replayed as `?link=dev.zurdi.bifrost://…`.

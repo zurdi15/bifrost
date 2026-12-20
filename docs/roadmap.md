@@ -86,7 +86,8 @@ plus per-machine tokens.
 - **F18 — Producer ingest** *(ingest implemented; key removal waits for the deployment)*: `POST /api/v1/notify`; operator key removed.
 - **F19 — Devices and Web Push** (implemented): VAPID, device push subscriptions, payload v1, dismiss sync.
 - **F20 — Android app** (`mobile/`) *(implemented; on-phone checks pending)*: Capacitor + Vue +
-  Audhumla, UnifiedPush, biometric writes, signed APK per `mobile-v*` tag, connect by QR.
+  Audhumla, UnifiedPush, biometric writes, signed APK per `mobile-v*` tag, connect by QR. Since
+  0.2.0 every dashboard section is in the app too (native port, shared logic copied verbatim).
 - **F21 — Parity** (implemented): threshold producers, mount events.
 
 ## Future ideas

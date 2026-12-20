@@ -1,0 +1,13 @@
+# Verbatim copies of the web's modules (src/utils/shared.test.ts checks them byte for byte):
+# they keep the web's formatting.
+src/utils/format.ts
+src/utils/gitops.ts
+src/utils/diff.ts
+src/utils/scaffold.ts
+src/utils/backups.ts
+src/utils/autoIcon.ts
+src/utils/targets.ts
+src/utils/updates.ts
+src/utils/events.ts
+src/composables/useTailnetLayout.ts
+src/api/hub-types.ts

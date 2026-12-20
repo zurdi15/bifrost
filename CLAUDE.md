@@ -43,6 +43,9 @@ protocol: [docs/protocol.md](docs/protocol.md), roadmap: [docs/roadmap.md](docs/
   lives in `src/styles/animations.css`.
 - Dark mode by variable redefinition, never Tailwind `dark:` variants.
 - Every metric value renders in mono with `tabular-nums`.
+- **The Android app (`mobile/`) has every web feature.** A section, action or setting added to
+  the web goes into the app in the same change, natively with Audhumla. Logic both need lives
+  in `frontend/src/utils/` and is copied verbatim into `mobile/src/utils/` (a test checks it).
 
 ## Commands
 

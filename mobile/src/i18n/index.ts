@@ -1,6 +1,8 @@
 import { computed } from 'vue';
 import { createI18n } from 'vue-i18n';
 
+import webEn from '../../../frontend/src/i18n/en.json';
+import webEs from '../../../frontend/src/i18n/es.json';
 import en from './en';
 import es from './es';
 
@@ -20,7 +22,10 @@ export const i18n = createI18n({
   legacy: false,
   locale: initial(),
   fallbackLocale: 'es',
-  messages: { es, en },
+  // The web's strings show placeholders like <name> as text, never as markup.
+  warnHtmlMessage: false,
+  // The web's strings ride along under `web.`: the screens ported from it say the same.
+  messages: { es: { ...es, web: webEs }, en: { ...en, web: webEn } },
 });
 
 export const locale = computed<Locale>(() => i18n.global.locale.value as Locale);

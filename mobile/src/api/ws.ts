@@ -110,8 +110,21 @@ export interface StreamHandlers {
   onError: (error: string) => void;
 }
 
+export interface LogOptions {
+  tail?: number;
+  /** k8s: one pod and container instead of the workload's first. */
+  pod?: string;
+  container?: string;
+  /** k8s: the log of the container's previous run (after a crash). */
+  previous?: boolean;
+}
+
 /** /api/ws/logs: a container's or workload's log, live. Close it to stop. */
-export function streamLogs(target: string, handlers: StreamHandlers, tail = 300): () => void {
+export function streamLogs(
+  target: string,
+  handlers: StreamHandlers,
+  options: LogOptions = {},
+): () => void {
   const ws = new WebSocket(socketUrl('/api/ws/logs'), bearerProtocols());
   let ended = false;
   const end = (reason: string | null) => {
@@ -119,7 +132,16 @@ export function streamLogs(target: string, handlers: StreamHandlers, tail = 300)
     ended = true;
     handlers.onEnd(reason);
   };
-  ws.onopen = () => ws.send(JSON.stringify({ target, tail }));
+  ws.onopen = () =>
+    ws.send(
+      JSON.stringify({
+        target,
+        tail: options.tail ?? 300,
+        pod: options.pod || undefined,
+        container: options.container || undefined,
+        previous: options.previous || undefined,
+      }),
+    );
   ws.onmessage = (message) => {
     let frame: { log?: string; error?: string; end?: boolean; reason?: string; ok?: boolean };
     try {
@@ -173,4 +195,81 @@ export function followAction(
     };
   });
   return { done, close: () => close() };
+}
+
+export interface ExecHandlers {
+  onOpen: () => void;
+  onData: (bytes: Uint8Array) => void;
+  onEnd: (exitCode: number | null) => void;
+  onError: (error: string) => void;
+  onClose: () => void;
+}
+
+export interface ExecSession {
+  send: (data: string) => void;
+  resize: (cols: number, rows: number) => void;
+  close: () => void;
+}
+
+/**
+ * /api/ws/exec: a shell in a container or pod. The first frame names the target and the
+ * command; then raw bytes both ways, and JSON frames for resize, start, end and errors.
+ */
+export function openExec(
+  request: {
+    target: string;
+    cmd: string[];
+    pod?: string;
+    container?: string;
+    cols: number;
+    rows: number;
+  },
+  handlers: ExecHandlers,
+): ExecSession {
+  const ws = new WebSocket(socketUrl('/api/ws/exec'), bearerProtocols());
+  ws.binaryType = 'arraybuffer';
+  const encoder = new TextEncoder();
+  let live = false;
+  ws.onopen = () =>
+    ws.send(
+      JSON.stringify({
+        ...request,
+        pod: request.pod || undefined,
+        container: request.container || undefined,
+      }),
+    );
+  ws.onmessage = (message: MessageEvent<ArrayBuffer | string>) => {
+    if (typeof message.data !== 'string') {
+      handlers.onData(new Uint8Array(message.data));
+      return;
+    }
+    let frame: { ok?: boolean; error?: string; end?: boolean; exit_code?: number };
+    try {
+      frame = JSON.parse(message.data);
+    } catch {
+      return;
+    }
+    if (frame.ok === true) {
+      live = true;
+      handlers.onOpen();
+    } else if (typeof frame.error === 'string') handlers.onError(frame.error);
+    else if (frame.end === true)
+      handlers.onEnd(typeof frame.exit_code === 'number' ? frame.exit_code : null);
+  };
+  ws.onclose = () => {
+    live = false;
+    handlers.onClose();
+  };
+  ws.onerror = () => ws.close();
+  return {
+    send: (data) => live && ws.readyState === WebSocket.OPEN && ws.send(encoder.encode(data)),
+    resize: (cols, rows) =>
+      live &&
+      ws.readyState === WebSocket.OPEN &&
+      ws.send(JSON.stringify({ resize: { cols, rows } })),
+    close: () => {
+      ws.onclose = null;
+      ws.close();
+    },
+  };
 }

@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { LogOut, Send, ShieldAlert } from '@lucide/vue';
+import { BellRing, GitBranch, Gauge, KeyRound, LogOut, Send, ShieldAlert } from '@lucide/vue';
 import {
   AuAlert,
   AuButton,
   AuCard,
   AuChip,
+  AuListRow,
   AuSegmented,
   AuSelect,
   confirm,
@@ -13,6 +14,7 @@ import {
 } from 'audhumla';
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRouter } from 'vue-router';
 
 import { locale, setLocale, type Locale } from '../i18n';
 import { usePush } from '../stores/push';
@@ -22,6 +24,13 @@ const emit = defineEmits<{ signedOut: [] }>();
 const { t } = useI18n();
 const session = useSession();
 const push = usePush();
+const router = useRouter();
+const HUB_PAGES = [
+  { to: '/settings/access', key: 'access', icon: KeyRound },
+  { to: '/settings/alerts', key: 'alerts', icon: BellRing },
+  { to: '/settings/thresholds', key: 'thresholds', icon: Gauge },
+  { to: '/settings/gitops', key: 'gitops', icon: GitBranch },
+];
 const appVersion = __APP_VERSION__;
 const testing = ref(false);
 const chosen = ref<string | undefined>(undefined);
@@ -138,6 +147,21 @@ async function logout() {
       </div>
     </AuCard>
 
+    <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5">
+      <h2 class="au-caption">{{ t('settings.hubSettings') }}</h2>
+      <AuListRow
+        v-for="page in HUB_PAGES"
+        :key="page.to"
+        :label="t(`titles.${page.key}`)"
+        :sublabel="t(`settings.pages.${page.key}`)"
+        chevron
+        @click="router.push(page.to)"
+      >
+        <template #leading
+          ><component :is="page.icon" class="size-5 text-ink-muted" aria-hidden="true"
+        /></template>
+      </AuListRow>
+    </div>
     <AuCard :title="t('settings.language')">
       <AuSegmented
         v-model="language"

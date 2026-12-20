@@ -5,7 +5,6 @@ import type { NotificationItem, Snapshot, UpdateRow } from '../api/types';
 import { deploysOf, rollbackOf } from './argo';
 import { groupByDay, itemFromPush, matchesFilter, mergeItems } from './inbox';
 import { actionsFor, conditionOf, servicesFromSnapshot, targetsByApp } from './services';
-import { applicableUpdates, classifyUpdates, withTag } from './updates';
 
 const SNAPSHOT = {
   seq: 1,
@@ -68,73 +67,6 @@ describe('services (bot port)', () => {
   });
 });
 
-describe('updates (bot port)', () => {
-  it('keeps a registry port when swapping the tag', () => {
-    expect(withTag('ghcr.io/x/y:1.2', '1.3')).toBe('ghcr.io/x/y:1.3');
-    expect(withTag('registry:5000/x/y:1.2', '1.3')).toBe('registry:5000/x/y:1.3');
-    expect(withTag('registry:5000/x/y', '1.3')).toBe('registry:5000/x/y:1.3');
-  });
-
-  it('classifies rows and builds the apply items', () => {
-    const rows = [
-      {
-        target: 'docker:n1:pihole',
-        name: 'pihole',
-        image: 'pihole/pihole:2024.07.0',
-        current: '2024.07.0',
-        update: '2025.02.1',
-        update_kind: 'major',
-        git: true,
-        candidates: {},
-      },
-      {
-        target: 'docker:n1:caddy',
-        name: 'caddy',
-        image: 'caddy:2.8.4',
-        current: '2.8.4',
-        update: '2.9.1',
-        git: false,
-        candidates: {},
-      },
-      {
-        target: 'docker:n1:x',
-        name: 'x',
-        image: 'x:1.0',
-        current: '1.0',
-        update: null,
-        git: true,
-        candidates: { patch: null },
-      },
-      {
-        target: 'docker:n1:y',
-        name: 'y',
-        image: 'y:latest',
-        current: 'latest',
-        update: null,
-        git: true,
-        candidates: { digest: 'sha256:1' },
-      },
-      {
-        target: 'docker:n1:z',
-        name: 'z',
-        image: 'z:bookworm',
-        current: 'bookworm',
-        update: null,
-        git: true,
-        candidates: {},
-      },
-    ] as unknown as UpdateRow[];
-    const groups = classifyUpdates(rows);
-    expect(groups.update.map((r) => r.name)).toEqual(['pihole', 'caddy']);
-    expect(groups.current.map((r) => r.name)).toEqual(['x']);
-    expect(groups.mutable.map((r) => r.name)).toEqual(['y']);
-    expect(groups.unversioned.map((r) => r.name)).toEqual(['z']);
-    expect(applicableUpdates(groups.update)).toEqual([
-      { target: 'docker:n1:pihole', image: 'pihole/pihole:2025.02.1' },
-    ]);
-  });
-});
-
 const item = (over: Partial<NotificationItem>): NotificationItem => ({
   id: 1,
   ts: 1_766_234_567,
@@ -155,6 +87,7 @@ const item = (over: Partial<NotificationItem>): NotificationItem => ({
   read_at: null,
   archived_at: null,
   source_name: null,
+  producer: null,
   ...over,
 });
 

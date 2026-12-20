@@ -62,6 +62,7 @@ export function itemFromSummary(summary: NotificationSummary): NotificationItem 
     read_at: null,
     archived_at: null,
     source_name: null,
+    producer: null,
   };
 }
 
@@ -87,6 +88,7 @@ export function itemFromPush(payload: PushPayload): NotificationItem | null {
     read_at: null,
     archived_at: null,
     source_name: null,
+    producer: null,
   };
 }
 
