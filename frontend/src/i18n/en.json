@@ -838,11 +838,19 @@
     "createFail": "could not create the token",
     "revokeFail": "the hub refused to revoke it",
     "devices": "Phones",
-    "noDevices": "No phone runs the app yet. Sign in from the Bifrost app to add one.",
+    "noDevices": "No phone runs the app yet.",
     "push": {
       "ok": "push on",
       "gone": "push expired",
       "none": "no push"
+    },
+    "connect": {
+      "open": "Connect a phone",
+      "qrLabel": "QR code to connect the Bifrost app to this hub",
+      "lead": "Connect the Bifrost app to this hub",
+      "install": "Install the app (the APK from the repository's mobile-v* releases, or through Obtainium).",
+      "scan": "Once open, scan this code with the phone's camera.",
+      "login": "Sign in: the phone shows up in this list."
     }
   },
   "thresholds": {

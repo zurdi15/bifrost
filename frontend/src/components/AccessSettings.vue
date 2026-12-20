@@ -9,6 +9,7 @@ import BfButton from '@/lib/primitives/BfButton.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import BfCard from '@/lib/structural/BfCard.vue';
+import ConnectPhone from '@/components/ConnectPhone.vue';
 import { useControlStore } from '@/stores/control';
 import { formatRelative } from '@/utils/format';
 
@@ -191,6 +192,7 @@ const tone = (kind: string) =>
           <BfButton size="sm" @click="revokeDevice(device)">{{ t('access.revoke') }}</BfButton>
         </li>
       </ul>
+      <ConnectPhone />
 
       <h3 class="sub">{{ t('access.tokens') }}</h3>
       <p v-if="active.length === 0" class="empty">{{ t('access.noTokens') }}</p>
