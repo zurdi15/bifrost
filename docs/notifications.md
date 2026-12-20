@@ -7,8 +7,9 @@ delivers them to a companion Android app over standard Web Push. The app also op
 homelab (restart, sync, update, reboot), so writes need an identity: the operator key gives
 way to an OIDC login plus per-machine tokens.
 
-Status: F16, F17, F18's ingest, F19 and F21 **implemented**; F20 (the Android app) and the operator key's removal planned. Contracts below are what the phases implement; when the code and this
-document disagree, fix one of them in the same change.
+Status: F16–F21 **implemented** (F20's on-phone checks pending a first install); the operator
+key's removal waits for the deployment. Contracts below are what the phases implement; when the
+code and this document disagree, fix one of them in the same change.
 
 ## Principles
 
@@ -966,21 +967,26 @@ en), Tailwind 4 + **Audhumla** with the `bifrost` theme, icons from `@lucide/vue
 ```
 mobile/
   package.json              version = the app's own semver (tags mobile-vX.Y.Z)
-  capacitor.config.ts       webDir dist; no server.url; plugins.CapacitorHttp.enabled = true (no CORS)
+  capacitor.config.ts       webDir dist; no server.url; CapacitorHttp on (no CORS); SystemBars dark, edge to edge
   vite.config.ts, tsconfig.json, index.html
   src/
     main.ts, App.vue, router.ts
-    styles/main.css         tailwindcss + audhumla/tailwind.css + fonts.css + base.css + themes/bifrost.css
+    styles/main.css         tailwindcss + audhumla css + the bifrost theme (one dark scheme)
     i18n/{es,en}.ts
-    native/                 index.ts (BifrostNative interface), android.ts (registerPlugin), web.ts (dev shim)
-    api/                    client.ts (base URL, bearer, timeouts, ApiError/OfflineError like berserk), hub.ts (typed endpoints), ws.ts
+    native/                 types.ts (BifrostNative contract), index.ts (registerPlugin or the shim), web.ts (dev shim), links.ts (deep links)
+    api/                    client.ts (base URL, bearer, timeouts, ApiError/OfflineError like berserk), hub.ts (typed endpoints), ws.ts, types.ts
     domain/                 services.ts, updates.ts, argo.ts (ports of the Telegram bot's pure helpers), inbox.ts
-    stores/                 hub.ts, inbox.ts, snapshot.ts, settings.ts
-    views/                  Onboarding.vue, InboxView.vue, ServicesView.vue, ArgoView.vue, UpdatesView.vue, NodesView.vue, SettingsView.vue
-    components/             only what is Bifrost's own; generic UI goes to Audhumla
-  android/                  `npx cap add android`, committed
-    app/src/main/java/dev/zurdi/bifrost/   MainActivity, BifrostNativePlugin.kt, BifrostPushService.kt (extends the connector's PushService), Vault.kt, Notifier.kt, EndpointSync.kt
+    stores/                 session.ts, push.ts, inbox.ts, snapshot.ts, actions.ts, live.ts
+    views/                  OnboardingView, InboxView, ServicesView, ArgoView, UpdatesView, NodesView, SettingsView
+    components/             only what is Bifrost's own (sheets, header); generic UI goes to Audhumla
+    lib/                    cache.ts (IndexedDB), pkce.ts, format.ts
+  android/                  `npx cap add android`, committed (cap sync output is gitignored)
+    app/src/main/java/dev/zurdi/bifrost/   MainActivity, BifrostNativePlugin, BifrostPushService (extends the connector's PushService), Vault, Notifier, EndpointSync, Received
 ```
+
+The native side is **Java**, like berserk's shell: one language across the two Android
+projects, and Capacitor's own plugin API is Java. The connector is Kotlin; its calls are used
+with every argument spelled out (no `@JvmOverloads`).
 
 ### Native plugin contract (`BifrostNative`)
 
@@ -1003,10 +1009,17 @@ interface BifrostNative {
   vaultGet(opts: { key: string }): Promise<{ value: string | null }>
   vaultDelete(opts: { key: string }): Promise<void>
   authenticate(opts: { title: string; subtitle?: string }): Promise<{ ok: boolean; error?: string }>
+  deviceInfo(): Promise<{ model: string; platform: string; appVersion: string }>   // names the device at login
   // events: pushEndpoint {url, p256dh, auth} · pushRegistrationFailed {reason} · pushUnregistered
-  //         pushReceived PushPayload · notificationOpened {id, actionId?}
+  //         pushReceived PushPayload
 }
 ```
+
+A tapped notification (or one of its buttons) opens `dev.zurdi.bifrost://notification/<id>
+[?action=<id>]`: it reaches the app as a deep link, through the same path as the login return
+and the QR, so there is no separate *opened* event. `pushRegistrationFailed` reasons are the
+connector's (`INTERNAL_ERROR`, `NETWORK`, `ACTION_REQUIRED`, `VAPID_REQUIRED`) plus the app's
+`NO_DISTRIBUTOR`.
 
 Native behaviour:
 
@@ -1031,30 +1044,43 @@ Native behaviour:
   `/devices/me/push` itself; the JS side re-syncs on every start too. Otherwise a rotation
   while the app is closed would break push silently.
 - **Vault**: AES-GCM with a non-exportable Keystore key, values in SharedPreferences.
-- **authenticate**: `BiometricPrompt`, `BIOMETRIC_STRONG or DEVICE_CREDENTIAL`.
+- **authenticate**: `BiometricPrompt`, `BIOMETRIC_STRONG or DEVICE_CREDENTIAL` (`BIOMETRIC_WEAK
+  or DEVICE_CREDENTIAL` below Android 11, where that pair is not allowed). A phone with no
+  screen lock gets `ok` straight away: the confirmation sheet stands alone.
+- **Backups**: off (`allowBackup=false`, extraction rules exclude everything): the vault's key
+  cannot travel, so a restored copy would only hold a dead token.
 - **Deep links** (intent filter, scheme `dev.zurdi.bifrost`): `auth` (login return),
   `notification/<id>`, `connect?hub=<url>` (QR shown by the dashboard: the system camera
   opens the app with the hub URL filled in; it carries no secret).
-- Manifest: `POST_NOTIFICATIONS`, `INTERNET`, `USE_BIOMETRIC`; `usesCleartextTraffic=true`
+- Manifest: `POST_NOTIFICATIONS`, `INTERNET`, `USE_BIOMETRIC`, `VIBRATE`; `usesCleartextTraffic=true`
   (some hubs are plain http on a LAN; the app shows *conexión sin cifrar* when the URL is
   http).
 
-`native/web.ts` (dev in a browser): push → no-op with a fake *registered* state, vault →
-`localStorage`, `authenticate` → `window.confirm`, `drainReceived` → empty.
+`native/web.ts` (dev in a browser): push → `pushRegistrationFailed {NO_DISTRIBUTOR}` (the
+onboarding's *later* path), vault → `localStorage`, `authenticate` → `window.confirm`,
+`drainReceived` → empty; deep links arrive as `?link=<url>`.
+
+**Hub side for the app** (beyond F19): the live sockets (`/api/ws/ui`, logs, actions, exec)
+take the bearer token as a WebSocket subprotocol — the app offers `["bifrost.bearer",
+"<token>"]` and the hub answers `bifrost.bearer` — since a WebView cannot set headers on a
+socket. `GET /api/v1/health` carries `api` (an integer, 1 today) that the app checks before
+the login: an older hub gets *actualiza el hub*. The device session answer carries it too.
+`POST /auth/logout` with a device token revokes that token and clears the device's push.
 
 ### Screens
 
 Bottom navigation (`AuBottomNav`, badge = unread count): **Avisos · Servicios · Argo ·
-Actualizaciones · Nodos**; Settings from the header.
+Versiones · Nodos** (*Actualizaciones* does not fit a fifth of a phone); Settings from the
+header. The title of each screen says it in full.
 
 | Screen | Data | Content |
 | --- | --- | --- |
-| Avisos | `GET /notifications`, WS `notify`, local cache | Day headings, rows (status glyph, title, `project · host`, relative time), unread mark, filter *Todo · Alertas · Despliegues · Agentes*, pull to refresh, swipe to mark read / archive. Detail in a sheet: body, link, hub actions (confirm + biometric), deliveries. Opening marks read. |
-| Servicios | `GET /snapshot` | Grouped by host/cluster, search, state glyph. Sheet: state, health, reason, image, update, Argo chips; actions from `actionsFor` (restart / stop / start / resume); *Estado* (`GET /inspect`); *Logs* (WS `/api/ws/logs`, token frame) in a mono log view; *Abrir* (browser). |
+| Avisos | `GET /notifications`, WS `notify`, local cache | Day headings, rows (status glyph, title, `project · host`, relative time), unread mark, filter *Todo · Alertas · Despliegues · Agentes* (= the notification's `channel`), pull to refresh, swipe to mark read / archive. Detail in a sheet: body, link, hub actions (confirm + biometric), deliveries. Opening marks read. |
+| Servicios | `GET /snapshot` | Grouped by host/cluster, search, state glyph. Sheet: state, health, reason, image, update, Argo chips; actions from `actionsFor` (restart / stop / start / resume); *Estado* (`GET /inspect`); *Logs* (WS `/api/ws/logs`, bearer subprotocol) in a mono log view; *Abrir* (browser). |
 | Argo | `GET /k8s/argo` + snapshot targets | Apps with sync/health; detail: revision, recent `deploy.*` notifications of the app (tag prefix `deploy:<app>:`), *Refresh*, *Hard refresh*, *Sync*; *Revertir* when the last deploy failed with a rollback. |
 | Actualizaciones | `GET /updates` | Groups as the bot's `classify_updates`; multi-select; *Actualizar (n)* → `POST /updates/apply`, followed to the end. |
 | Nodos | `GET /snapshot` nodes, `/nodes/{uuid}` | Status, CPU/mem/disk (mono tabular), filesystems, speedtest, *Reiniciar* / *Apagar* (host control): confirmation that asks to type the node's name, then biometric. |
-| Ajustes | `/auth/me`, `/devices/me`, `pushStatus` | Hub URL and version, this device and owner, push distributor and state, *Enviar prueba*, language, light/dark, *Cerrar sesión* (revokes the token). |
+| Ajustes | `/auth/me`, `/devices/me`, `pushStatus` | Hub URL and version, this device and owner, push distributor and state, *Enviar prueba*, language, *Cerrar sesión* (revokes the token). No light/dark switch: the bifrost theme has one, dark, scheme. |
 
 Write flow (every action): `AuConfirm` (destructive tone where it applies) →
 `native.authenticate` → `POST /actions` (or `/updates/apply`) → follow
@@ -1104,26 +1130,35 @@ so in the CHANGELOG).
 `.github/workflows/mobile.yml`, on tags `mobile-v*` (the app versions on its own; it checks
 the hub's `api` level and says *actualiza el hub* when it is too old):
 
-1. `npm ci && npm run build && npx cap sync android` in `mobile/`.
+1. Check the tag against `mobile/package.json`'s version; `npm ci && npm test && npm run build
+   && npx cap sync android` in `mobile/`.
 2. Decode the keystore from `BIFROST_ANDROID_KEYSTORE_B64` (+ password/alias secrets);
    `versionName` = tag, `versionCode = MAJOR*10000 + MINOR*100 + PATCH` (berserk's rule);
-   `./gradlew assembleRelease`.
+   `./gradlew assembleRelease`. The Gradle file reads `BF_KEYSTORE_FILE`,
+   `BF_KEYSTORE_PASSWORD`, `BF_KEY_ALIAS`, `BF_KEY_PASSWORD`, `BF_VERSION_NAME`,
+   `BF_VERSION_CODE`; without them a local build is versioned `dev` and the release unsigned.
 3. Create the GitHub Release for the tag **if it does not exist**, then upload
    `bifrost-mobile-<tag>.apk`. (Berserk's workflow waits for a Release made by hand and
    throws the APK away after 10 minutes: do not copy that.)
 
-Distribution: Obtainium on this repo's releases, asset filter `bifrost-mobile-.*\.apk`.
+Distribution: Obtainium on this repo's releases, asset filter `bifrost-mobile-.*\.apk`. The
+keystore lives outside the repository; losing it means a new app id for everyone, so keep a
+copy with the other backups. CI (`ci.yml`) runs the app's tests and web build on every push;
+the APK is only built on tags.
 
 ### Local testing
 
 ```sh
 cd mobile && npm ci
-npm run dev            # browser, native/web.ts shim, against ./dev.sh's hub (VITE_HUB_URL=http://localhost:8000)
-npm run test           # vitest: domain ports, stores, api client (offline/errors)
-npm run typecheck
-# Android without a local SDK, like the agent's Go tests: any image with the Android SDK and
-# JDK 21 (e.g. ghcr.io/cirruslabs/android-sdk, tag = the API level Capacitor's template targets)
-docker run --rm -v "$PWD/..":/src -w /src/mobile/android <android-sdk image> ./gradlew assembleDebug
+npm run dev            # browser on :5174, native/web.ts shim; /api proxied to VITE_HUB_PROXY (default http://localhost:8000)
+npm run test           # vitest: domain ports, PKCE, links
+npm run build          # guard + vue-tsc + vite build
+npx cap sync android
+# Android without a local SDK, like the agent's Go tests: ghcr.io/cirruslabs/android-sdk:36
+# (JDK 21). It runs as root because AGP installs build-tools into the image's SDK; hand the
+# files back afterwards.
+docker run --rm -v "$PWD":/src -w /src/android ghcr.io/cirruslabs/android-sdk:36 \
+  bash -c "./gradlew --no-daemon :app:lintDebug assembleDebug; chown -R $(id -u):$(id -g) /src/android"
 adb connect <phone>:<port> && adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
@@ -1132,6 +1167,11 @@ End to end on a phone: the dev hub must be reachable from the phone (same privat
 IdP, ntfy installed on the phone.
 
 ### Done when
+
+Verified so far: the web layer end to end in a phone-sized browser against a hub behind the
+mock IdP (onboarding, login, live inbox over the subprotocol, filters, sheets, refused write,
+logout revoking the token); debug and signed release APKs built and linted in the SDK image.
+The boxes below need a phone.
 
 - [ ] Login through the browser, token in the vault, push registered, test push received.
 - [ ] A `deploy.finished` arrives on the deploys channel with the private network off; a

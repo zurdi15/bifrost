@@ -27,8 +27,10 @@ Bifrost is a self-hosted homelab dashboard built around two containers. **`bifro
 - **Service health checks** — routed URLs are probed every minute: status, latency and TLS certificate expiry (warning at ≤ 14 days).
 - **Image update watch** — running tags are compared against ghcr.io and Docker Hub every 6 h; cards grow a quiet package glyph when a newer semver tag exists.
 - **Speedtest** — per-node download/upload/latency, run by the agent on demand.
-- **Control plane** (opt-in) — restart, stop, pull, logs and more for every Docker container and Kubernetes workload from the dashboard, gated by an operator key; changes that must last (versions, replicas, new services) go through your GitOps repo, never around it ([docs/control-plane.md](docs/control-plane.md)).
+- **Control plane** (opt-in) — restart, stop, pull, logs and more for every Docker container and Kubernetes workload from the dashboard, gated by your OIDC login (or per-machine tokens); changes that must last (versions, replicas, new services) go through your GitOps repo, never around it ([docs/control-plane.md](docs/control-plane.md)).
 - **Alerts** — rules by event kind and severity, delivered via ntfy, webhook or Telegram, with cooldowns and a test button.
+- **Inbox** — every notification in one place, Bifrost's own (deploys, failing workloads, full disks, lost mounts, agents) and the ones your tools post to `POST /api/v1/notify` (CI, scripts, coding agents) ([docs/notifications.md](docs/notifications.md)).
+- **Android app** — the inbox in your pocket with Web Push through UnifiedPush (ntfy; no Google), and the homelab's day-to-day writes — restart, sync, update, reboot — behind your fingerprint. A signed APK per `mobile-v*` release; connect it by scanning the QR in *Settings → Access* ([mobile/](mobile/README.md)).
 - **Bookmarks & widgets** — YAML-synced bookmarks and an ambient rail (clock, weather, Home Assistant entities).
 - **The details** — dark-first hand-built design system, CSS-only animations, EN/ES, drag-to-reorder edit mode, status as dots + tooltips everywhere.
 
@@ -224,12 +226,13 @@ cd agent && BIFROST_AGENT_HUB_URL=http://localhost:8000 BIFROST_AGENT_ENROLL_TOK
 hub/       Python 3.13 · FastAPI · SQLAlchemy 2 · Alembic · uv
 agent/     Go · gopsutil · coder/websocket
 frontend/  Vue 3 · Vite · TypeScript · Pinia · Tailwind 4 · Storybook
+mobile/    Android app · Capacitor 8 · Vue 3 · Audhumla · Java (native side)
 docker/    Multi-arch Dockerfiles (amd64 + arm64)
 examples/  docker-compose examples, gateway (Caddy + sync), k8s RBAC
 docs/      Architecture, protocol, agent, k8s, HAOS, roadmap
 ```
 
-Use the dashboard at `http://localhost:5173`; the API and its docs live at `http://localhost:8000/api/docs`. Tests: `cd hub && uv run pytest` · `cd agent && go test ./...` · `cd frontend && npm test`. Deeper docs — architecture, protocol, agent, Kubernetes, HAOS, roadmap — live in [docs/](docs/).
+Use the dashboard at `http://localhost:5173`; the API and its docs live at `http://localhost:8000/api/docs`. Tests: `cd hub && uv run pytest` · `cd agent && go test ./...` · `cd frontend && npm test` · `cd mobile && npm test`. Deeper docs — architecture, protocol, agent, Kubernetes, HAOS, roadmap — live in [docs/](docs/).
 
 ## License
 

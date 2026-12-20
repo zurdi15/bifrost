@@ -85,8 +85,8 @@ plus per-machine tokens.
   tokens, break-glass CLI; operator key deprecated.
 - **F18 — Producer ingest** *(ingest implemented; key removal waits for the deployment)*: `POST /api/v1/notify`; operator key removed.
 - **F19 — Devices and Web Push** (implemented): VAPID, device push subscriptions, payload v1, dismiss sync.
-- **F20 — Android app** (`mobile/`): Capacitor + Vue + Audhumla, UnifiedPush, biometric
-  writes.
+- **F20 — Android app** (`mobile/`) *(implemented; on-phone checks pending)*: Capacitor + Vue +
+  Audhumla, UnifiedPush, biometric writes, signed APK per `mobile-v*` tag, connect by QR.
 - **F21 — Parity** (implemented): threshold producers, mount events.
 
 ## Future ideas

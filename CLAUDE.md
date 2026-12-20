@@ -52,5 +52,7 @@ cd hub && uv run uvicorn app.asgi:app --reload      # hub dev server (port 8000)
 cd frontend && npm run dev                          # SPA dev (proxies /api to :8000)
 cd frontend && npm run test && npm run typecheck    # vitest + vue-tsc
 cd frontend && npm run storybook                    # design system catalog
+cd mobile && npm run test && npm run build          # Android app: vitest, then guard + vue-tsc + vite
+cd mobile && npm run dev                            # the app in a browser on :5174 (native shim, /api → :8000)
 docker run --rm -v $PWD/agent:/src -w /src golang:1.23-alpine go test ./...   # agent tests (no local Go)
 ```
