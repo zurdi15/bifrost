@@ -14,7 +14,7 @@ code and this document disagree, fix one of them in the same change.
 ## Principles
 
 1. **One inbox.** Every notification is a row in the hub, whoever produced it. Channels
-   (push, Telegram, ntfy, webhook) deliver rows; the inbox remembers them.
+   (push, ntfy, webhook) deliver rows; the inbox remembers them.
 2. **Silence is not success.** A delivery that fails, a push subscription that dies, a hub
    that stops — each is itself an event, visible in the dashboard. A heartbeat to an external
    dead-man's switch covers the case where the hub cannot say anything.
@@ -62,9 +62,9 @@ code and this document disagree, fix one of them in the same change.
 
 ```
  EventBus ─────────────► AlertEngine ──► notifications (inbox) ──► DeliveryWorker ──► push    ──► UnifiedPush distributor ──► app
- (nodes, k8s, deploys,     rules:           + deliveries (outbox)     retries, backoff   telegram
-  actions, backups…)       topic, severity,                                               ntfy
-                           match, cooldown                                                webhook
+ (nodes, k8s, deploys,     rules:           + deliveries (outbox)     retries, backoff   ntfy
+  actions, backups…)       topic, severity,                                               webhook
+                           match, cooldown
  POST /api/v1/notify ──► notify.external ┘
  (producer tokens)
 
@@ -81,7 +81,7 @@ code and this document disagree, fix one of them in the same change.
 | `app/notify/render.py` + `app/notify/messages/{es,en}.py` | `render(topic, data, locale) -> Rendered(status, category, title, body, project, host, url, tag, actions)`. Plain text only. |
 | `app/notify/inbox.py` | Create notification rows, mark read/archived, retention. |
 | `app/notify/delivery.py` | `DeliveryWorker`: outbox loop, channel registry, backoff, failure events. |
-| `app/notify/channels/{webpush,telegram,ntfy,webhook}.py` | One `async send(target, notification) -> Result` each. Existing ntfy/webhook/telegram code moves here from `alerts/engine.py`. |
+| `app/notify/channels/{webpush,ntfy,webhook}.py` | One `async send(target, notification) -> Result` each. Existing ntfy/webhook code moves here from `alerts/engine.py`. |
 | `app/notify/heartbeat.py` | Pings `BIFROST_HEARTBEAT_URL`. |
 | `app/alerts/engine.py` | Matches rules, creates one notification per event, one delivery per (channel, target). No sending any more. |
 | `app/k8s/deploys.py` | Pure `DeployTracker` (ArgoCD operations + workload images → `deploy.*`) and `WorkloadHealthTracker` (→ `k8s.workload.failing/recovered`). Called from `k8s/watcher.py`. |
@@ -105,7 +105,7 @@ code and this document disagree, fix one of them in the same change.
 ## F16 — Inbox, catalogue and deploy events
 
 The most useful phase on its own: every deploy and failure becomes a well-written
-notification on the channels that already exist (Telegram included), and the dashboard gets
+notification on the channels that already exist, and the dashboard gets
 an inbox. No auth changes.
 
 ### Configuration
@@ -146,7 +146,7 @@ notification_deliveries
   id               INTEGER PK
   notification_id  INTEGER NOT NULL FK notifications.id ON DELETE CASCADE
   rule_id          INTEGER NULL FK alert_rules.id ON DELETE SET NULL
-  channel          TEXT NOT NULL               -- push|telegram|ntfy|webhook
+  channel          TEXT NOT NULL               -- push|ntfy|webhook
   target           TEXT NOT NULL               -- device id | chat id | URL
   status           TEXT NOT NULL               -- pending|sent|failed|gone|skipped
   attempts         INTEGER NOT NULL DEFAULT 0

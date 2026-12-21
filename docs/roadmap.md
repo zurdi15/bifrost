@@ -64,7 +64,7 @@ additive — without them the hub behaves exactly as before.
   scale/suspend/ConfigMap through Git, remove app, encrypt-only secrets.
 - **F13 — Automation**: host clone health (dirty / behind) as events and
   alerts, rollback offered after a failed deploy, `requested_by` on actions so
-  a Telegram bot (or any client) shows up in the timeline.
+  any client of the hub API shows up in the timeline.
 - **F14 — Terminal and host**: web terminal (`docker exec`, `pods/exec`),
   config editor in Git, host reboot/shutdown through the agent.
 - **F15 — Beyond**: backups widget (last run, size, next run, overdue),

@@ -512,7 +512,7 @@ a type-the-node-name confirmation.
 | **F10 — GitOps** | Clone + worker, bump/pin/rollback for k8s and Docker, compose metadata in the agent, `bifrost-deploy` image and `compose.deploy`, drift (image and clone) with *adopt into Git*, Application watch with refresh/sync, commit → sync → healthy follow-up, Version tab. |
 | **F11 — Updates** | Persistent registry with digests and k8s coverage, policies, `/updates` with multi-select and a single commit, new alert topics. |
 | **F12 — New service** | Wizard with diff preview, configurable templates in `examples/gitops/templates`, scale/suspend/ConfigMap through Git, remove app, encrypt-only secrets. |
-| **F13 — Automation** | Host clone health as an alert, canary rollback offered after a failed deploy, Telegram bot as a client of the hub API (lives in the GitOps repo). |
+| **F13 — Automation** | Host clone health as an alert, canary rollback offered after a failed deploy, external clients of the hub API. |
 | **F14 — Terminal and host** | Web terminal (`docker exec`, `pods/exec`), config editor in Git for any file of an app folder, host reboot/shutdown through the agent (`host.control`). |
 | **F15 — Beyond** | Backups widget (last run size/duration, alignment between cluster and NAS schedules), live-vs-Git YAML diff for any k8s resource, YAML viewer. |
 
