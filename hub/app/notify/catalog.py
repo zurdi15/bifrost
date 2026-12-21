@@ -402,8 +402,10 @@ _add(
     TopicSpec(
         "tailnet.device.offline",
         "system",
-        {"offline": "warn"},
-        lambda d: "offline",
+        # A tagged device is a machine: its absence is a warning. A person's
+        # phone, laptop or console comes and goes all day: that is information.
+        {"offline": "warn", "away": "info"},
+        lambda d: "offline" if d.get("tagged") else "away",
         ("Dispositivo fuera de la tailnet", "Tailnet device offline"),
         tag=lambda d: f"tailnet:{d.get('subject')}",
         host=lambda d: d.get("subject"),

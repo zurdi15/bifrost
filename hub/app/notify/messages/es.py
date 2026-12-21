@@ -94,6 +94,7 @@ MESSAGES: dict[tuple[str, str], tuple[str, list[str]]] = {
         "{subject} fuera de la tailnet",
         ["Dejó de responder al servidor de coordinación."],
     ),
+    ("tailnet.device.offline", "away"): ("{subject} fuera de la tailnet", []),
     ("tailnet.device.online", "online"): ("{subject} de vuelta en la tailnet", []),
     ("deploy.started", "started"): ("{app}: despliegue en curso", ["Revisión {rev7}."]),
     ("deploy.finished", "k8s"): (

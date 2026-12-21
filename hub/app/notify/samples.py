@@ -135,6 +135,7 @@ SAMPLES: list[tuple[str, dict]] = [
     ("backup.overdue", {"name": "volume-backup", "subject": "t", "expect_every_h": 26}),
     ("backup.recovered", {"name": "volume-backup", "subject": "t"}),
     ("tailnet.device.offline", {"subject": "phone", "device": "abc"}),
+    ("tailnet.device.offline", {"subject": "nas", "device": "def", "tagged": True}),
     ("tailnet.device.online", {"subject": "phone", "device": "abc"}),
     (
         "deploy.started",

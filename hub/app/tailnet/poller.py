@@ -93,12 +93,18 @@ async def sweep_once(bus: EventBus | None = None) -> None:
 
     online_now = {d.id: d.online for d in devices}
     if bus is not None and _online is not None:
-        names = {d.id: d.name for d in devices}
+        by_id = {d.id: d for d in devices}
         for dev_id, is_online in online_now.items():
             was = _online.get(dev_id)
             if was is not None and was != is_online:
                 topic = "tailnet.device." + ("online" if is_online else "offline")
-                bus.publish(topic, {"subject": names[dev_id], "device": dev_id})
+                # Tagged (Tailscale's convention for machines, not people) tells a
+                # server from a phone that just went to sleep.
+                device = by_id[dev_id]
+                bus.publish(
+                    topic,
+                    {"subject": device.name, "device": dev_id, "tagged": bool(device.tags)},
+                )
 
     changed = snapshot is None or {**snapshot, "fetched_at": 0} != {**fresh, "fetched_at": 0}
     _online = online_now

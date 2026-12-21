@@ -214,7 +214,8 @@ a field still send it (`node.status` online now carries `name`, `k8s.stale` the 
 | `action.failed` | fail | action | `{label} ha fallado` | `{error}\nPedido por {requested_by}.` | `action:{id}` | `rollback` → `gitops.revert` when `result.rollback` |
 | `backup.overdue` | warn | system | `Backup {name} atrasado` | `Sin una ejecución correcta en {expect_every_h} h.` | `backup:{name}` | — |
 | `backup.recovered` | ok | system | `Backup {name} al día` | | `backup:{name}` | — |
-| `tailnet.device.offline` | warn | system | `{subject} fuera de la tailnet` | `Dejó de responder al servidor de coordinación.` | `tailnet:{subject}` | — |
+| `tailnet.device.offline` (tagged device: a machine) | warn | system | `{subject} fuera de la tailnet` | `Dejó de responder al servidor de coordinación.` | `tailnet:{subject}` | — |
+| `tailnet.device.offline` away (untagged: a person's phone, laptop, console) | info | system | `{subject} fuera de la tailnet` | | `tailnet:{subject}` | — |
 | `tailnet.device.online` | ok | system | `{subject} de vuelta en la tailnet` | | `tailnet:{subject}` | — |
 | `deploy.started` *(new)* | info | deploy | `{app}: despliegue en curso` | `Revisión {rev7}.` | `deploy:{app}:{version_or_rev7}` | — |
 | `deploy.finished` k8s *(new)* | ok | deploy | `{app} {version} desplegado` (no single version: `{app} desplegado`) | `Imagen {image} (antes {from_tag}).\nArgo: Synced/Healthy en {duration_s} s · {rev7} «{commit_subject}».\nPedido por {requested_by}.` | `deploy:{app}:{version_or_rev7}` | — |

@@ -297,3 +297,13 @@ def test_transition_events(tmp_path, monkeypatch):
     second = [queue.get_nowait() for _ in range(queue.qsize())]
     assert [e.topic for e in second] == ["tailnet.device.offline", "tailnet.updated"]
     assert second[0].data["subject"] == "mimir"
+    assert second[0].data["tagged"] is bool(doc["devices"][0].get("tags"))
+
+
+def test_a_person_leaving_the_tailnet_is_information_a_machine_a_warning():
+    from app.notify import catalog
+
+    assert catalog.severity("tailnet.device.offline", {"subject": "phone"}) == "info"
+    assert catalog.severity("tailnet.device.offline", {"subject": "nas", "tagged": True}) == (
+        "warning"
+    )

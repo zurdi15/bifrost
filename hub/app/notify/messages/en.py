@@ -80,6 +80,7 @@ MESSAGES: dict[tuple[str, str], tuple[str, list[str]]] = {
         "{subject} left the tailnet",
         ["It stopped answering the coordination server."],
     ),
+    ("tailnet.device.offline", "away"): ("{subject} left the tailnet", []),
     ("tailnet.device.online", "online"): ("{subject} is back on the tailnet", []),
     ("deploy.started", "started"): ("{app}: deploy in progress", ["Revision {rev7}."]),
     ("deploy.finished", "k8s"): (
