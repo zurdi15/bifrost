@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { AuSkeleton } from 'audhumla';
 import { onMounted, onScopeDispose, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import BfNumberRoll from '@/lib/data/BfNumberRoll.vue';
-import BfSkeleton from '@/lib/structural/BfSkeleton.vue';
 
 interface HAEntity {
   entity_id: string;
@@ -71,8 +71,8 @@ function numeric(state: string | null): number | null {
       </ul>
     </template>
     <template v-else>
-      <BfSkeleton width="100%" height="0.9rem" />
-      <BfSkeleton width="80%" height="0.9rem" />
+      <AuSkeleton style="width: 100%; height: 0.9rem" />
+      <AuSkeleton style="width: 80%; height: 0.9rem" />
     </template>
   </div>
 </template>

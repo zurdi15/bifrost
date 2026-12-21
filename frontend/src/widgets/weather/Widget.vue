@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { AuSkeleton } from 'audhumla';
 import { onMounted, onScopeDispose, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import BfNumberRoll from '@/lib/data/BfNumberRoll.vue';
-import BfSkeleton from '@/lib/structural/BfSkeleton.vue';
 import WeatherGlyph from './Glyph.vue';
 
 interface WeatherData {
@@ -56,8 +56,8 @@ onScopeDispose(() => clearInterval(timer));
     </template>
     <p v-else-if="failed" class="error">{{ t('widgets.weatherError') }}</p>
     <div v-else class="loading">
-      <BfSkeleton width="48px" height="48px" rounded="pill" />
-      <BfSkeleton width="70px" height="2rem" />
+      <AuSkeleton class="rounded-pill" style="width: 48px; height: 48px" />
+      <AuSkeleton style="width: 70px; height: 2rem" />
     </div>
   </div>
 </template>

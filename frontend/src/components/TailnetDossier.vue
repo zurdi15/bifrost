@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { X } from '@lucide/vue';
 
 import { INTERNET_ID, type TailnetDevice, type TailnetEdge } from '@/api/tailnet';
-import BfStatusDot from '@/lib/data/BfStatusDot.vue';
+import StatusDot from '@/components/StatusDot.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import { formatDelta } from '@/utils/format';
@@ -82,7 +82,7 @@ function portLabel(port: string): string {
 <template>
   <aside class="dossier bf-slide-in-right" :aria-label="device.name">
     <header class="head">
-      <BfStatusDot :status="device.online ? 'online' : 'offline'" :size="9" />
+      <StatusDot :status="device.online ? 'online' : 'offline'" />
       <div class="who">
         <h3 class="name bf-metric">{{ device.name }}</h3>
         <p class="fqdn bf-metric">{{ device.fqdn }}</p>
@@ -147,10 +147,10 @@ function portLabel(port: string): string {
           :disabled="row.internet"
           @click="!row.internet && emit('select', row.id)"
         >
-          <BfStatusDot
+          <StatusDot
             v-if="row.online !== null"
             :status="row.online ? 'online' : 'offline'"
-            :size="6"
+            size="sm"
           />
           <span class="peer-name" :class="{ mono: !row.internet }">{{ row.name }}</span>
         </button>
@@ -173,10 +173,10 @@ function portLabel(port: string): string {
     <ul v-else class="access">
       <li v-for="row in reachedBy" :key="`in-${row.id}`" class="row">
         <button class="peer" type="button" @click="emit('select', row.id)">
-          <BfStatusDot
+          <StatusDot
             v-if="row.online !== null"
             :status="row.online ? 'online' : 'offline'"
-            :size="6"
+            size="sm"
           />
           <span class="peer-name mono">{{ row.name }}</span>
         </button>

@@ -191,7 +191,7 @@ async function rollback(a: ActionInfo): Promise<void> {
   gap: 0.55rem;
   min-width: 0;
 }
-/* Same heartbeat language as BfStatusDot: a running action pulses. */
+/* A running action pulses, like a live status dot. */
 .dot {
   --dot-color: var(--bf-status-unknown);
   position: relative;

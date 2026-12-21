@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n';
 
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfCard from '@/lib/structural/BfCard.vue';
-import BfStatusDot from '@/lib/data/BfStatusDot.vue';
+import StatusDot from '@/components/StatusDot.vue';
 import { useLiveStore } from '@/stores/live';
 
 interface RouteCheck {
@@ -140,7 +140,7 @@ watch(() => live.k8sVersion, load);
                 class="bf-tip-bottom check-dot"
                 :data-bf-tip="checkTip(route.check)"
               >
-                <BfStatusDot :status="route.check.ok ? 'online' : 'offline'" :size="8" />
+                <StatusDot :status="route.check.ok ? 'online' : 'offline'" />
               </span>
               <span
                 v-if="route.check?.ok && route.check.latency_ms != null"

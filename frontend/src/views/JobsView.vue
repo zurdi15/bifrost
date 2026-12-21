@@ -8,7 +8,7 @@ import SortableList from '@/components/SortableList.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import BfCard from '@/lib/structural/BfCard.vue';
-import BfStatusDot from '@/lib/data/BfStatusDot.vue';
+import StatusDot from '@/components/StatusDot.vue';
 import { useControlStore } from '@/stores/control';
 import { useLayoutStore } from '@/stores/layout';
 import { useLiveStore } from '@/stores/live';
@@ -154,7 +154,7 @@ function formatDuration(seconds: number | null): string {
           class="cluster bf-tip-bottom"
           :data-bf-tip="clusterTip(cluster)"
         >
-          <BfStatusDot :status="clusterStatus(cluster)" :size="8" />
+          <StatusDot :status="clusterStatus(cluster)" />
           <span class="cluster-name bf-metric">{{ cluster.name }}</span>
         </span>
       </span>
@@ -177,10 +177,9 @@ function formatDuration(seconds: number | null): string {
       >
         <details>
           <summary class="row">
-            <BfStatusDot
+            <StatusDot
               :status="cronjobStatus(cronjob)"
-              :desync-id="`cj-${cronjob.id}`"
-              :size="8"
+             
             />
             <span class="name">{{ cronjob.name }}</span>
             <BfChip tone="neutral">{{ cronjob.namespace }}</BfChip>

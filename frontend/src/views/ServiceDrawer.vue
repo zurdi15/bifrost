@@ -38,7 +38,7 @@ import Terminal from '@/components/Terminal.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import BfCard from '@/lib/structural/BfCard.vue';
-import BfStatusDot from '@/lib/data/BfStatusDot.vue';
+import StatusDot from '@/components/StatusDot.vue';
 import { useControlStore } from '@/stores/control';
 import { useIconStore } from '@/stores/icons';
 import { useLiveStore } from '@/stores/live';
@@ -655,7 +655,7 @@ const liveLines = computed(() =>
         <span class="icon">
           <img v-if="iconSrc" :src="iconSrc" alt="" loading="lazy" />
           <template v-else-if="iconEmoji">{{ iconEmoji }}</template>
-          <BfStatusDot v-else :status="status" :desync-id="card.id" :size="12" />
+          <StatusDot v-else :status="status" size="lg" />
         </span>
         <div class="id">
           <h1 class="name">
@@ -677,7 +677,7 @@ const liveLines = computed(() =>
         </div>
         <span class="chips">
           <BfChip :tone="tone">
-            <BfStatusDot :status="status" :desync-id="`d-${card.id}`" :size="7" />
+            <StatusDot :status="status" size="sm" />
             {{ stateLabel }}
           </BfChip>
           <BfChip v-if="card.reason" tone="degraded" mono>{{ card.reason }}</BfChip>

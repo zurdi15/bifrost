@@ -12,7 +12,7 @@ import BfCard from '@/lib/structural/BfCard.vue';
 import BfGauge from '@/lib/data/BfGauge.vue';
 import BfNumberRoll from '@/lib/data/BfNumberRoll.vue';
 import BfSparkline from '@/lib/data/BfSparkline.vue';
-import BfStatusDot from '@/lib/data/BfStatusDot.vue';
+import StatusDot from '@/components/StatusDot.vue';
 import BfSweep from '@/lib/data/BfSweep.vue';
 import { useLiveStore } from '@/stores/live';
 import { useMetricsStore } from '@/stores/metrics';
@@ -117,7 +117,7 @@ watch(
 
     <header class="head">
       <span class="bf-tip-bottom" :data-bf-tip="t(`status.${node.status}`)">
-        <BfStatusDot :status="node.status" :desync-id="node.uuid" />
+        <StatusDot :status="node.status" />
       </span>
       <span class="name">{{ node.name }}</span>
       <button

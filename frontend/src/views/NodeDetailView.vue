@@ -15,7 +15,7 @@ import BfIcon from '@/lib/primitives/BfIcon.vue';
 import BfCard from '@/lib/structural/BfCard.vue';
 import BfGauge from '@/lib/data/BfGauge.vue';
 import BfSparkline from '@/lib/data/BfSparkline.vue';
-import BfStatusDot from '@/lib/data/BfStatusDot.vue';
+import StatusDot from '@/components/StatusDot.vue';
 import { useLiveStore } from '@/stores/live';
 import { useMetricsStore } from '@/stores/metrics';
 import { formatBps, formatClock, formatUptime } from '@/utils/format';
@@ -195,7 +195,7 @@ onMounted(async () => {
 
     <header class="hero" :style="{ viewTransitionName: `node-${node.uuid}` }">
       <span class="bf-tip-bottom" :data-bf-tip="t(`status.${node.status}`)">
-        <BfStatusDot :status="node.status" :desync-id="node.uuid" :size="12" />
+        <StatusDot :status="node.status" size="lg" />
       </span>
       <h1 class="name">{{ node.name }}</h1>
       <span class="meta bf-metric">

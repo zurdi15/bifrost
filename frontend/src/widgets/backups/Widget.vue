@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import { AuSkeleton } from 'audhumla';
 import { computed, onMounted, onScopeDispose, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import type { BackupRow } from '@/api/types';
 import BfChip from '@/lib/primitives/BfChip.vue';
-import BfStatusDot from '@/lib/data/BfStatusDot.vue';
-import BfSkeleton from '@/lib/structural/BfSkeleton.vue';
+import StatusDot from '@/components/StatusDot.vue';
 import { useLiveStore } from '@/stores/live';
 import { backupRows, backupState, backupTone, formatAt, formatNext, type BackupState } from '@/utils/backups';
 import { formatBytes, formatDelta } from '@/utils/format';
@@ -86,7 +86,7 @@ function nextTip(row: BackupRow): string | undefined {
           :class="[backupState(row), { overdue: backupState(row) === 'overdue' }]"
         >
           <div class="head">
-            <BfStatusDot :status="dotStatus[backupState(row)]" :desync-id="row.target" :size="8" />
+            <StatusDot :status="dotStatus[backupState(row)]" />
             <span class="name" :title="row.namespace">{{ row.name }}</span>
             <BfChip v-if="backupState(row) === 'overdue'" tone="warn" mono>{{ t('widgets.backupOverdue') }}</BfChip>
             <BfChip v-else-if="backupState(row) === 'failed'" tone="down" mono>{{ t('widgets.backupFailed') }}</BfChip>
@@ -103,8 +103,8 @@ function nextTip(row: BackupRow): string | undefined {
       </ul>
     </template>
     <div v-else class="loading">
-      <BfSkeleton width="100%" height="0.9rem" />
-      <BfSkeleton width="70%" height="0.9rem" />
+      <AuSkeleton style="width: 100%; height: 0.9rem" />
+      <AuSkeleton style="width: 70%; height: 0.9rem" />
     </div>
   </div>
 </template>

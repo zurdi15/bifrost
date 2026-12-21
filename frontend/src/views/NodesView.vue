@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { AuSkeleton } from 'audhumla';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -6,7 +7,6 @@ import EndpointForm from '@/components/EndpointForm.vue';
 import NodeCard from '@/components/NodeCard.vue';
 import SortableList from '@/components/SortableList.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
-import BfSkeleton from '@/lib/structural/BfSkeleton.vue';
 import type { NodeInfo } from '@/api/types';
 import { useLayoutStore } from '@/stores/layout';
 import { useLiveStore } from '@/stores/live';
@@ -41,14 +41,14 @@ const orderedEndpoints = computed(() =>
     <div v-if="loading" class="grid" aria-busy="true">
       <div v-for="i in 4" :key="i" class="skeleton-card">
         <div class="skeleton-row">
-          <BfSkeleton width="10px" height="10px" rounded="pill" />
-          <BfSkeleton width="40%" height="0.9rem" />
+          <AuSkeleton class="rounded-pill" style="width: 10px; height: 10px" />
+          <AuSkeleton style="width: 40%; height: 0.9rem" />
         </div>
-        <BfSkeleton width="60%" height="0.7rem" />
-        <BfSkeleton width="100%" height="34px" />
+        <AuSkeleton style="width: 60%; height: 0.7rem" />
+        <AuSkeleton style="width: 100%; height: 34px" />
         <div class="skeleton-row">
-          <BfSkeleton width="64px" height="64px" rounded="pill" />
-          <BfSkeleton width="64px" height="64px" rounded="pill" />
+          <AuSkeleton class="rounded-pill" style="width: 64px; height: 64px" />
+          <AuSkeleton class="rounded-pill" style="width: 64px; height: 64px" />
         </div>
       </div>
     </div>

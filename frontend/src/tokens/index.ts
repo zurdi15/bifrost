@@ -108,7 +108,18 @@ export const tokens = { ...palette, ...motion, ...shape } as const;
 
 export type TokenName = keyof typeof tokens;
 
-/** Node status → status token suffix, shared by StatusDot/Chip/NodeCard. */
+/** Node/card status → Audhumla tone, as the app's STATUS_TONE (mobile/src/domain/cards.ts). */
+export const statusTone: Record<string, 'success' | 'warning' | 'danger' | 'neutral'> = {
+  online: 'success',
+  degraded: 'warning',
+  pending: 'warning',
+  offline: 'danger',
+  new: 'neutral',
+  disabled: 'neutral',
+  unknown: 'neutral',
+};
+
+/** Node status → status token suffix, shared by Chip/NodeCard. */
 export const statusToken: Record<string, string> = {
   online: 'up',
   degraded: 'degraded',

@@ -8,7 +8,7 @@ import type { ContainerInfo } from '@/api/types';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import BfCard from '@/lib/structural/BfCard.vue';
-import BfStatusDot from '@/lib/data/BfStatusDot.vue';
+import StatusDot from '@/components/StatusDot.vue';
 import { useControlStore } from '@/stores/control';
 import { useLiveStore } from '@/stores/live';
 import { formatDelta } from '@/utils/format';
@@ -177,7 +177,7 @@ function busy(p: Project): boolean {
         <ul class="services">
           <li v-for="c in p.services" :key="c.id">
             <RouterLink :to="drawerPath(targetFor(c) ?? '')" class="svc">
-              <BfStatusDot :status="dotStatus(c)" :desync-id="c.id" :size="7" />
+              <StatusDot :status="dotStatus(c)" size="sm" />
               <span class="svc-name">{{ c.compose?.service ?? c.name }}</span>
               <span class="svc-image bf-metric">{{ c.image }}</span>
               <BfChip v-if="c.drift" tone="warn" mono>{{ t('compose.drift') }}</BfChip>

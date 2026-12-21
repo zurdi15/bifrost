@@ -18,7 +18,7 @@ import ServiceMenu from '@/components/ServiceMenu.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import BfCard from '@/lib/structural/BfCard.vue';
-import BfStatusDot from '@/lib/data/BfStatusDot.vue';
+import StatusDot from '@/components/StatusDot.vue';
 import { desyncMs } from '@/composables/useDesync';
 import { useControlStore } from '@/stores/control';
 import { useIconStore } from '@/stores/icons';
@@ -165,7 +165,7 @@ const rackStyle = computed(() => {
   return {
     '--rack-rate': rate.toFixed(2),
     '--rack-glow': glow.toFixed(2),
-    // Same trick as BfStatusDot: a per-node phase offset so panels never
+    // A per-node phase offset so panels never
     // blink in unison across cards.
     '--rack-desync': String(desyncMs(props.container.node_uuid)),
   };
@@ -305,7 +305,7 @@ async function save(): Promise<void> {
              ignores. -->
         <span class="corner">
           <span class="dot-wrap bf-tip-bl" :data-bf-tip="stateLabel">
-            <BfStatusDot :status="status" :desync-id="container.id" :size="9" />
+            <StatusDot :status="status" />
           </span>
           <span
             v-if="container.update"
