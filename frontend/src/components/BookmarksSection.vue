@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { AuButton } from 'audhumla';
 import { computed, onMounted, reactive, ref, watch, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { mdiPencil } from '@mdi/js';
@@ -6,7 +7,6 @@ import { mdiPencil } from '@mdi/js';
 import { api } from '@/api/client';
 import type { BookmarkInfo } from '@/api/types';
 import SortableList from '@/components/SortableList.vue';
-import BfButton from '@/lib/primitives/BfButton.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import { useDashboardStore } from '@/stores/dashboard';
 import { useIconStore } from '@/stores/icons';
@@ -214,28 +214,28 @@ async function remove(): Promise<void> {
       />
       <input v-model="form.icon" class="field" :placeholder="t('bookmarks.icon')" />
       <input v-model="form.group" class="field" :placeholder="t('bookmarks.group')" />
-      <BfButton size="sm" variant="primary" :disabled="busy">{{ t('bookmarks.save') }}</BfButton>
-      <BfButton
+      <AuButton type="submit" size="sm" variant="primary" :disabled="busy">{{ t('bookmarks.save') }}</AuButton>
+      <AuButton
         v-if="editing !== 0"
         size="sm"
-        variant="ghost"
+        variant="secondary"
         type="button"
         :disabled="busy"
-        class="danger"
+        tone="danger"
         @click="remove"
       >
         {{ t('bookmarks.remove') }}
-      </BfButton>
+      </AuButton>
     </form>
 
     <footer v-if="ui.editing" class="foot">
-      <BfButton
+      <AuButton
         size="sm"
         :variant="editing === 0 ? 'ghost' : undefined"
         @click="editing = editing === 0 ? null : (openCreate(), 0)"
       >
         {{ editing === 0 ? `✕ ${t('bookmarks.cancel')}` : `+ ${t('bookmarks.add')}` }}
-      </BfButton>
+      </AuButton>
     </footer>
   </section>
 </template>
@@ -289,9 +289,6 @@ async function remove(): Promise<void> {
 }
 .url {
   min-width: 14rem;
-}
-.danger:hover {
-  color: var(--bf-status-down);
 }
 .empty {
   color: var(--bf-ink-muted);

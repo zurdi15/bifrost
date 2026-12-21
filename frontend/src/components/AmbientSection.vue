@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import { AuButton } from 'audhumla';
 import { computed, onMounted, ref, shallowRef, type Component } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { mdiClose, mdiChevronLeft, mdiChevronRight, mdiCog, mdiResize } from '@mdi/js';
 
 import { CSRF_HEADERS } from '@/api/client';
-import BfButton from '@/lib/primitives/BfButton.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import BfCard from '@/lib/structural/BfCard.vue';
 import { useLayoutStore, type AmbientEntry } from '@/stores/layout';
@@ -121,14 +121,15 @@ async function saveConfig(widget: WidgetRow, config: Record<string, unknown>): P
          only in the global edit mode (pencil in the topbar). -->
     <header v-if="ui.editing" class="section-head">
       <span class="actions">
-        <BfButton
+        <AuButton
+          variant="secondary"
           v-for="(manifest, type) in WIDGETS"
           :key="type"
           size="sm"
           @click="addWidget(String(type))"
         >
           + {{ t(manifest.titleKey) }}
-        </BfButton>
+        </AuButton>
       </span>
     </header>
 

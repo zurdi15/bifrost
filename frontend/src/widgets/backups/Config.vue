@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { AuButton } from 'audhumla';
 import { onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import BfButton from '@/lib/primitives/BfButton.vue';
 
 // Which CronJobs are backups, and how often one is expected: the hub turns
 // silence beyond that window into an `overdue` flag and an event.
@@ -68,7 +68,7 @@ function save(): void {
       {{ t('widgets.backupsExpect') }}
       <input v-model.number="draft.expect_every_h" type="number" min="1" step="1" class="field bf-metric" />
     </label>
-    <BfButton size="sm" variant="primary">{{ t('widgets.save') }}</BfButton>
+    <AuButton type="submit" size="sm" variant="primary">{{ t('widgets.save') }}</AuButton>
   </form>
 </template>
 

@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import { AuButton } from 'audhumla';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { mdiClose, mdiLockOutline, mdiPlus, mdiSourceCommit } from '@mdi/js';
 
 import { ApiError, api } from '@/api/client';
 import type { GitopsConfig } from '@/api/types';
-import BfButton from '@/lib/primitives/BfButton.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import BfCard from '@/lib/structural/BfCard.vue';
@@ -135,16 +135,16 @@ async function commitSecret(): Promise<void> {
             </button>
           </div>
           <div class="actions">
-            <BfButton size="sm" type="button" @click="cmRows.push({ key: '', value: '' })">
+            <AuButton variant="secondary" size="sm" type="button" @click="cmRows.push({ key: '', value: '' })">
               <BfIcon :path="mdiPlus" :size="13" />
               {{ t('drawer.config.addKey') }}
-            </BfButton>
+            </AuButton>
             <span class="spacer" />
             <label class="check">
               <input v-model="cmRestart" type="checkbox" />
               {{ t('drawer.config.restart') }}
             </label>
-            <BfButton
+            <AuButton
               size="sm"
               variant="primary"
               type="button"
@@ -153,15 +153,15 @@ async function commitSecret(): Promise<void> {
             >
               <BfIcon :path="mdiSourceCommit" :size="13" />
               {{ t('drawer.config.commit') }}
-            </BfButton>
+            </AuButton>
           </div>
         </template>
         <div v-else class="empty-row">
           <span class="muted">{{ t('drawer.config.noConfigmap') }}</span>
-          <BfButton size="sm" type="button" :disabled="!control.enabled" @click="cmCreating = true; cmRows.push({ key: '', value: '' })">
+          <AuButton variant="secondary" size="sm" type="button" :disabled="!control.enabled" @click="cmCreating = true; cmRows.push({ key: '', value: '' })">
             <BfIcon :path="mdiPlus" :size="13" />
             {{ t('drawer.config.createConfigmap') }}
-          </BfButton>
+          </AuButton>
         </div>
       </BfCard>
 
@@ -197,12 +197,12 @@ async function commitSecret(): Promise<void> {
           </button>
         </div>
         <div class="actions">
-          <BfButton size="sm" type="button" @click="secretRows.push({ key: '', value: '' })">
+          <AuButton variant="secondary" size="sm" type="button" @click="secretRows.push({ key: '', value: '' })">
             <BfIcon :path="mdiPlus" :size="13" />
             {{ t('drawer.config.addKey') }}
-          </BfButton>
+          </AuButton>
           <span class="spacer" />
-          <BfButton
+          <AuButton
             size="sm"
             variant="primary"
             type="button"
@@ -211,7 +211,7 @@ async function commitSecret(): Promise<void> {
           >
             <BfIcon :path="mdiSourceCommit" :size="13" />
             {{ t('drawer.config.commitSecret') }}
-          </BfButton>
+          </AuButton>
         </div>
       </BfCard>
     </template>

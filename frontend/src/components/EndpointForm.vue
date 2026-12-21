@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { AuButton } from 'audhumla';
 import { nextTick, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { CSRF_HEADERS } from '@/api/client';
-import BfButton from '@/lib/primitives/BfButton.vue';
 import { useLiveStore } from '@/stores/live';
 
 const { t } = useI18n();
@@ -60,9 +60,9 @@ async function submit(): Promise<void> {
 <template>
   <div class="endpoint-form">
     <!-- The trigger flips into an explicit cancel while the form is open. -->
-    <BfButton size="sm" :variant="open ? 'ghost' : undefined" @click="toggle">
+    <AuButton size="sm" :variant="open ? 'ghost' : undefined" @click="toggle">
       {{ open ? `✕ ${t('endpoint.cancel')}` : `+ ${t('endpoint.add')}` }}
-    </BfButton>
+    </AuButton>
 
     <form v-if="open" class="form bf-rise-in" @submit.prevent="submit" @keydown.esc="close">
       <input
@@ -85,7 +85,7 @@ async function submit(): Promise<void> {
         "
         required
       />
-      <BfButton size="sm" variant="primary" :disabled="busy">{{ t('endpoint.save') }}</BfButton>
+      <AuButton type="submit" size="sm" variant="primary" :disabled="busy">{{ t('endpoint.save') }}</AuButton>
       <span v-if="error" class="error">{{ error }}</span>
     </form>
   </div>

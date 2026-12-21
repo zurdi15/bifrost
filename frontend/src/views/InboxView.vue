@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { AuButton } from 'audhumla';
 import { computed, onMounted, onScopeDispose, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -13,7 +14,6 @@ import {
 
 import { api } from '@/api/client';
 import type { HubAction, NotificationDelivery, NotificationItem } from '@/api/types';
-import BfButton from '@/lib/primitives/BfButton.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import { useControlStore } from '@/stores/control';
@@ -184,9 +184,9 @@ const deliveryTone = (status: string): 'up' | 'warn' | 'down' | 'neutral' =>
         {{ t('inbox.unreadOnly') }}
         <span v-if="inbox.unread > 0" class="count bf-metric">{{ inbox.unread }}</span>
       </button>
-      <BfButton size="sm" :disabled="inbox.unread === 0" @click="inbox.markAllRead()">
+      <AuButton variant="secondary" size="sm" :disabled="inbox.unread === 0" @click="inbox.markAllRead()">
         {{ t('inbox.markAllRead') }}
-      </BfButton>
+      </AuButton>
     </header>
 
     <p v-if="inbox.loaded && inbox.items.length === 0" class="empty">
@@ -253,7 +253,7 @@ const deliveryTone = (status: string): 'up' | 'warn' | 'down' | 'neutral' =>
               </a>
             </p>
             <div v-if="item.actions.length > 0 && control.mode !== 'off'" class="actions">
-              <BfButton
+              <AuButton
                 v-for="action in item.actions"
                 :key="action.id"
                 size="sm"
@@ -265,7 +265,7 @@ const deliveryTone = (status: string): 'up' | 'warn' | 'down' | 'neutral' =>
                     ? t('inbox.confirm', { action: action.label })
                     : action.label
                 }}
-              </BfButton>
+              </AuButton>
             </div>
             <div class="foot">
               <span class="meta bf-metric"
@@ -285,10 +285,10 @@ const deliveryTone = (status: string): 'up' | 'warn' | 'down' | 'neutral' =>
                 </BfChip>
               </span>
               <span class="spacer" />
-              <BfButton size="sm" :aria-label="t('inbox.archive')" @click="inbox.archive(item.id)">
+              <AuButton variant="secondary" size="sm" :aria-label="t('inbox.archive')" @click="inbox.archive(item.id)">
                 <BfIcon :path="mdiArchiveArrowDownOutline" :size="14" />
                 {{ t('inbox.archive') }}
-              </BfButton>
+              </AuButton>
             </div>
           </div>
         </li>
@@ -296,9 +296,9 @@ const deliveryTone = (status: string): 'up' | 'warn' | 'down' | 'neutral' =>
     </div>
 
     <div v-if="inbox.hasMore" class="more">
-      <BfButton size="sm" :disabled="inbox.loading" @click="inbox.loadMore()">{{
+      <AuButton variant="secondary" size="sm" :disabled="inbox.loading" @click="inbox.loadMore()">{{
         t('inbox.more')
-      }}</BfButton>
+      }}</AuButton>
     </div>
   </section>
 </template>

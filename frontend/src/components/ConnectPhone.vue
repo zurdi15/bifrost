@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { AuButton } from 'audhumla';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { encode } from 'uqr';
 
-import BfButton from '@/lib/primitives/BfButton.vue';
 import BfCard from '@/lib/structural/BfCard.vue';
 
 // Settings → Access → Phones: a QR the Bifrost app reads at onboarding, so nobody types
@@ -31,7 +31,7 @@ const qr = computed(() => {
 
 <template>
   <div class="connect">
-    <BfButton v-if="!open" size="sm" @click="open = true">{{ t('access.connect.open') }}</BfButton>
+    <AuButton variant="secondary" v-if="!open" size="sm" @click="open = true">{{ t('access.connect.open') }}</AuButton>
     <BfCard v-else class="card bf-rise-in">
       <svg
         class="qr"
@@ -52,7 +52,7 @@ const qr = computed(() => {
         </ol>
         <code class="origin bf-metric">{{ link }}</code>
         <div class="actions">
-          <BfButton size="sm" @click="open = false">{{ t('access.done') }}</BfButton>
+          <AuButton variant="secondary" size="sm" @click="open = false">{{ t('access.done') }}</AuButton>
         </div>
       </div>
     </BfCard>

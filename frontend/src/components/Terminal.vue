@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { AuButton } from 'audhumla';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { mdiRefresh } from '@mdi/js';
@@ -8,7 +9,6 @@ import '@xterm/xterm/css/xterm.css';
 
 import type { InspectK8sPod } from '@/api/types';
 import { wsUrl } from '@/api/ws';
-import BfButton from '@/lib/primitives/BfButton.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import { useControlStore } from '@/stores/control';
@@ -283,7 +283,7 @@ onBeforeUnmount(() => {
       </template>
       <span class="spacer" />
       <BfChip v-if="statusText" :tone="tone" mono>{{ statusText }}</BfChip>
-      <BfButton
+      <AuButton
         v-if="state !== 'off' && state !== 'locked'"
         size="sm"
         type="button"
@@ -292,15 +292,15 @@ onBeforeUnmount(() => {
       >
         <BfIcon :path="mdiRefresh" :size="13" />
         {{ state === 'live' ? t('terminal.restart') : t('terminal.reconnect') }}
-      </BfButton>
+      </AuButton>
     </div>
 
     <p v-if="state === 'off'" class="notice">{{ t('terminal.off') }}</p>
     <p v-else-if="state === 'locked'" class="notice">
       {{ t('terminal.locked') }}
-      <BfButton size="sm" variant="primary" type="button" @click="connect">
+      <AuButton size="sm" variant="primary" type="button" @click="connect">
         {{ t('logs.unlock') }}
-      </BfButton>
+      </AuButton>
     </p>
     <div v-show="state !== 'off' && state !== 'locked'" ref="host" class="screen" />
     <p class="hint">{{ t('terminal.hint') }}</p>

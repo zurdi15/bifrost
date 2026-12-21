@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import { AuButton } from 'audhumla';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { mdiLockOutline, mdiPackageUp, mdiRefresh, mdiSourceCommit } from '@mdi/js';
 
 import type { UpdateKind, UpdateRow, UpdateTrack } from '@/api/types';
 import PolicySelect from '@/components/PolicySelect.vue';
-import BfButton from '@/lib/primitives/BfButton.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import BfCard from '@/lib/structural/BfCard.vue';
@@ -160,7 +160,8 @@ function kindTone(kind: UpdateKind): 'warn' | 'degraded' | 'brand' | 'neutral' {
         {{ t('updates.count', { n: updates.count }) }}
       </BfChip>
       <span class="spacer" />
-      <BfButton
+      <AuButton
+        variant="secondary"
         size="sm"
         type="button"
         :disabled="!control.enabled || updates.sweeping"
@@ -170,8 +171,8 @@ function kindTone(kind: UpdateKind): 'warn' | 'degraded' | 'brand' | 'neutral' {
       >
         <BfIcon :path="mdiRefresh" :size="14" :class="{ spin: updates.sweeping }" />
         {{ updates.sweeping ? t('updates.checking') : t('updates.checkNow') }}
-      </BfButton>
-      <BfButton
+      </AuButton>
+      <AuButton
         size="sm"
         variant="primary"
         type="button"
@@ -180,7 +181,7 @@ function kindTone(kind: UpdateKind): 'warn' | 'degraded' | 'brand' | 'neutral' {
       >
         <BfIcon :path="mdiSourceCommit" :size="14" />
         {{ t('updates.applyN', { n: updates.selected.length }) }}
-      </BfButton>
+      </AuButton>
     </header>
 
     <p v-if="!control.enabled" class="notice">{{ t('updates.offHint') }}</p>
@@ -209,13 +210,14 @@ function kindTone(kind: UpdateKind): 'warn' | 'degraded' | 'brand' | 'neutral' {
             :disabled="!control.enabled"
           />
         </label>
-        <BfButton
+        <AuButton
+          type="submit"
           size="sm"
           variant="primary"
           :disabled="!control.enabled || !policyDirty || !!ignoreError || policySaving"
         >
           {{ t('updates.policySave') }}
-        </BfButton>
+        </AuButton>
       </form>
       <p v-if="ignoreError" class="error bf-metric">{{ t('updates.regexInvalid', { error: ignoreError }) }}</p>
       <p v-else-if="policySaved && !policyDirty" class="ok">{{ t('updates.policySaved') }}</p>

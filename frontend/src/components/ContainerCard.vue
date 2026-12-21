@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { AuButton } from 'audhumla';
 import { computed, reactive, ref, watch, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
@@ -14,7 +15,6 @@ import {
 import { api } from '@/api/client';
 import type { ContainerInfo } from '@/api/types';
 import ServiceMenu from '@/components/ServiceMenu.vue';
-import BfButton from '@/lib/primitives/BfButton.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import BfCard from '@/lib/structural/BfCard.vue';
@@ -289,12 +289,12 @@ async function save(): Promise<void> {
           {{ t('service.inheritHint', { keys: inheritedKeys.join(', ') }) }}
         </p>
         <span class="edit-actions">
-          <BfButton size="sm" variant="ghost" type="button" @click="editing = false">
+          <AuButton size="sm" variant="secondary" type="button" @click="editing = false">
             {{ t('service.cancel') }}
-          </BfButton>
-          <BfButton size="sm" variant="primary" :disabled="busy">
+          </AuButton>
+          <AuButton type="submit" size="sm" variant="primary" :disabled="busy">
             {{ t('service.save') }}
-          </BfButton>
+          </AuButton>
         </span>
       </form>
 

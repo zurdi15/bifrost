@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import { AuButton } from 'audhumla';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { mdiOpenInNew, mdiTrashCanOutline } from '@mdi/js';
 
 import { api } from '@/api/client';
 import type { NodeInfo } from '@/api/types';
-import BfButton from '@/lib/primitives/BfButton.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfCard from '@/lib/structural/BfCard.vue';
@@ -142,9 +142,9 @@ watch(
       </button>
       <template v-if="node.status === 'pending'">
         <BfChip tone="warn" mono>{{ t('status.pending') }}</BfChip>
-        <BfButton size="sm" variant="primary" :disabled="approving" @click="approve">
+        <AuButton size="sm" variant="primary" :disabled="approving" @click="approve">
           {{ t('nodes.approve') }}
-        </BfButton>
+        </AuButton>
       </template>
       <!-- Forgetting a node is a layout-level edit: it lives in edit mode,
            next to the drag ordering and the bookmark editors. -->

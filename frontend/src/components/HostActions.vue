@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { AuButton } from 'audhumla';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import type { NodeInfo } from '@/api/types';
-import BfButton from '@/lib/primitives/BfButton.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import BfCard from '@/lib/structural/BfCard.vue';
 import { useControlStore } from '@/stores/control';
@@ -55,18 +55,19 @@ async function fire(): Promise<void> {
       <span class="hint">{{ t('host.hint') }}</span>
     </header>
     <div v-if="!pending" class="buttons">
-      <BfButton
+      <AuButton
+        variant="secondary"
         v-for="action in actions"
         :key="action.kind"
         size="sm"
         type="button"
-        :class="{ danger: action.danger }"
+        :tone="action.danger ? 'danger' : 'default'"
         :disabled="busy || node.status !== 'online'"
         @click="arm(action)"
       >
         <BfIcon :path="ACTION_ICON[action.icon]" :size="13" />
         {{ t(action.labelKey) }}
-      </BfButton>
+      </AuButton>
     </div>
     <form v-else class="confirm" @submit.prevent="fire" @keydown.esc="disarm">
       <p class="confirm-text">
@@ -80,11 +81,17 @@ async function fire(): Promise<void> {
         spellcheck="false"
         autofocus
       />
-      <BfButton size="sm" :variant="pending.danger ? undefined : 'primary'" :class="{ danger: pending.danger }" :disabled="!matches || busy">
+      <AuButton
+        type="submit"
+        size="sm"
+        variant="primary"
+        :tone="pending.danger ? 'danger' : 'default'"
+        :disabled="!matches || busy"
+      >
         <BfIcon :path="ACTION_ICON[pending.icon]" :size="13" />
         {{ t(pending.labelKey) }}
-      </BfButton>
-      <BfButton size="sm" type="button" @click="disarm">{{ t('actions.no') }}</BfButton>
+      </AuButton>
+      <AuButton variant="secondary" size="sm" type="button" @click="disarm">{{ t('actions.no') }}</AuButton>
     </form>
   </BfCard>
 </template>
@@ -147,12 +154,5 @@ async function fire(): Promise<void> {
 .field:focus {
   border-color: var(--bf-brand);
   outline: none;
-}
-.danger:not(:disabled) {
-  color: var(--bf-status-down);
-  border-color: color-mix(in srgb, var(--bf-status-down) 45%, transparent);
-}
-.danger:not(:disabled):hover {
-  background: var(--bf-status-down-tint);
 }
 </style>

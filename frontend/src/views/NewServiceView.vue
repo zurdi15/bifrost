@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { AuButton } from 'audhumla';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -6,7 +7,6 @@ import { mdiArrowLeft, mdiClose, mdiPlus, mdiSourceCommit } from '@mdi/js';
 
 import { ApiError, api } from '@/api/client';
 import type { K8sClusterInfo, K8sWorkloadInfo, ScaffoldPreview } from '@/api/types';
-import BfButton from '@/lib/primitives/BfButton.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import BfCard from '@/lib/structural/BfCard.vue';
@@ -478,10 +478,10 @@ function lineCount(text: string): number {
             <BfIcon :path="mdiClose" :size="13" />
           </button>
         </div>
-        <BfButton size="sm" type="button" @click="addVolume">
+        <AuButton variant="secondary" size="sm" type="button" @click="addVolume">
           <BfIcon :path="mdiPlus" :size="13" />
           {{ t('scaffold.addVolume') }}
-        </BfButton>
+        </AuButton>
 
         <h3 class="sub">{{ t('scaffold.env') }}</h3>
         <div v-for="(row, i) in form.env" :key="i" class="row">
@@ -491,10 +491,10 @@ function lineCount(text: string): number {
             <BfIcon :path="mdiClose" :size="13" />
           </button>
         </div>
-        <BfButton size="sm" type="button" @click="addRow(form.env)">
+        <AuButton variant="secondary" size="sm" type="button" @click="addRow(form.env)">
           <BfIcon :path="mdiPlus" :size="13" />
           {{ t('scaffold.addRow') }}
-        </BfButton>
+        </AuButton>
 
         <template v-if="form.kind === 'k8s'">
           <h3 class="sub">{{ t('scaffold.secrets') }}</h3>
@@ -512,10 +512,10 @@ function lineCount(text: string): number {
               <BfIcon :path="mdiClose" :size="13" />
             </button>
           </div>
-          <BfButton size="sm" type="button" @click="addRow(form.secrets)">
+          <AuButton variant="secondary" size="sm" type="button" @click="addRow(form.secrets)">
             <BfIcon :path="mdiPlus" :size="13" />
             {{ t('scaffold.addRow') }}
-          </BfButton>
+          </AuButton>
         </template>
       </template>
 
@@ -553,9 +553,9 @@ function lineCount(text: string): number {
       </ul>
 
       <footer class="nav">
-        <BfButton v-if="stepIndex > 0" size="sm" type="button" @click="back">{{ t('scaffold.back') }}</BfButton>
+        <AuButton variant="secondary" v-if="stepIndex > 0" size="sm" type="button" @click="back">{{ t('scaffold.back') }}</AuButton>
         <span class="spacer" />
-        <BfButton
+        <AuButton
           v-if="step !== 'review'"
           size="sm"
           variant="primary"
@@ -564,12 +564,12 @@ function lineCount(text: string): number {
           @click="next"
         >
           {{ step === 'storage' ? t('scaffold.preview') : t('scaffold.next') }}
-        </BfButton>
+        </AuButton>
         <template v-else>
-          <BfButton v-if="previewState === 'error'" size="sm" type="button" @click="loadPreview">
+          <AuButton variant="secondary" v-if="previewState === 'error'" size="sm" type="button" @click="loadPreview">
             {{ t('scaffold.retry') }}
-          </BfButton>
-          <BfButton
+          </AuButton>
+          <AuButton
             size="sm"
             variant="primary"
             type="button"
@@ -578,7 +578,7 @@ function lineCount(text: string): number {
           >
             <BfIcon :path="mdiSourceCommit" :size="13" />
             {{ t('scaffold.create') }}
-          </BfButton>
+          </AuButton>
         </template>
       </footer>
     </BfCard>

@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import { AuButton } from 'audhumla';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { mdiContentCopy } from '@mdi/js';
 
 import { api } from '@/api/client';
 import type { CreatedToken, DeviceInfo, MachineTokenInfo, SessionInfo } from '@/api/types';
-import BfButton from '@/lib/primitives/BfButton.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import BfCard from '@/lib/structural/BfCard.vue';
@@ -148,9 +148,9 @@ const tone = (kind: string) =>
 
     <BfCard v-if="!control.unlocked" class="locked">
       <span>{{ t('access.loginHint') }}</span>
-      <BfButton size="sm" variant="primary" @click="unlock">
+      <AuButton size="sm" variant="primary" @click="unlock">
         {{ t('identity.login') }}
-      </BfButton>
+      </AuButton>
     </BfCard>
 
     <template v-else>
@@ -160,11 +160,11 @@ const tone = (kind: string) =>
         </p>
         <div class="secret-row">
           <code class="secret bf-metric">{{ created.token }}</code>
-          <BfButton size="sm" :aria-label="t('access.copy')" @click="copy">
+          <AuButton variant="secondary" size="sm" :aria-label="t('access.copy')" @click="copy">
             <BfIcon :path="mdiContentCopy" :size="14" />
             {{ copied ? t('access.copied') : t('access.copy') }}
-          </BfButton>
-          <BfButton size="sm" @click="created = null">{{ t('access.done') }}</BfButton>
+          </AuButton>
+          <AuButton variant="secondary" size="sm" @click="created = null">{{ t('access.done') }}</AuButton>
         </div>
       </BfCard>
 
@@ -191,7 +191,7 @@ const tone = (kind: string) =>
           <span class="meta bf-metric">
             {{ t('access.lastUsed', { when: when(device.last_used_at) }) }}
           </span>
-          <BfButton size="sm" @click="revokeDevice(device)">{{ t('access.revoke') }}</BfButton>
+          <AuButton variant="secondary" size="sm" @click="revokeDevice(device)">{{ t('access.revoke') }}</AuButton>
         </li>
       </ul>
       <ConnectPhone />
@@ -209,7 +209,7 @@ const tone = (kind: string) =>
           <span class="meta bf-metric" :title="token.last_used_ip ?? undefined">
             {{ t('access.lastUsed', { when: when(token.last_used_at) }) }}
           </span>
-          <BfButton size="sm" @click="revoke(token)">{{ t('access.revoke') }}</BfButton>
+          <AuButton variant="secondary" size="sm" @click="revoke(token)">{{ t('access.revoke') }}</AuButton>
         </li>
       </ul>
 
@@ -224,7 +224,7 @@ const tone = (kind: string) =>
           :placeholder="t('access.namePlaceholder')"
           required
         />
-        <BfButton size="sm" variant="primary">{{ t('access.create') }}</BfButton>
+        <AuButton type="submit" size="sm" variant="primary">{{ t('access.create') }}</AuButton>
         <span class="hint">{{ t(`access.kindHint.${draft.kind}`) }}</span>
       </form>
 
@@ -239,9 +239,9 @@ const tone = (kind: string) =>
             <span class="meta bf-metric">{{
               t('access.lastSeen', { when: when(session.last_seen_at) })
             }}</span>
-            <BfButton v-if="!session.current" size="sm" @click="endSession(session)">
+            <AuButton variant="secondary" v-if="!session.current" size="sm" @click="endSession(session)">
               {{ t('access.endSession') }}
-            </BfButton>
+            </AuButton>
           </li>
         </ul>
       </template>

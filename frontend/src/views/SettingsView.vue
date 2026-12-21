@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { AuButton } from 'audhumla';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -7,7 +8,6 @@ import type { AlertKind } from '@/api/types';
 import AccessSettings from '@/components/AccessSettings.vue';
 import ThresholdSettings from '@/components/ThresholdSettings.vue';
 import GitopsStatus from '@/components/GitopsStatus.vue';
-import BfButton from '@/lib/primitives/BfButton.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfCard from '@/lib/structural/BfCard.vue';
 import { useControlStore } from '@/stores/control';
@@ -209,7 +209,7 @@ async function test(rule: AlertRule): Promise<void> {
           :placeholder="t('alerts.matchPlaceholder')"
           :aria-label="t('alerts.match')"
         />
-        <BfButton size="sm" variant="primary">{{ t('alerts.add') }}</BfButton>
+        <AuButton type="submit" size="sm" variant="primary">{{ t('alerts.add') }}</AuButton>
       </form>
     </BfCard>
 
@@ -226,11 +226,11 @@ async function test(rule: AlertRule): Promise<void> {
         <BfChip v-if="rule.match" mono>{{ matchText(rule.match) }}</BfChip>
         <span class="target bf-metric">{{ rule.target }}</span>
         <span class="spacer" />
-        <BfButton v-if="rule.notifier !== 'inbox'" size="sm" @click="test(rule)">{{ t('alerts.test') }}</BfButton>
-        <BfButton size="sm" @click="toggle(rule)">
+        <AuButton variant="secondary" v-if="rule.notifier !== 'inbox'" size="sm" @click="test(rule)">{{ t('alerts.test') }}</AuButton>
+        <AuButton variant="secondary" size="sm" @click="toggle(rule)">
           {{ rule.enabled ? t('alerts.disable') : t('alerts.enable') }}
-        </BfButton>
-        <BfButton size="sm" @click="remove(rule)">✕</BfButton>
+        </AuButton>
+        <AuButton variant="secondary" size="sm" @click="remove(rule)">✕</AuButton>
       </BfCard>
     </div>
 

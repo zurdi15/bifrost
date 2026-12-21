@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { AuButton } from 'audhumla';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
@@ -9,7 +10,6 @@ import HostActions from '@/components/HostActions.vue';
 import NodeCompose from '@/components/NodeCompose.vue';
 import NodeFilesystems from '@/components/NodeFilesystems.vue';
 import NodeHistory from '@/components/NodeHistory.vue';
-import BfButton from '@/lib/primitives/BfButton.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import BfCard from '@/lib/structural/BfCard.vue';
@@ -238,9 +238,9 @@ onMounted(async () => {
             inputmode="numeric"
             :placeholder="t('detail.uiPortPlaceholder')"
           />
-          <BfButton size="sm" variant="primary" :disabled="savingUrl">
+          <AuButton type="submit" size="sm" variant="primary" :disabled="savingUrl">
             {{ t('service.save') }}
-          </BfButton>
+          </AuButton>
         </form>
       </span>
 
@@ -348,7 +348,7 @@ onMounted(async () => {
         <span v-if="!speedRunning && lastRunTs" class="speed-when bf-metric">
           {{ formatClock(lastRunTs) }}
         </span>
-        <BfButton
+        <AuButton
           size="sm"
           variant="primary"
           :disabled="speedRunning || node.status !== 'online'"
@@ -356,7 +356,7 @@ onMounted(async () => {
         >
           <span v-if="speedRunning" class="speed-live-dot" aria-hidden="true" />
           {{ speedRunning ? t(`detail.speedPhase.${speedPhase}`) : t('detail.speedtest') }}
-        </BfButton>
+        </AuButton>
       </header>
 
       <div class="speed-tiles" :class="{ running: speedRunning }">

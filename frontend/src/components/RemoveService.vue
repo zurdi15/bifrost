@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import { AuButton } from 'audhumla';
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { mdiTrashCanOutline } from '@mdi/js';
 
-import BfButton from '@/lib/primitives/BfButton.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import BfCard from '@/lib/structural/BfCard.vue';
 import { useControlStore } from '@/stores/control';
@@ -57,10 +57,10 @@ async function remove(): Promise<void> {
         spellcheck="false"
         autocomplete="off"
       />
-      <BfButton size="sm" :disabled="!armed || busy" class="danger">
+      <AuButton type="submit" variant="primary" tone="danger" size="sm" :disabled="!armed || busy">
         <BfIcon :path="mdiTrashCanOutline" :size="13" />
         {{ t('drawer.remove.button') }}
-      </BfButton>
+      </AuButton>
     </form>
   </BfCard>
   </div>
@@ -106,10 +106,5 @@ async function remove(): Promise<void> {
 .field:focus {
   border-color: var(--bf-status-down);
   outline: none;
-}
-.danger:not(:disabled) {
-  color: var(--bf-status-down);
-  border-color: var(--bf-status-down);
-  background: var(--bf-status-down-tint);
 }
 </style>

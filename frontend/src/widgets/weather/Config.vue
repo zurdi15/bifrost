@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { AuButton } from 'audhumla';
 import { reactive } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import BfButton from '@/lib/primitives/BfButton.vue';
 
 const props = defineProps<{ config: Record<string, unknown> }>();
 const emit = defineEmits<{ save: [config: Record<string, unknown>] }>();
@@ -24,7 +24,7 @@ const draft = reactive({
       lon
       <input v-model.number="draft.lon" type="number" step="0.01" min="-180" max="180" class="field bf-metric" />
     </label>
-    <BfButton size="sm" variant="primary">{{ t('widgets.save') }}</BfButton>
+    <AuButton type="submit" size="sm" variant="primary">{{ t('widgets.save') }}</AuButton>
   </form>
 </template>
 

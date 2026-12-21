@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import { AuButton } from 'audhumla';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { mdiPlus, mdiSourceBranchSync } from '@mdi/js';
 
 import type { ContainerInfo } from '@/api/types';
-import BfButton from '@/lib/primitives/BfButton.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import BfCard from '@/lib/structural/BfCard.vue';
@@ -147,7 +147,7 @@ function busy(p: Project): boolean {
           <span class="name">{{ p.name }}</span>
           <BfChip :tone="cloneTone(p.state)" mono>{{ cloneText(p) }}</BfChip>
           <span class="spacer" />
-          <BfButton
+          <AuButton
             v-if="p.state === 'current' || p.state === 'behind' || p.state === 'unknown' || p.state === 'dirty'"
             size="sm"
             :variant="p.state === 'behind' ? 'primary' : 'ghost'"
@@ -164,7 +164,7 @@ function busy(p: Project): boolean {
           >
             <BfIcon :path="mdiSourceBranchSync" :size="13" />
             {{ busy(p) ? t('actions.status.running') : t('compose.deploy') }}
-          </BfButton>
+          </AuButton>
         </div>
         <p class="dir bf-metric">{{ p.workingDir }}</p>
         <p v-if="p.clone" class="clone bf-metric">

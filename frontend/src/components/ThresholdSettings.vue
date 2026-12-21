@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { AuButton } from 'audhumla';
 import { onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { CSRF_HEADERS } from '@/api/client';
-import BfButton from '@/lib/primitives/BfButton.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import { useControlStore } from '@/stores/control';
 
@@ -126,10 +126,10 @@ const forText = (s: number) => (s >= 60 ? `${Math.round(s / 60)} min` : `${s} s`
         <BfChip v-if="item.node !== '*'" mono>{{ item.node.slice(0, 8) }}</BfChip>
         <BfChip :tone="item.severity === 'fail' ? 'down' : 'warn'">{{ item.severity }}</BfChip>
         <span class="spacer" />
-        <BfButton size="sm" @click="toggle(item)">
+        <AuButton variant="secondary" size="sm" @click="toggle(item)">
           {{ item.enabled ? t('alerts.disable') : t('alerts.enable') }}
-        </BfButton>
-        <BfButton size="sm" :aria-label="t('thresholds.remove')" @click="remove(item)">✕</BfButton>
+        </AuButton>
+        <AuButton variant="secondary" size="sm" :aria-label="t('thresholds.remove')" @click="remove(item)">✕</AuButton>
       </li>
     </ul>
     <p v-else class="hint">{{ t('thresholds.empty') }}</p>
@@ -177,7 +177,7 @@ const forText = (s: number) => (s >= 60 ? `${Math.round(s / 60)} min` : `${s} s`
         <option value="warn">warn</option>
         <option value="fail">fail</option>
       </select>
-      <BfButton size="sm" variant="primary">{{ t('thresholds.add') }}</BfButton>
+      <AuButton type="submit" size="sm" variant="primary">{{ t('thresholds.add') }}</AuButton>
     </form>
   </section>
 </template>

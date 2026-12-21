@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import { AuButton } from 'audhumla';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { mdiPauseCircleOutline, mdiPlayCircleOutline } from '@mdi/js';
 
 import SortableList from '@/components/SortableList.vue';
-import BfButton from '@/lib/primitives/BfButton.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import BfCard from '@/lib/structural/BfCard.vue';
@@ -213,13 +213,14 @@ function formatDuration(seconds: number | null): string {
                 <span class="confirm-text">
                   {{ t(cronjob.suspended ? 'jobs.resumeConfirm' : 'jobs.suspendConfirm') }}
                 </span>
-                <BfButton size="sm" variant="primary" type="button" @click="toggleSuspend(cronjob)">
+                <AuButton size="sm" variant="primary" type="button" @click="toggleSuspend(cronjob)">
                   {{ t('actions.yes') }}
-                </BfButton>
-                <BfButton size="sm" type="button" @click="confirming = null">{{ t('actions.no') }}</BfButton>
+                </AuButton>
+                <AuButton variant="secondary" size="sm" type="button" @click="confirming = null">{{ t('actions.no') }}</AuButton>
               </span>
               <template v-else>
-                <BfButton
+                <AuButton
+                  variant="secondary"
                   size="sm"
                   type="button"
                   :disabled="busy(cronjob)"
@@ -229,8 +230,9 @@ function formatDuration(seconds: number | null): string {
                   @click="runNow(cronjob)"
                 >
                   <BfIcon :path="mdiPlayCircleOutline" :size="14" />
-                </BfButton>
-                <BfButton
+                </AuButton>
+                <AuButton
+                  variant="secondary"
                   size="sm"
                   type="button"
                   :disabled="busy(cronjob)"
@@ -241,7 +243,7 @@ function formatDuration(seconds: number | null): string {
                 >
                   <BfIcon :path="cronjob.suspended ? mdiPlayCircleOutline : mdiPauseCircleOutline" :size="14" />
                   {{ cronjob.suspended ? t('jobs.resume') : t('jobs.suspend') }}
-                </BfButton>
+                </AuButton>
               </template>
             </span>
           </summary>

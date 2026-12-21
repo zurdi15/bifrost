@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { AuButton } from 'audhumla';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import BfButton from '@/lib/primitives/BfButton.vue';
 import { useControlStore } from '@/stores/control';
 
 // What a hub behind OIDC shows before anything else: the mark, one button,
@@ -25,7 +25,7 @@ const error = computed(() => {
       <img class="logo" src="/favicon.svg" alt="" width="44" height="44" />
       <h1 class="name">bifrost</h1>
       <p class="hint">{{ t('identity.gate') }}</p>
-      <BfButton variant="primary" @click="control.login()">{{ t('identity.login') }}</BfButton>
+      <AuButton variant="primary" @click="control.login()">{{ t('identity.login') }}</AuButton>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
     </div>
   </main>

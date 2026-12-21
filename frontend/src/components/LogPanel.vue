@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import { AuButton } from 'audhumla';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { mdiBroom, mdiRefresh } from '@mdi/js';
 
 import type { InspectK8sPod } from '@/api/types';
 import { wsUrl } from '@/api/ws';
-import BfButton from '@/lib/primitives/BfButton.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import { useControlStore } from '@/stores/control';
@@ -212,10 +212,11 @@ onBeforeUnmount(disconnect);
       <span class="spacer" />
       <span v-if="lineCount > 0" class="count bf-metric">{{ t('logs.lines', { n: lineCount }) }}</span>
       <BfChip v-if="statusText" :tone="tone" mono>{{ statusText }}</BfChip>
-      <BfButton size="sm" type="button" :aria-label="t('logs.clear')" @click="clear">
+      <AuButton variant="secondary" size="sm" type="button" :aria-label="t('logs.clear')" @click="clear">
         <BfIcon :path="mdiBroom" :size="13" />
-      </BfButton>
-      <BfButton
+      </AuButton>
+      <AuButton
+        variant="secondary"
         v-if="state !== 'off'"
         size="sm"
         type="button"
@@ -223,15 +224,15 @@ onBeforeUnmount(disconnect);
         @click="connect"
       >
         <BfIcon :path="mdiRefresh" :size="13" />
-      </BfButton>
+      </AuButton>
     </div>
 
     <p v-if="state === 'off'" class="notice">{{ t('logs.off') }}</p>
     <p v-else-if="state === 'locked'" class="notice">
       {{ t('logs.locked') }}
-      <BfButton size="sm" variant="primary" type="button" @click="connect">
+      <AuButton size="sm" variant="primary" type="button" @click="connect">
         {{ t('logs.unlock') }}
-      </BfButton>
+      </AuButton>
     </p>
     <pre
       v-else
