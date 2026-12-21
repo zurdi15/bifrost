@@ -55,7 +55,7 @@ async function archive(id: number) {
 
 <template>
   <AuPullToRefresh
-    class="h-[calc(100dvh-var(--au-dock-height)-3.5rem-env(safe-area-inset-top))]"
+    class="app-fill"
     @refresh="inbox.load"
   >
     <div class="grid grid-cols-[minmax(0,1fr)] gap-3 px-4 pt-3">

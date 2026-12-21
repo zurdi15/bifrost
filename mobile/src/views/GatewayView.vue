@@ -67,7 +67,7 @@ const reason = (key: string) =>
 
 <template>
   <AuPullToRefresh
-    class="h-[calc(100dvh-var(--au-dock-height)-3.5rem-env(safe-area-inset-top))]"
+    class="app-fill"
     @refresh="load"
   >
     <div class="grid grid-cols-[minmax(0,1fr)] gap-4 p-4 pb-8">

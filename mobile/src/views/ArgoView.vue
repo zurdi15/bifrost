@@ -28,7 +28,7 @@ const selected = computed(() => apps.value.find((a) => a.name === selectedName.v
 
 <template>
   <AuPullToRefresh
-    class="h-[calc(100dvh-var(--au-dock-height)-3.5rem-env(safe-area-inset-top))]"
+    class="app-fill"
     @refresh="snapshot.load"
   >
     <div class="grid grid-cols-[minmax(0,1fr)] gap-2 p-4">

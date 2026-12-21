@@ -14,3 +14,19 @@ body {
 html {
   overflow-x: clip;
 }
+
+/* The header's real height: AppHeader's h-14 row, its 1px bottom border and the notch. */
+:root {
+  --app-header: calc(3.5rem + 1px + env(safe-area-inset-top, 0px));
+}
+
+/* A view that scrolls inside itself (a pull-to-refresh list) fills exactly what is left
+   between the header and the dock. The page around it must not scroll: when it did (it
+   was 41px taller than the screen), scrolling the list chained into the page and slid the
+   top of the view under the sticky header. */
+@utility app-fill {
+  height: calc(100dvh - var(--au-dock-height) - var(--app-header));
+}
+main:has(> .app-fill) {
+  padding-block-end: 0;
+}

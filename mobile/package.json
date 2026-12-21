@@ -1,7 +1,7 @@
 {
   "name": "bifrost-mobile",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Bifrost for Android: the inbox with push, services, Argo, updates and nodes, against your hub",
   "type": "module",
   "scripts": {
