@@ -93,7 +93,7 @@ code and this document disagree, fix one of them in the same change.
 
 | Term | Values | Meaning |
 | --- | --- | --- |
-| `status` | `ok` · `fail` · `warn` · `info` · `ask` | How it went. Same values as the `telegram-notify` CLI, so producers need no mapping. |
+| `status` | `ok` · `fail` · `warn` · `info` · `ask` | How it went. Same values as the `bifrost-notify` CLI (`notify/`), so producers need no mapping. |
 | `severity` | `info` · `warning` | What rules filter on (`min_severity`). Derived: `warning` iff status ∈ {fail, warn, ask}. |
 | `category` | `system` · `deploy` · `agent` · `action` | What it is about. Producers may send `agent` (default), `deploy` or `system`. |
 | `channel` (Android) | `alerts` · `deploys` · `agents` · `info` | Derived: `alerts` if status ∈ {fail, warn, ask}; else `deploys` for category deploy, `agents` for agent, `info` otherwise. Sent in the push payload so the app stays dumb. |
@@ -519,8 +519,7 @@ gives `deploy.finished`.
 
 ### Done when
 
-- [ ] Every catalogue topic renders in both locales; Telegram messages from the hub look
-      like `telegram-notify` ones.
+- [ ] Every catalogue topic renders in both locales.
 - [ ] A commit that touches one app produces exactly one `deploy.*` for that app; a commit
       that touches none produces nothing.
 - [ ] A Docker container recreated with a new tag produces `deploy.finished`; the hub's own
@@ -807,7 +806,9 @@ engine routes it like any event (rules on `notify.external` or `*`, severity fro
 but reuses the row instead of rendering one: it only adds deliveries. The token is required
 in every control mode, `open` included.
 
-Reference client: any HTTP client.
+Reference client: [`notify/`](../notify/README.md) (`bifrost-notify`: a stdlib CLI, an MCP
+server and a Claude Code skill, so coding agents notify with the same message rules). Any HTTP
+client works:
 
 ```sh
 curl -fsS -X POST "$BIFROST_URL/api/v1/notify" \
@@ -1240,7 +1241,7 @@ Implementation notes:
 
 ## Conventions shared with the other apps
 
-- **Message style**: the `telegram-notify` GUIDELINES (headline `project version verb`,
+- **Message style**: `notify/bifrost_notify/GUIDELINES.md` (headline `project version verb`,
   what was done with its identifiers, how it was verified, no Markdown, short, no secrets)
   apply to every report-style notification, whoever writes it — the hub's catalogue
   included.

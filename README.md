@@ -28,7 +28,8 @@ Bifrost is a self-hosted homelab dashboard built around two containers. **`bifro
 - **Image update watch** — running tags are compared against ghcr.io and Docker Hub every 6 h; cards grow a quiet package glyph when a newer semver tag exists.
 - **Speedtest** — per-node download/upload/latency, run by the agent on demand.
 - **Control plane** (opt-in) — restart, stop, pull, logs and more for every Docker container and Kubernetes workload from the dashboard, gated by your OIDC login (or per-machine tokens); changes that must last (versions, replicas, new services) go through your GitOps repo, never around it ([docs/control-plane.md](docs/control-plane.md)).
-- **Alerts** — rules by event kind and severity, delivered to the Android app, ntfy or a webhook, with cooldowns and a test button.
+- **Alerts** — rules by event kind and severity, delivered to the Android app, ntfy or a webhook, with cooldowns and a test button. A status (down, failing, over a threshold) notifies when it changes, never while it lasts.
+- **Notifications from anything** — scripts, CI and coding agents post to the inbox with a producer token; [`bifrost-notify`](notify/README.md) is the CLI + MCP server + Claude Code skill for that.
 - **Inbox** — every notification in one place, Bifrost's own (deploys, failing workloads, full disks, lost mounts, agents) and the ones your tools post to `POST /api/v1/notify` (CI, scripts, coding agents) ([docs/notifications.md](docs/notifications.md)).
 - **Android app** — the inbox in your pocket with Web Push through UnifiedPush (ntfy; no Google), and the homelab's day-to-day writes — restart, sync, update, reboot — behind your fingerprint. A signed APK per `mobile-v*` release; connect it by scanning the QR in *Settings → Access* ([mobile/](mobile/README.md)).
 - **Bookmarks & widgets** — YAML-synced bookmarks and an ambient rail (clock, weather, Home Assistant entities).
@@ -225,12 +226,13 @@ hub/       Python 3.13 · FastAPI · SQLAlchemy 2 · Alembic · uv
 agent/     Go · gopsutil · coder/websocket
 frontend/  Vue 3 · Vite · TypeScript · Pinia · Tailwind 4 · Storybook
 mobile/    Android app · Capacitor 8 · Vue 3 · Audhumla · Java (native side)
+notify/    bifrost-notify: CLI, MCP server and skill that post to the inbox (stdlib Python)
 docker/    Multi-arch Dockerfiles (amd64 + arm64)
 examples/  docker-compose examples, gateway (Caddy + sync), k8s RBAC
 docs/      Architecture, protocol, agent, k8s, HAOS, roadmap
 ```
 
-Use the dashboard at `http://localhost:5173`; the API and its docs live at `http://localhost:8000/api/docs`. Tests: `cd hub && uv run pytest` · `cd agent && go test ./...` · `cd frontend && npm test` · `cd mobile && npm test`. Deeper docs — architecture, protocol, agent, Kubernetes, HAOS, roadmap — live in [docs/](docs/).
+Use the dashboard at `http://localhost:5173`; the API and its docs live at `http://localhost:8000/api/docs`. Tests: `cd hub && uv run pytest` · `cd agent && go test ./...` · `cd frontend && npm test` · `cd mobile && npm test` · `cd notify && python3 -m unittest discover -s tests`. Deeper docs — architecture, protocol, agent, Kubernetes, HAOS, roadmap — live in [docs/](docs/).
 
 ## License
 

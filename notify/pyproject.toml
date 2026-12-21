@@ -1,0 +1,26 @@
+[project]
+name = "bifrost-notify"
+version = "0.1.0"
+description = "Notifications for coding agents and scripts through a Bifrost hub: a dependency-free CLI, an MCP server and a Claude Code skill, with message guidelines."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+mcp = ["mcp>=1.2"]
+
+[project.scripts]
+bifrost-notify = "bifrost_notify.cli:main"
+bifrost-notify-setup = "bifrost_notify.setup:main"
+bifrost-notify-mcp = "bifrost_notify.mcp_server:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["bifrost_notify"]
+
+[tool.ruff]
+line-length = 100
