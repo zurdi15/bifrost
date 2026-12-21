@@ -2,9 +2,13 @@
 turns catalogued events into inbox rows and queues their deliveries.
 
 Rules match by topic ('*', exact, or 'prefix.*'), minimum severity and an
-optional `match` object; per-(rule, topic, variant, subject) cooldowns keep a
-flapping node from flooding — and a recovery is never muted by the cooldown
-of the failure it ends. Sending is the DeliveryWorker's job, never this one's.
+optional `match` object. A state topic (catalog `state=True`) speaks only
+when its subject changes status: "went down" once, "back up" once, never
+"still down" every time a check repeats it (notify_states remembers, across
+restarts; a first sighting that is already fine says nothing). On top of
+that, per-(rule, topic, variant, subject) cooldowns keep a flapping subject
+from flooding — and a recovery is never muted by the cooldown of the failure
+it ends. Sending is the DeliveryWorker's job, never this one's.
 """
 
 import asyncio
@@ -17,7 +21,14 @@ from sqlalchemy import select
 
 from app.bus import Event, EventBus
 from app.db import session_scope
-from app.models import AlertRule, Device, MachineToken, Notification, NotificationDelivery
+from app.models import (
+    AlertRule,
+    Device,
+    MachineToken,
+    Notification,
+    NotificationDelivery,
+    NotifyState,
+)
 from app.notify import catalog, inbox
 from app.notify.enrich import enrich
 from app.notify.render import render
@@ -40,6 +51,31 @@ def push_devices(session) -> list[str]:  # noqa: ANN001
 
 
 SEVERITY_RANK = catalog.SEVERITY_RANK
+# Statuses that mean "nothing wrong": a subject first seen in one of them
+# has nothing to recover from.
+_FINE = frozenset({"ok", "info"})
+
+
+def state_changed(topic: str, data: dict) -> bool:
+    """For a state topic: record the subject's status and say whether it is
+    news. Any other topic is always news."""
+    spec = catalog.get(topic)
+    if spec is None or not spec.state:
+        return True
+    tag = spec.tag(data)
+    status = catalog.status_of(topic, data)
+    if not tag or status is None:
+        return True
+    with session_scope() as session:
+        row = session.get(NotifyState, tag)
+        if row is not None and row.status == status:
+            return False
+        first = row is None
+        if row is None:
+            session.add(NotifyState(tag=tag, status=status, topic=topic))
+        else:
+            row.status, row.topic, row.since = status, topic, int(time.time())
+    return not (first and status in _FINE)
 
 
 def match_ok(match: dict | None, data: dict) -> bool:
@@ -160,6 +196,8 @@ class AlertEngine:
             return None  # not in the catalogue, or nothing worth saying
         if event.data.get("stale"):
             return None  # persisted in the timeline, never delivered
+        if not await asyncio.to_thread(state_changed, event.topic, event.data):
+            return None  # the subject is still where it was: nothing new to say
         rules = await asyncio.to_thread(self.matching_rules, event.topic, event.data)
         rules = [r for r in rules if self.cooled_down(r, event.topic, event.data)]
         if not rules:

@@ -149,14 +149,19 @@ async def _execute_due_checks(bus: EventBus, metrics: MetricsStore) -> None:
                 continue
             any_ok = any(c.last_ok for c in evaluated)
             uuid = node.uuid
+            was = node.status
             latencies = [c.last_latency_ms for c in evaluated if c.last_ok and c.last_latency_ms]
-        set_node_status(bus, uuid, "online" if any_ok else "offline")
+        status = "online" if any_ok else "offline"
+        set_node_status(bus, uuid, status)
+        latency = min(latencies) if latencies else None
         if latencies:
-            metrics.enqueue(node_id, now, [("check.latency_ms", min(latencies))])
-        bus.publish(
-            "endpoint.status",
-            {"uuid": uuid, "ok": any_ok, "latency_ms": min(latencies) if latencies else None},
-        )
+            metrics.enqueue(node_id, now, [("check.latency_ms", latency)])
+        payload = {"uuid": uuid, "ok": any_ok, "latency_ms": latency}
+        # Every cycle refreshes the dashboard; only a change is an event
+        # (timeline, alert rules) — "still down" every 30 s says nothing.
+        bus.publish("endpoint.checked", payload)
+        if was != status:
+            bus.publish("endpoint.status", payload)
 
 
 async def checks_runner(app_state) -> None:  # noqa: ANN001

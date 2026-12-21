@@ -24,6 +24,7 @@ TOPIC_CATEGORY = {
     "fs.updated": "nodes",
     "disk.updated": "nodes",
     "endpoint.status": "nodes",
+    "endpoint.checked": "nodes",
     "containers.updated": "containers",
     "container.event": "containers",
     "k8s.cronjob.run": "k8s",

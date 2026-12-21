@@ -360,6 +360,19 @@ class AlertRule(Base):
     match_json: Mapped[str | None]
 
 
+class NotifyState(Base):
+    """The last status each subject of a state topic was in (catalog
+    `state=True`): what tells "went down" from "still down". Kept across
+    restarts so a reboot does not announce every subject again."""
+
+    __tablename__ = "notify_states"
+
+    tag: Mapped[str] = mapped_column(primary_key=True)  # the subject: node:<uuid>, workload:…
+    status: Mapped[str]  # ok | warn | fail | …
+    topic: Mapped[str]
+    since: Mapped[int] = mapped_column(default=now_ts)
+
+
 class DbEvent(Base):
     __tablename__ = "events"
     __table_args__ = (Index("ix_events_ts", "ts"),)

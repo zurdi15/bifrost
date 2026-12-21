@@ -258,6 +258,17 @@ Rules for the catalogue code:
    `containers.updated`, `metrics.*`) never notifies, and neither does a catalogued topic
    whose `variant_of` is `None` (e.g. `disk.updated` without a SMART failure). The old
    generic fallback is gone: a `*` rule would otherwise flood the inbox.
+   A **state topic** (`TopicSpec.state`: node and endpoint status, workload and cluster health,
+   CronJob runs, SMART, backups overdue, tailnet devices, thresholds, mounts) describes where a
+   subject (its tag) *is*, not something that happened: `notify_states` keeps each subject's
+   last status, and an event whose status equals it stops here — "went down" once, "back up"
+   once, never "still down" each time a check repeats it. A subject first seen in `ok`/`info`
+   says nothing (it has nothing to recover from). Different topics about the same subject share
+   the state, so `node.status offline` and `endpoint.status` down make one notification. The
+   state survives restarts (0.37; its migration seeds it from the nodes' status). Sources still
+   publish on transitions where they can: the endpoint checks publish `endpoint.status` only
+   when the node's result flips, and `endpoint.checked` (not catalogued, not in the timeline)
+   every cycle for the dashboard.
 3. `matched` = enabled rules whose `kind` is `*`, the topic, or a `prefix.*` the topic starts
    with, `severity ≥ min_severity`,
    `match_json` matches, and the per-(rule, topic, subject) cooldown has expired.

@@ -60,6 +60,10 @@ class TopicSpec:
     actions: Callable[[Data, Mapping[str, str]], list[dict]] = _no_actions
     persisted: bool = True  # kept in the events timeline
     deliver: bool = True  # False → inbox rows only, never a channel delivery
+    # The variant is the current state of the subject the tag names (down/up,
+    # breached/recovered…), not a one-off occurrence: it notifies only when
+    # the subject's status changes (alerts/engine.py), never "still down".
+    state: bool = False
     extra: dict = field(default_factory=dict)
 
     @property
@@ -180,6 +184,7 @@ _add(
         tag=lambda d: f"node:{d.get('uuid')}",
         host=node_of,
         route=lambda d: f"/nodes/{d['uuid']}" if d.get("uuid") else None,
+        state=True,
     )
 )
 _add(
@@ -212,6 +217,7 @@ _add(
         ("Clúster sin respuesta", "Cluster unreachable"),
         tag=lambda d: f"cluster:{d.get('cluster_id')}",
         host=cluster_host,
+        state=True,
     )
 )
 _add(
@@ -223,6 +229,7 @@ _add(
         ("Clúster recuperado", "Cluster recovered"),
         tag=lambda d: f"cluster:{d.get('cluster_id')}",
         host=cluster_host,
+        state=True,
     )
 )
 _add(
@@ -240,6 +247,7 @@ _add(
             if d.get("kind") in ("deployment", "statefulset", "daemonset")
             else []
         ),
+        state=True,
     )
 )
 _add(
@@ -252,6 +260,7 @@ _add(
         tag=lambda d: f"workload:{d.get('card_id')}",
         project=lambda d: d.get("workload"),
         host=cluster_host,
+        state=True,
     )
 )
 _add(
@@ -278,6 +287,7 @@ _add(
             if not d.get("succeeded") and d.get("cluster_id") is not None
             else []
         ),
+        state=True,
     )
 )
 _add(
@@ -290,6 +300,7 @@ _add(
         tag=lambda d: f"disk:{_disk_failed(d)[0].get('serial')}" if _disk_failed(d) else None,
         host=node_of,
         route=lambda d: "/storage",
+        state=True,
     )
 )
 _add(
@@ -305,6 +316,7 @@ _add(
         route=lambda d: (
             None if d.get("host") else (f"/nodes/{d['uuid']}" if d.get("uuid") else None)
         ),
+        state=True,
     )
 )
 _add(
@@ -371,6 +383,7 @@ _add(
         ("Backup atrasado", "Backup overdue"),
         tag=lambda d: f"backup:{d.get('name')}",
         project=lambda d: d.get("name"),
+        state=True,
     )
 )
 _add(
@@ -382,6 +395,7 @@ _add(
         ("Backup al día", "Backup back on schedule"),
         tag=lambda d: f"backup:{d.get('name')}",
         project=lambda d: d.get("name"),
+        state=True,
     )
 )
 _add(
@@ -393,6 +407,7 @@ _add(
         ("Dispositivo fuera de la tailnet", "Tailnet device offline"),
         tag=lambda d: f"tailnet:{d.get('subject')}",
         host=lambda d: d.get("subject"),
+        state=True,
     )
 )
 _add(
@@ -404,6 +419,7 @@ _add(
         ("Dispositivo de vuelta en la tailnet", "Tailnet device online"),
         tag=lambda d: f"tailnet:{d.get('subject')}",
         host=lambda d: d.get("subject"),
+        state=True,
     )
 )
 _add(
@@ -515,6 +531,7 @@ _add(
         tag=_threshold_tag,
         host=node_of,
         route=_node_route,
+        state=True,
     )
 )
 _add(
@@ -527,6 +544,7 @@ _add(
         tag=_threshold_tag,
         host=node_of,
         route=_node_route,
+        state=True,
     )
 )
 
@@ -545,6 +563,7 @@ _add(
         tag=_mount_tag,
         host=node_of,
         route=_node_route,
+        state=True,
     )
 )
 _add(
@@ -557,6 +576,7 @@ _add(
         tag=_mount_tag,
         host=node_of,
         route=_node_route,
+        state=True,
     )
 )
 _add(
@@ -569,6 +589,7 @@ _add(
         tag=_mount_tag,
         host=node_of,
         route=_node_route,
+        state=True,
     )
 )
 _add(

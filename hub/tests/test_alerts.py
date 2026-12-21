@@ -291,3 +291,61 @@ def test_unknown_notifier_rejected(client):
         json={"name": "bad", "kind": "*", "notifier": "smoke", "target": "x"},
     )
     assert response.status_code == 422
+
+
+def _offline(uuid: str = "n1") -> Event:
+    return make_event("node.status", {"uuid": uuid, "status": "offline", "name": "asgard"})
+
+
+def _online(uuid: str = "n1") -> Event:
+    return make_event("node.status", {"uuid": uuid, "status": "online", "name": "asgard"})
+
+
+def test_a_state_notifies_when_it_changes_not_while_it_lasts(client, monkeypatch):
+    capture(monkeypatch)
+    rule(
+        client,
+        name="w",
+        kind="*",
+        min_severity="info",
+        notifier="webhook",
+        target="https://h.example/w",
+        cooldown_s=0,
+    )
+    engine = alerts.AlertEngine()
+    assert asyncio.run(engine.handle(_offline())) is not None
+    # The same condition repeated (a check every 30 s) is not news.
+    assert asyncio.run(engine.handle(_offline())) is None
+    # Another topic about the same subject in the same status neither.
+    down = make_event("endpoint.status", {"uuid": "n1", "ok": False})
+    assert asyncio.run(engine.handle(down)) is None
+    assert asyncio.run(engine.handle(_online())) is not None  # recovery: once
+    assert asyncio.run(engine.handle(_online())) is None
+    assert asyncio.run(engine.handle(_offline())) is not None  # down again: news
+    # A fresh engine (a hub restart) remembers where every subject was.
+    assert asyncio.run(alerts.AlertEngine().handle(_offline())) is None
+
+
+def test_a_subject_first_seen_fine_says_nothing(client):
+    engine = alerts.AlertEngine()
+    assert asyncio.run(engine.handle(_online("fresh"))) is None
+    assert asyncio.run(engine.handle(_offline("fresh"))) is not None
+
+
+def test_occurrences_are_not_states(client):
+    rule(
+        client,
+        name="w",
+        kind="container.event",
+        min_severity="info",
+        notifier="webhook",
+        target="https://h.example/w",
+        cooldown_s=0,
+    )
+    engine = alerts.AlertEngine()
+    # Same container dying twice: two occurrences, both worth saying.
+    died = make_event(
+        "container.event", {"uuid": "n1", "name": "romm", "action": "die", "image": "romm:1"}
+    )
+    assert asyncio.run(engine.handle(died)) is not None
+    assert asyncio.run(engine.handle(died)) is not None

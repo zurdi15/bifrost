@@ -119,5 +119,14 @@ def test_execute_due_checks_drives_node_status(client):
         await _execute_due_checks(bus, metrics)
         node = client.get(f"/api/v1/nodes/{created['uuid']}").json()
         assert node["status"] == "offline"
+        topics = [events.get_nowait().topic for _ in range(events.qsize())]
+        assert topics.count("endpoint.status") == 1
+
+        # Still down: the dashboard hears the check, the timeline does not.
+        await asyncio.sleep(1.1)
+        await _execute_due_checks(bus, metrics)
+        topics = [events.get_nowait().topic for _ in range(events.qsize())]
+        assert "endpoint.checked" in topics
+        assert "endpoint.status" not in topics and "node.status" not in topics
 
     asyncio.run(scenario())
