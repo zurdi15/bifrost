@@ -2,12 +2,12 @@ import contextlib
 import json
 import threading
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db import get_session, session_scope
+from app.db import SessionDep, session_scope
 from app.models import Node, now_ts
 from app.ws.registry import AgentRegistry
 
@@ -131,7 +131,7 @@ def _checks_for(session: Session, node: Node) -> list | None:
 
 
 @router.get("/nodes")
-def list_nodes(request: Request, session: Session = Depends(get_session)) -> list[dict]:
+def list_nodes(request: Request, session: SessionDep) -> list[dict]:
     registry: AgentRegistry = request.app.state.agent_registry
     nodes = session.scalars(select(Node).order_by(Node.created_at)).all()
     return [node_to_dict(n, registry, _checks_for(session, n)) for n in nodes]
@@ -190,7 +190,7 @@ def _get_node(session: Session, uuid: str) -> Node:
 
 
 @router.get("/nodes/{uuid}")
-def get_node(uuid: str, request: Request, session: Session = Depends(get_session)) -> dict:
+def get_node(uuid: str, request: Request, session: SessionDep) -> dict:
     registry: AgentRegistry = request.app.state.agent_registry
     node = _get_node(session, uuid)
     return node_to_dict(node, registry, _checks_for(session, node))
@@ -210,9 +210,7 @@ class EndpointCreate(BaseModel):
 
 
 @router.post("/nodes/endpoints", status_code=201)
-def create_endpoint(
-    body: EndpointCreate, request: Request, session: Session = Depends(get_session)
-) -> dict:
+def create_endpoint(body: EndpointCreate, request: Request, session: SessionDep) -> dict:
     from app.models import EndpointCheck
 
     if not body.checks:
@@ -248,9 +246,7 @@ class NodePatch(BaseModel):
 
 
 @router.patch("/nodes/{uuid}")
-def patch_node(
-    uuid: str, patch: NodePatch, request: Request, session: Session = Depends(get_session)
-) -> dict:
+def patch_node(uuid: str, patch: NodePatch, request: Request, session: SessionDep) -> dict:
     node = _get_node(session, uuid)
     if patch.name is not None:
         node.name = patch.name
@@ -269,7 +265,7 @@ def patch_node(
 
 
 @router.get("/nodes/{uuid}/fs")
-def node_fs(uuid: str, session: Session = Depends(get_session)) -> list[dict]:
+def node_fs(uuid: str, session: SessionDep) -> list[dict]:
     from app.ingest.handlers import serialize_mount
     from app.models import FsMount
 
@@ -281,7 +277,7 @@ def node_fs(uuid: str, session: Session = Depends(get_session)) -> list[dict]:
 
 
 @router.delete("/nodes/{uuid}", status_code=204)
-async def delete_node(uuid: str, request: Request, session: Session = Depends(get_session)) -> None:
+async def delete_node(uuid: str, request: Request) -> None:
     """Forget a node for good: its row (children cascade), its history in
     metrics.db and its live socket.
 
@@ -289,10 +285,12 @@ async def delete_node(uuid: str, request: Request, session: Session = Depends(ge
     and comes back as a brand-new node (pending unless the hub auto-approves)."""
     from app.ws.agent_ws import WS_FORBIDDEN
 
-    node = _get_node(session, uuid)
-    node_id, name = node.id, node.name
-    session.delete(node)
-    session.commit()  # publish only what is already durable
+    # On the loop: session_scope takes the loop's pool, and closes (commits)
+    # before any await, so only what is already durable gets published.
+    with session_scope() as session:
+        node = _get_node(session, uuid)
+        node_id, name = node.id, node.name
+        session.delete(node)
 
     registry: AgentRegistry = request.app.state.agent_registry
     conn = registry.get(uuid)

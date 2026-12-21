@@ -37,13 +37,15 @@ async def action_ws(ws: WebSocket, action_id: int) -> None:
             await ws.send_text(json.dumps({"log": chunk}))
         if queue is None:
             # Already finished (or never existed): replay what was persisted.
+            # Read, then send: the session never spans an await.
             with session_scope() as session:
                 action = session.get(Action, action_id)
-                if action is None:
-                    await ws.send_text(json.dumps({"error": "action not found"}))
-                    return
-                if action.log:
-                    await ws.send_text(json.dumps({"log": action.log}))
+                found, log = action is not None, action.log if action is not None else None
+            if not found:
+                await ws.send_text(json.dumps({"error": "action not found"}))
+                return
+            if log:
+                await ws.send_text(json.dumps({"log": log}))
             final = _final(action_id)
             if final is not None:
                 await ws.send_text(json.dumps(final))

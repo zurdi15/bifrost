@@ -1,10 +1,9 @@
 import json
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Query
 from sqlalchemy import select
-from sqlalchemy.orm import Session
 
-from app.db import get_session
+from app.db import SessionDep
 from app.models import DbEvent
 
 router = APIRouter()
@@ -12,7 +11,7 @@ router = APIRouter()
 
 @router.get("/events")
 def list_events(
-    session: Session = Depends(get_session),
+    session: SessionDep,
     from_ts: int | None = Query(default=None, alias="from"),
     kind: str | None = None,
     limit: int = Query(default=100, le=1000),

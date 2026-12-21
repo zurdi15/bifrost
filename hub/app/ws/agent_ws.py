@@ -5,6 +5,7 @@ import itertools
 import logging
 import secrets
 import time
+from dataclasses import dataclass
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
@@ -73,6 +74,86 @@ def _effective_ts(agent_ts: int) -> int:
     return agent_ts if abs(received - agent_ts) <= CLOCK_SKEW_TOLERANCE_S else received
 
 
+@dataclass
+class _Admission:
+    outcome: str  # "forbidden" | "pending" | "online"
+    node_id: int = 0
+    node_uuid: str = ""
+    node_name: str = ""
+    previous_status: str = ""
+    resume_from: int = 0
+
+
+def _admit(
+    fingerprint: str, token: str, hello: proto.Hello, minted_token: str | None
+) -> _Admission:
+    """The hello's DB side, in one session that never spans an await: the
+    caller does the socket I/O once the connection is back in the pool."""
+    enrolling = minted_token is not None
+    with session_scope() as session:
+        node = session.scalar(select(Node).where(Node.fingerprint == fingerprint))
+        if node is None:
+            if not enrolling:
+                session.rollback()
+                return _Admission("forbidden")
+            node = Node(
+                fingerprint=fingerprint,
+                name=hello.hostname or fingerprint[:12],
+                hostname=hello.hostname or None,
+                kind="agent",
+                status="new" if settings.auto_approve else "pending",
+                approved_at=now_ts() if settings.auto_approve else None,
+            )
+            session.add(node)
+            session.flush()
+        elif not enrolling:
+            if node.token_hash is None or sha256_hex(token) != node.token_hash:
+                session.rollback()
+                return _Admission("forbidden")
+
+        if enrolling:
+            # First contact or re-enroll after agent restart: rotate the token.
+            node.token_hash = sha256_hex(minted_token)
+
+        if node.status == "pending":
+            return _Admission("pending")
+
+        # The name follows the reported hostname unless the user renamed the
+        # node (then name != last reported hostname and is left alone). This
+        # also heals nodes enrolled before the agent learned to read the
+        # host's hostname instead of its container id.
+        if hello.hostname and hello.hostname != node.hostname:
+            if node.name in (node.hostname, fingerprint[:12]):
+                node.name = hello.hostname
+            node.hostname = hello.hostname
+        node.os = hello.os or node.os
+        node.arch = hello.arch or node.arch
+        node.agent_version = hello.agent_version or node.agent_version
+        # Agent env is declarative config: it wins when present, and an unset
+        # env leaves UI/API-set values untouched.
+        if hello.ui_port:
+            node.ui_port = hello.ui_port
+        if hello.ui_url:
+            node.url = hello.ui_url
+        node.boot_ts = hello.boot_ts or node.boot_ts
+        node.last_seen = now_ts()
+        previous_status = node.status
+        node.status = "online"
+        # Same process reconnecting: resume from what we processed. Fresh
+        # process (start_seq below our position): follow the agent — its
+        # counter restarted and old frames are gone anyway.
+        resume_from = min(node.last_seq, hello.start_seq)
+        node.last_seq = resume_from
+        return _Admission(
+            "online",
+            node_id=node.id,
+            node_uuid=node.uuid,
+            node_name=node.name,
+            previous_status=previous_status,
+            resume_from=resume_from,
+        )
+
+
 @router.websocket("/api/ws/agent")
 async def agent_ws(ws: WebSocket) -> None:
     bus: EventBus = ws.app.state.bus
@@ -108,69 +189,19 @@ async def agent_ws(ws: WebSocket) -> None:
         return
 
     enrolling = secrets.compare_digest(token, settings.enroll_token)
-    minted_token: str | None = None
+    # First contact or re-enroll after agent restart: the token rotates.
+    minted_token = secrets.token_urlsafe(32) if enrolling else None
 
-    with session_scope() as session:
-        node = session.scalar(select(Node).where(Node.fingerprint == fingerprint))
-        if node is None:
-            if not enrolling:
-                session.rollback()
-                await ws.close(code=WS_FORBIDDEN)
-                return
-            node = Node(
-                fingerprint=fingerprint,
-                name=hello.hostname or fingerprint[:12],
-                hostname=hello.hostname or None,
-                kind="agent",
-                status="new" if settings.auto_approve else "pending",
-                approved_at=now_ts() if settings.auto_approve else None,
-            )
-            session.add(node)
-            session.flush()
-        elif not enrolling:
-            if node.token_hash is None or sha256_hex(token) != node.token_hash:
-                session.rollback()
-                await ws.close(code=WS_FORBIDDEN)
-                return
-
-        if enrolling:
-            # First contact or re-enroll after agent restart: rotate the token.
-            minted_token = secrets.token_urlsafe(32)
-            node.token_hash = sha256_hex(minted_token)
-
-        if node.status == "pending":
-            session.commit()
-            await ws.send_text(proto.ErrorMsg(code="pending_approval").model_dump_json())
-            await ws.close(code=WS_FORBIDDEN)
-            return
-
-        # The name follows the reported hostname unless the user renamed the
-        # node (then name != last reported hostname and is left alone). This
-        # also heals nodes enrolled before the agent learned to read the
-        # host's hostname instead of its container id.
-        if hello.hostname and hello.hostname != node.hostname:
-            if node.name in (node.hostname, fingerprint[:12]):
-                node.name = hello.hostname
-            node.hostname = hello.hostname
-        node.os = hello.os or node.os
-        node.arch = hello.arch or node.arch
-        node.agent_version = hello.agent_version or node.agent_version
-        # Agent env is declarative config: it wins when present, and an unset
-        # env leaves UI/API-set values untouched.
-        if hello.ui_port:
-            node.ui_port = hello.ui_port
-        if hello.ui_url:
-            node.url = hello.ui_url
-        node.boot_ts = hello.boot_ts or node.boot_ts
-        node.last_seen = now_ts()
-        previous_status = node.status
-        node.status = "online"
-        # Same process reconnecting: resume from what we processed. Fresh
-        # process (start_seq below our position): follow the agent — its
-        # counter restarted and old frames are gone anyway.
-        resume_from = min(node.last_seq, hello.start_seq)
-        node.last_seq = resume_from
-        node_id, node_uuid, node_name = node.id, node.uuid, node.name
+    admission = _admit(fingerprint, token, hello, minted_token)
+    if admission.outcome == "forbidden":
+        await ws.close(code=WS_FORBIDDEN)
+        return
+    if admission.outcome == "pending":
+        await ws.send_text(proto.ErrorMsg(code="pending_approval").model_dump_json())
+        await ws.close(code=WS_FORBIDDEN)
+        return
+    node_id, node_uuid, node_name = admission.node_id, admission.node_uuid, admission.node_name
+    previous_status, resume_from = admission.previous_status, admission.resume_from
 
     if previous_status != "online":
         bus.publish("node.status", {"uuid": node_uuid, "status": "online", "name": node_name})

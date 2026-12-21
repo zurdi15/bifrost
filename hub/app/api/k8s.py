@@ -1,11 +1,11 @@
 import json
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db import get_session
+from app.db import SessionDep
 from app.k8s.watcher import is_stale
 from app.models import (
     K8sArgoApp,
@@ -48,7 +48,7 @@ def _refresh_manager(request: Request) -> None:
 
 
 @router.get("/clusters")
-def list_clusters(session: Session = Depends(get_session)) -> list[dict]:
+def list_clusters(session: SessionDep) -> list[dict]:
     return [
         _cluster_to_dict(c) for c in session.scalars(select(K8sCluster).order_by(K8sCluster.name))
     ]
@@ -63,9 +63,7 @@ class ClusterCreate(BaseModel):
 
 
 @router.post("/clusters", status_code=201)
-def create_cluster(
-    body: ClusterCreate, request: Request, session: Session = Depends(get_session)
-) -> dict:
+def create_cluster(body: ClusterCreate, request: Request, session: SessionDep) -> dict:
     cluster = K8sCluster(
         name=body.name,
         source="manual",
@@ -96,7 +94,7 @@ def patch_cluster(
     cluster_id: int,
     body: ClusterPatch,
     request: Request,
-    session: Session = Depends(get_session),
+    session: SessionDep,
 ) -> dict:
     cluster = session.get(K8sCluster, cluster_id)
     if cluster is None:
@@ -116,9 +114,7 @@ def patch_cluster(
 
 
 @router.delete("/clusters/{cluster_id}", status_code=204)
-def delete_cluster(
-    cluster_id: int, request: Request, session: Session = Depends(get_session)
-) -> None:
+def delete_cluster(cluster_id: int, request: Request, session: SessionDep) -> None:
     cluster = session.get(K8sCluster, cluster_id)
     if cluster is None:
         raise HTTPException(status_code=404, detail="cluster not found")
@@ -305,7 +301,7 @@ def k8s_services_list(session: Session) -> list[dict]:
 
 
 @router.get("/argo")
-def list_argo_apps(session: Session = Depends(get_session)) -> list[dict]:
+def list_argo_apps(session: SessionDep) -> list[dict]:
     return [
         {
             "cluster_id": a.cluster_id,
@@ -326,7 +322,7 @@ def list_argo_apps(session: Session = Depends(get_session)) -> list[dict]:
 
 
 @router.get("/workloads")
-def list_workloads(session: Session = Depends(get_session)) -> list[dict]:
+def list_workloads(session: SessionDep) -> list[dict]:
     return [
         {
             "cluster_id": w.cluster_id,
@@ -344,7 +340,7 @@ def list_workloads(session: Session = Depends(get_session)) -> list[dict]:
 
 
 @router.get("/pods")
-def list_pods(session: Session = Depends(get_session)) -> list[dict]:
+def list_pods(session: SessionDep) -> list[dict]:
     return [
         {
             "cluster_id": p.cluster_id,
@@ -363,7 +359,7 @@ def list_pods(session: Session = Depends(get_session)) -> list[dict]:
 
 
 @router.get("/services")
-def list_services(session: Session = Depends(get_session)) -> list[dict]:
+def list_services(session: SessionDep) -> list[dict]:
     return [
         {
             "cluster_id": s.cluster_id,
@@ -378,7 +374,7 @@ def list_services(session: Session = Depends(get_session)) -> list[dict]:
 
 
 @router.get("/ingresses")
-def list_ingresses(session: Session = Depends(get_session)) -> list[dict]:
+def list_ingresses(session: SessionDep) -> list[dict]:
     return [
         {
             "cluster_id": i.cluster_id,
@@ -392,7 +388,7 @@ def list_ingresses(session: Session = Depends(get_session)) -> list[dict]:
 
 
 @router.get("/cronjobs")
-def list_cronjobs(session: Session = Depends(get_session)) -> list[dict]:
+def list_cronjobs(session: SessionDep) -> list[dict]:
     return [
         {
             "id": c.id,
@@ -410,7 +406,7 @@ def list_cronjobs(session: Session = Depends(get_session)) -> list[dict]:
 
 
 @router.get("/cronjobs/{cronjob_id}/runs")
-def cronjob_runs(cronjob_id: int, session: Session = Depends(get_session)) -> list[dict]:
+def cronjob_runs(cronjob_id: int, session: SessionDep) -> list[dict]:
     if session.get(K8sCronJob, cronjob_id) is None:
         raise HTTPException(status_code=404, detail="cronjob not found")
     return [

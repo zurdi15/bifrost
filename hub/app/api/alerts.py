@@ -4,12 +4,11 @@ import time
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import select
-from sqlalchemy.orm import Session
 
 from app.alerts.engine import push_devices
 from app.auth.deps import require_operate_if_identity
 from app.config import settings
-from app.db import get_session, session_scope
+from app.db import SessionDep, session_scope
 from app.models import AlertRule
 from app.notify import catalog, channels
 from app.notify.render import render
@@ -35,7 +34,7 @@ def _rule_to_dict(rule: AlertRule) -> dict:
 
 
 @router.get("/alert-rules")
-def list_rules(session: Session = Depends(get_session)) -> list[dict]:
+def list_rules(session: SessionDep) -> list[dict]:
     return [_rule_to_dict(r) for r in session.scalars(select(AlertRule).order_by(AlertRule.id))]
 
 
@@ -92,7 +91,7 @@ def _validate(kind: str, notifier: str, target: str, min_severity: str, match: d
 
 
 @router.post("/alert-rules", status_code=201, dependencies=[Depends(require_operate_if_identity)])
-def create_rule(body: RuleCreate, session: Session = Depends(get_session)) -> dict:
+def create_rule(body: RuleCreate, session: SessionDep) -> dict:
     _validate(body.kind, body.notifier, body.target, body.min_severity, body.match)
     rule = AlertRule(
         name=body.name,
@@ -120,7 +119,7 @@ class RulePatch(BaseModel):
 
 
 @router.patch("/alert-rules/{rule_id}", dependencies=[Depends(require_operate_if_identity)])
-def patch_rule(rule_id: int, body: RulePatch, session: Session = Depends(get_session)) -> dict:
+def patch_rule(rule_id: int, body: RulePatch, session: SessionDep) -> dict:
     rule = session.get(AlertRule, rule_id)
     if rule is None:
         raise HTTPException(status_code=404, detail="rule not found")
@@ -146,7 +145,7 @@ def patch_rule(rule_id: int, body: RulePatch, session: Session = Depends(get_ses
     status_code=204,
     dependencies=[Depends(require_operate_if_identity)],
 )
-def delete_rule(rule_id: int, session: Session = Depends(get_session)) -> None:
+def delete_rule(rule_id: int, session: SessionDep) -> None:
     rule = session.get(AlertRule, rule_id)
     if rule is None:
         raise HTTPException(status_code=404, detail="rule not found")

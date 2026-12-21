@@ -22,7 +22,9 @@ protocol: [docs/protocol.md](docs/protocol.md), roadmap: [docs/roadmap.md](docs/
   changes (additive fields don't bump).
 - **SQLite discipline.** `bifrost.db` = state/config, migrated with Alembic. `metrics.db` =
   time series, schema via `PRAGMA user_version` in code, single batched writer — never write
-  to it from request handlers.
+  to it from request handlers. Endpoints take their session as `SessionDep` (closes when the
+  endpoint returns, not after the response); the event loop has its own small pool, so no
+  `session_scope()` may span an `await` (`tests/test_db_pools.py` checks both).
 - **All state changes go through the EventBus** (`hub/app/bus.py`) — that's what feeds the
   UI WebSocket, the `events` table, and the alert rules. Notifications (inbox, push to the
   Android app, external producers) are built on it: [docs/notifications.md](docs/notifications.md).

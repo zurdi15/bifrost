@@ -1,11 +1,11 @@
 import json
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db import get_session
+from app.db import SessionDep
 from app.ingest.handlers import collapse_override, list_node_containers, serialize_container
 from app.models import Container, Node, ServiceOverride
 
@@ -17,7 +17,7 @@ def _overrides(session: Session) -> dict[tuple[int, str], ServiceOverride]:
 
 
 @router.get("/containers")
-def list_containers(session: Session = Depends(get_session), node: str | None = None) -> list[dict]:
+def list_containers(session: SessionDep, node: str | None = None) -> list[dict]:
     stmt = (
         select(Container, Node)
         .join(Node, Container.node_id == Node.id)
@@ -128,7 +128,7 @@ def put_container_meta(
     container_name: str,
     body: ServiceMetaPut,
     request: Request,
-    session: Session = Depends(get_session),
+    session: SessionDep,
 ) -> dict:
     """Full replace of the UI overrides for one service card — docker,
     machine (node/endpoint) or k8s. Empty/absent fields fall back to the

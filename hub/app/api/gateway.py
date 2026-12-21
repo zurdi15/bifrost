@@ -10,12 +10,12 @@ containers and their reasons, for the dashboard's Gateway view."""
 import json
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.db import get_session
+from app.db import SessionDep
 from app.ingest.handlers import derive_url, merge_override, routable_tcp_ports
 from app.models import Container, EndpointCheck, K8sIngress, Node, ServiceOverride, now_ts
 
@@ -184,9 +184,7 @@ def _diagnose(session: Session, domain: str | None) -> tuple[list[dict], list[di
 
 
 @router.get("/gateway/routes")
-def gateway_routes(
-    session: Session = Depends(get_session), domain: str | None = None
-) -> list[dict]:
+def gateway_routes(session: SessionDep, domain: str | None = None) -> list[dict]:
     """The machine feed: stable four-field shape, consumed by gateway
     renderers (see examples/gateway). `domain` keeps only hostnames equal
     to or under it."""
@@ -204,7 +202,7 @@ def gateway_routes(
 
 
 @router.get("/gateway/report")
-def gateway_report(session: Session = Depends(get_session), domain: str | None = None) -> dict:
+def gateway_report(session: SessionDep, domain: str | None = None) -> dict:
     """Routing diagnosis for the dashboard: the routes plus every container
     left out and why, and the cluster Ingresses the gateway's wildcard
     already serves — together, the full hostname → backend map."""

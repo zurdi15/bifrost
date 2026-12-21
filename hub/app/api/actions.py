@@ -12,7 +12,7 @@ from app.actions import docker as docker_actions
 from app.actions.runner import ActionRunner, serialize_action
 from app.actions.targets import DockerTarget, K8sTarget, parse_target
 from app.auth.deps import Actor, client_ip, require_operate, stamp
-from app.db import get_session
+from app.db import SessionDep
 from app.k8s import ops
 from app.models import Action
 
@@ -61,7 +61,7 @@ def create_action(
 @router.get("/actions")
 def list_actions(
     request: Request,
-    session: Session = Depends(get_session),
+    session: SessionDep,
     target: str | None = None,
     kind: str | None = None,
     status: str | None = None,
@@ -90,16 +90,14 @@ def _get_action(session: Session, action_id: int) -> Action:
 
 
 @router.get("/actions/{action_id}")
-def get_action(action_id: int, request: Request, session: Session = Depends(get_session)) -> dict:
+def get_action(action_id: int, request: Request, session: SessionDep) -> dict:
     action = _get_action(session, action_id)
     live = _runner(request).live_log(action.id)
     return serialize_action(action, len(live) if live is not None else None)
 
 
 @router.get("/actions/{action_id}/log", response_class=PlainTextResponse)
-def get_action_log(
-    action_id: int, request: Request, session: Session = Depends(get_session)
-) -> str:
+def get_action_log(action_id: int, request: Request, session: SessionDep) -> str:
     action = _get_action(session, action_id)
     live = _runner(request).live_log(action.id)
     return live if live is not None else (action.log or "")

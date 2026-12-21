@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.actions.targets import DockerTarget, K8sTarget, parse_target
 from app.auth.deps import Actor, client_ip, require_operate, stamp
-from app.db import get_session
+from app.db import SessionDep
 from app.gitops import clones, files, scaffold
 from app.gitops import worker as gitops
 from app.gitops.declarative import app_config
@@ -38,7 +38,7 @@ def gitops_status(request: Request) -> dict:
 
 @router.get("/commits")
 def list_commits(
-    session: Session = Depends(get_session),
+    session: SessionDep,
     target: str | None = None,
     limit: int = 50,
 ) -> list[dict]:
@@ -72,7 +72,7 @@ def _docker_location(facade: gitops.Gitops, target: DockerTarget, session: Sessi
 
 
 @router.get("/service")
-def service_gitops(target: str, request: Request, session: Session = Depends(get_session)) -> dict:
+def service_gitops(target: str, request: Request, session: SessionDep) -> dict:
     facade = _facade(request)
     parsed = parse_target(target)
     location: dict | None

@@ -1,11 +1,10 @@
 import json
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import select
-from sqlalchemy.orm import Session
 
-from app.db import get_session, session_scope
+from app.db import SessionDep, session_scope
 from app.models import Dashboard, Widget
 
 # Importing the package registers the built-in widget types.
@@ -30,7 +29,7 @@ def _widget_to_dict(widget: Widget) -> dict:
 
 
 @router.get("/widgets")
-def list_widgets(session: Session = Depends(get_session)) -> list[dict]:
+def list_widgets(session: SessionDep) -> list[dict]:
     return [_widget_to_dict(w) for w in session.scalars(select(Widget).order_by(Widget.id))]
 
 
@@ -41,7 +40,7 @@ class WidgetCreate(BaseModel):
 
 
 @router.post("/widgets", status_code=201)
-def create_widget(body: WidgetCreate, session: Session = Depends(get_session)) -> dict:
+def create_widget(body: WidgetCreate, session: SessionDep) -> dict:
     widget_type = REGISTRY.get(body.type)
     if widget_type is None:
         raise HTTPException(status_code=422, detail=f"unknown widget type {body.type}")
@@ -62,9 +61,7 @@ class WidgetPatch(BaseModel):
 
 
 @router.patch("/widgets/{widget_id}")
-def patch_widget(
-    widget_id: int, body: WidgetPatch, session: Session = Depends(get_session)
-) -> dict:
+def patch_widget(widget_id: int, body: WidgetPatch, session: SessionDep) -> dict:
     widget = session.get(Widget, widget_id)
     if widget is None:
         raise HTTPException(status_code=404, detail="widget not found")
@@ -86,7 +83,7 @@ def patch_widget(
 
 
 @router.delete("/widgets/{widget_id}", status_code=204)
-def delete_widget(widget_id: int, session: Session = Depends(get_session)) -> None:
+def delete_widget(widget_id: int, session: SessionDep) -> None:
     widget = session.get(Widget, widget_id)
     if widget is None:
         raise HTTPException(status_code=404, detail="widget not found")
@@ -126,13 +123,13 @@ async def weather_data(lat: float, lon: float) -> dict:
 
 
 @router.get("/dashboard")
-def get_dashboard(session: Session = Depends(get_session)) -> dict:
+def get_dashboard(session: SessionDep) -> dict:
     dashboard = session.scalar(select(Dashboard).where(Dashboard.name == DEFAULT_DASHBOARD))
     return json.loads(dashboard.layout_json) if dashboard else {}
 
 
 @router.put("/dashboard")
-def put_dashboard(layout: dict, session: Session = Depends(get_session)) -> dict:
+def put_dashboard(layout: dict, session: SessionDep) -> dict:
     dashboard = session.scalar(select(Dashboard).where(Dashboard.name == DEFAULT_DASHBOARD))
     if dashboard is None:
         dashboard = Dashboard(name=DEFAULT_DASHBOARD)

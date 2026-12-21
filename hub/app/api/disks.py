@@ -1,8 +1,8 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db import get_session
+from app.db import SessionDep
 from app.ingest.handlers import serialize_disk
 from app.models import Disk, Node
 
@@ -10,7 +10,7 @@ router = APIRouter()
 
 
 @router.get("/disks")
-def list_disks(session: Session = Depends(get_session), node: str | None = None) -> list[dict]:
+def list_disks(session: SessionDep, node: str | None = None) -> list[dict]:
     stmt = select(Disk, Node).join(Node, Disk.node_id == Node.id).order_by(Node.name, Disk.device)
     if node is not None:
         stmt = stmt.where(Node.uuid == node)

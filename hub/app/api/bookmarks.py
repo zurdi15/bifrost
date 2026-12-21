@@ -1,10 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.bookmarks_file import entry_of, file_lock, write_bookmarks_file
-from app.db import get_session
+from app.db import SessionDep
 from app.models import Bookmark
 
 router = APIRouter()
@@ -32,7 +32,7 @@ def _file_entries(session: Session) -> list[dict]:
 
 
 @router.get("/bookmarks")
-def list_bookmarks(session: Session = Depends(get_session)) -> list[dict]:
+def list_bookmarks(session: SessionDep) -> list[dict]:
     rows = session.scalars(select(Bookmark).order_by(Bookmark.position, Bookmark.name)).all()
     return [_to_dict(b) for b in rows]
 
@@ -57,19 +57,19 @@ class BookmarkOrder(BaseModel):
 
 
 @router.post("/bookmarks", status_code=201)
-def create_bookmark(
-    body: BookmarkCreate, request: Request, session: Session = Depends(get_session)
-) -> dict:
-    last = session.scalar(select(Bookmark.position).order_by(Bookmark.position.desc()).limit(1))
-    bookmark = Bookmark(
-        name=body.name.strip(),
-        url=body.url.strip(),
-        icon=(body.icon or "").strip() or None,
-        group_name=(body.group or "").strip() or None,
-        position=(last or 0) + 1,
-        source="file",
-    )
+def create_bookmark(body: BookmarkCreate, request: Request, session: SessionDep) -> dict:
+    # file_lock before the first query, as everywhere else: the file watcher
+    # takes the lock and then a connection, so the other order could deadlock.
     with file_lock:
+        last = session.scalar(select(Bookmark.position).order_by(Bookmark.position.desc()).limit(1))
+        bookmark = Bookmark(
+            name=body.name.strip(),
+            url=body.url.strip(),
+            icon=(body.icon or "").strip() or None,
+            group_name=(body.group or "").strip() or None,
+            position=(last or 0) + 1,
+            source="file",
+        )
         session.add(bookmark)
         session.flush()
         # Write-through: the UI's bookmark lands in bookmarks.yml. If the
@@ -86,7 +86,7 @@ def patch_bookmark(
     bookmark_id: int,
     body: BookmarkPatch,
     request: Request,
-    session: Session = Depends(get_session),
+    session: SessionDep,
 ) -> dict:
     with file_lock:
         bookmark = session.get(Bookmark, bookmark_id)
@@ -111,9 +111,7 @@ def patch_bookmark(
 
 
 @router.delete("/bookmarks/{bookmark_id}", status_code=204)
-def delete_bookmark(
-    bookmark_id: int, request: Request, session: Session = Depends(get_session)
-) -> None:
+def delete_bookmark(bookmark_id: int, request: Request, session: SessionDep) -> None:
     with file_lock:
         bookmark = session.get(Bookmark, bookmark_id)
         if bookmark is None:
@@ -128,9 +126,7 @@ def delete_bookmark(
 
 
 @router.put("/bookmarks/order", status_code=204)
-def order_bookmarks(
-    body: BookmarkOrder, request: Request, session: Session = Depends(get_session)
-) -> None:
+def order_bookmarks(body: BookmarkOrder, request: Request, session: SessionDep) -> None:
     """Full desired order in one call (per-row position patches would need a
     file rewrite each). Unknown ids are ignored; unlisted rows keep theirs."""
     with file_lock:
