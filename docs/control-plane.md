@@ -376,11 +376,16 @@ service" (danger, type the name to confirm).
 ## F13 — Automation (contract)
 
 - **Clone health.** Every `gitops_fetch_interval_s` the hub asks each node
-  with `docker.control` for `host.repo` on every distinct tracked compose
-  `working_dir` (one action per project, `s-` ids, never persisted) and keeps
-  the answer in memory: `clone.dirty`, `clone.changes` (count), `clone.behind`
-  (from the reported head). Transitions publish `gitops.clone.dirty` /
-  `gitops.clone.behind` / `gitops.clone.clean` `{uuid, node_name, project, working_dir, behind, changes}`
+  with `docker.control` for `host.repo` once per clone: tracked compose
+  projects are grouped by their clone's root (`working_dir` minus the
+  reported `rel_path`), and the clone is asked from its first project's
+  directory (`s-` ids, never persisted). Every project in the clone keeps the
+  answer in memory for its card: `clone.dirty`, `clone.changes` (count),
+  `clone.behind` (from the reported head). The clone's transitions publish,
+  once, `gitops.clone.dirty` / `gitops.clone.behind` / `gitops.clone.clean`
+  `{uuid, node_name, project, projects, working_dir, behind, changes}`, where
+  `working_dir` is the clone's root, `projects` the compose projects in it and
+  `project` their names joined
   (persisted, dirty/behind are `warning`) — an alert rule on them is the
   "pigateway has hand edits" notification the outage post-mortem asked for.
   `GET /gitops/clones` lists them.

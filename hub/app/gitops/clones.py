@@ -1,7 +1,11 @@
 """Clone health (docs/control-plane.md, F13): the hub asks every node that
 runs compose projects out of the GitOps repo whether its clone is dirty or
 behind — the "pigateway has hand edits" signal the August outage lacked.
-Answers live in memory; only transitions become events."""
+Answers live in memory; only transitions become events.
+
+Several compose projects can live in one clone (docker/bifrost, docker/alloy…
+of the same checkout): the clone is asked once and announced once, under its
+root, and every project in it gets the answer for its card."""
 
 import asyncio
 import contextlib
@@ -26,6 +30,16 @@ PER_NODE_IN_FLIGHT = 2
 current: "CloneHealth | None" = None
 
 
+def clone_root(working_dir: str, rel_path: str) -> str:
+    """The clone's root on the host: working_dir without its path inside the
+    clone (the agent reports both). working_dir itself when they disagree."""
+    rel = rel_path.strip("/")
+    if not rel:
+        return working_dir.rstrip("/") or working_dir
+    head, sep, tail = working_dir.rstrip("/").rpartition("/" + rel)
+    return (head or "/") if sep and not tail else working_dir
+
+
 def tracked_projects() -> list[dict]:
     """One entry per (node, working_dir) whose clone is the GitOps repo."""
     with session_scope() as session:
@@ -48,6 +62,7 @@ def tracked_projects() -> list[dict]:
             "node_name": name,
             "project": compose.get("project"),
             "working_dir": working_dir,
+            "root": clone_root(working_dir, compose.get("rel_path") or ""),
             "head": compose.get("head") or None,
             "branch": compose.get("branch") or None,
         }
@@ -68,7 +83,10 @@ def classify(entry: dict) -> str | None:
 class CloneHealth:
     def __init__(self, app_state) -> None:  # noqa: ANN001
         self._state = app_state
+        # Per (node, working_dir): what each project's card shows.
         self.cache: dict[tuple[str, str], dict] = {}
+        # Per (node, clone root): the last state announced for the clone.
+        self._announced: dict[tuple[str, str], str | None] = {}
         self._task: asyncio.Task | None = None
 
     async def start(self) -> None:
@@ -94,26 +112,30 @@ class CloneHealth:
     async def poll_once(self) -> None:
         if not settings.gitops_repo:
             return
-        by_node: dict[str, list[dict]] = {}
+        by_node: dict[str, dict[str, list[dict]]] = {}
         for project in tracked_projects():
-            by_node.setdefault(project["node_uuid"], []).append(project)
-        await asyncio.gather(*(self._poll_node(uuid, items) for uuid, items in by_node.items()))
+            clones = by_node.setdefault(project["node_uuid"], {})
+            clones.setdefault(project["root"], []).append(project)
+        await asyncio.gather(*(self._poll_node(uuid, clones) for uuid, clones in by_node.items()))
 
-    async def _poll_node(self, node_uuid: str, items: list[dict]) -> None:
+    async def _poll_node(self, node_uuid: str, clones: dict[str, list[dict]]) -> None:
         conn = self._state.agent_registry.get(node_uuid)
         if conn is None or CONTROL_CAP not in conn.caps:
             return
         gate = asyncio.Semaphore(PER_NODE_IN_FLIGHT)
 
-        async def one(item: dict) -> None:
+        async def one(projects: list[dict]) -> None:
             async with gate:
-                await self._poll_project(item)
+                await self._poll_clone(projects)
 
-        await asyncio.gather(*(one(item) for item in items))
+        await asyncio.gather(*(one(projects) for projects in clones.values()))
 
-    async def _poll_project(self, item: dict) -> None:
+    async def _poll_clone(self, projects: list[dict]) -> None:
+        """Ask the clone once (from its first project's directory: git answers
+        for the whole checkout) and give every project in it the answer."""
         from app.gitops import worker as gitops
 
+        item = projects[0]
         rpc = self._state.agent_rpc
         entry = {
             **item,
@@ -140,26 +162,34 @@ class CloneHealth:
             entry["error"] = str(exc)[:200] or exc.__class__.__name__
         repo = gitops.current.repo if gitops.current is not None else None
         entry["behind"] = repo.behind(entry["head"]) if repo is not None else None
-        key = (item["node_uuid"], item["working_dir"])
-        previous = self.cache.get(key)
-        self.cache[key] = entry
-        self._announce(previous, entry)
+        for project in projects:
+            self.cache[(project["node_uuid"], project["working_dir"])] = {
+                **entry,
+                **project,
+                "head": entry["head"],
+                "branch": entry["branch"],
+            }
+        self._announce(projects, entry)
 
-    def _announce(self, previous: dict | None, entry: dict) -> None:
+    def _announce(self, projects: list[dict], entry: dict) -> None:
+        key = (entry["node_uuid"], entry["root"])
         after = classify(entry)
-        before = classify(previous) if previous else None
+        before = self._announced.get(key)
         if after is None or after == before:
             return
+        self._announced[key] = after
         # The first sight of a healthy clone is not news.
         if before is None and after == "clean":
             return
+        names = sorted({p["project"] for p in projects if p.get("project")})
         self._state.bus.publish(
             f"gitops.clone.{after}",
             {
                 "uuid": entry["node_uuid"],
                 "node_name": entry["node_name"],
-                "project": entry["project"],
-                "working_dir": entry["working_dir"],
+                "project": ", ".join(names) or None,
+                "projects": names,
+                "working_dir": entry["root"],
                 "behind": entry["behind"],
                 "changes": entry["changes"],
             },

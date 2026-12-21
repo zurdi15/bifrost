@@ -170,3 +170,60 @@ def test_failed_deploy_after_image_set_offers_rollback(client, gitops):  # noqa:
         deploy = json.loads(ws.receive_text())
         ws.send_text(action_result(3, deploy["id"], True, {"exit_code": 0}))
         wait_for(lambda: action_of(client, revert.json()["id"], "succeeded"))
+
+
+def test_one_clone_with_several_projects_is_asked_and_announced_once(client, gitops):  # noqa: F811
+    """2026-12-21: two commits on the GitOps repo brought five «clone behind»,
+    one per compose project, for two clones (one per node)."""
+    _, origin = gitops
+    with client.websocket_connect("/api/ws/agent", headers=agent_headers()) as ws:
+        ws.send_text(control_hello())
+        node_uuid = json.loads(ws.receive_text())["node_uuid"]
+        hub = compose_container(f"file://{origin}")
+        alloy = compose_container(f"file://{origin}")
+        alloy["container_id"], alloy["name"] = "alloy123", "alloy"
+        alloy["compose"].update(
+            project="alloy",
+            service="alloy",
+            working_dir="/srv/ginnungagap/docker/alloy",
+            config_files=["/srv/ginnungagap/docker/alloy/docker-compose.yml"],
+            rel_path="docker/alloy",
+        )
+        ws.send_text(containers_frame(1, [hub, alloy]))
+        wait_for(lambda: len(client.get("/api/v1/containers").json()) == 2 or None)
+        assert {p["root"] for p in clone_health.tracked_projects()} == {"/srv/ginnungagap"}
+
+        health = client.app.state.clones
+        seq = itertools.count(10)
+        asked = []
+
+        def poll(reply):
+            import threading
+
+            def answer():
+                frame = json.loads(ws.receive_text())
+                asked.append(frame["params"]["working_dir"])
+                ws.send_text(action_result(next(seq), frame["id"], True, reply))
+
+            thread = threading.Thread(target=answer)
+            thread.start()
+            client.portal.call(health.poll_once)
+            thread.join(timeout=5)
+
+        poll(_repo_output(node_uuid, dirty=False, head="deadbee"))
+        poll(_repo_output(node_uuid, dirty=True, head="deadbee"))
+        assert len(asked) == 2  # one question per poll, not one per project
+
+        events = wait_for(
+            lambda: (
+                client.get("/api/v1/events", params={"kind": "gitops.clone.dirty"}).json() or None
+            )
+        )
+        assert len(events) == 1
+        assert events[0]["payload"]["projects"] == ["alloy", "bifrost"]
+        assert events[0]["payload"]["working_dir"] == "/srv/ginnungagap"
+        # Both cards and both rows of the list carry the clone's answer.
+        assert all(c["clone"]["dirty"] is True for c in client.get("/api/v1/containers").json())
+        listed = client.get("/api/v1/gitops/clones").json()
+        assert sorted(row["project"] for row in listed) == ["alloy", "bifrost"]
+        assert all(row["dirty"] is True for row in listed)
