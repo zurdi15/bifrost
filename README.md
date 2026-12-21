@@ -38,20 +38,19 @@ Bifrost is a self-hosted homelab dashboard built around two containers. **`bifro
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/dashboard.png" alt="Dashboard — services grouped, node cards with live front-panel LEDs" width="100%" />
+  <img src="docs/screenshots/dashboard.png" alt="Dashboard: services grouped by stack, node cards with live front-panel LEDs" width="100%" />
 </p>
-<p align="center">
-  <img src="docs/screenshots/nodes.png" alt="Nodes — live gauges, endpoints, a down node" width="100%" />
-</p>
-<p align="center">
-  <img src="docs/screenshots/gateway.png" alt="Gateway — routed services and exclusions with reasons" width="100%" />
-</p>
-<p align="center">
-  <img src="docs/screenshots/node-detail.png" alt="Node detail — metrics, speedtest, filesystems, history" width="100%" />
-</p>
-<p align="center">
-  <img src="docs/screenshots/storage.png" alt="Storage — SMART health across nodes" width="100%" />
-</p>
+
+<table align="center">
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/nodes.png" alt="Nodes: live gauges, endpoints and a node that is down" /><br /><sub>Nodes</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/node-detail.png" alt="Node detail: metrics, speedtest, filesystems and history" /><br /><sub>Node detail</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/gateway.png" alt="Gateway: routed services and exclusions with their reasons" /><br /><sub>Gateway</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/storage.png" alt="Storage: SMART health across nodes" /><br /><sub>Storage</sub></td>
+  </tr>
+</table>
 
 ## Quick start
 
