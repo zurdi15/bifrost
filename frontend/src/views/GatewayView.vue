@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { AuCard } from 'audhumla';
+import { WEB_TONE } from '@/tokens';
+import { AuCard, AuChip } from 'audhumla';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import BfChip from '@/lib/primitives/BfChip.vue';
 import StatusDot from '@/components/StatusDot.vue';
 import { useLiveStore } from '@/stores/live';
 
@@ -89,7 +89,7 @@ watch(() => live.k8sVersion, load);
     <header class="section-head">
       <h2 class="title">{{ t('gateway.title') }}</h2>
       <span class="head-chips">
-        <BfChip v-if="report?.domain" tone="up" mono>*.{{ report.domain }}</BfChip>
+        <AuChip size="sm" class="bf-metric" v-if="report?.domain" tone="success">*.{{ report.domain }}</AuChip>
       </span>
     </header>
 
@@ -123,15 +123,15 @@ watch(() => live.k8sVersion, load);
               </a>
             </span>
             <span class="l-tags">
-              <BfChip :tone="route.source === 'derived' ? 'unknown' : 'neutral'">
+              <AuChip size="sm" :tone="WEB_TONE[route.source === 'derived' ? 'unknown' : 'neutral']">
                 {{ route.source === 'derived' ? t('gateway.derived') : t('gateway.explicit') }}
-              </BfChip>
-              <BfChip v-if="route.hide" tone="warn">{{ t('gateway.hidden') }}</BfChip>
+              </AuChip>
+              <AuChip size="sm" v-if="route.hide" tone="warning">{{ t('gateway.hidden') }}</AuChip>
             </span>
             <span class="spacer" />
             <span class="l-where">
               <span class="where">{{ route.container }}</span>
-              <BfChip tone="neutral" mono>{{ route.node }}</BfChip>
+              <AuChip size="sm" class="bf-metric" tone="neutral">{{ route.node }}</AuChip>
               <span class="port bf-metric">:{{ route.port }}</span>
             </span>
             <span class="l-check">
@@ -148,13 +148,13 @@ watch(() => live.k8sVersion, load);
               >
                 {{ Math.round(route.check.latency_ms) }} ms
               </span>
-              <BfChip
+              <AuChip size="sm" class="bf-metric"
                 v-if="route.check?.cert_days != null && route.check.cert_days <= 14"
-                tone="warn"
-                mono
+                tone="warning"
+               
               >
                 cert {{ route.check.cert_days }}d
-              </BfChip>
+              </AuChip>
             </span>
           </div>
         </AuCard>
@@ -181,7 +181,7 @@ watch(() => live.k8sVersion, load);
               </a>
             </span>
             <span class="l-tags">
-              <BfChip tone="neutral">Ingress</BfChip>
+              <AuChip size="sm" tone="neutral">Ingress</AuChip>
             </span>
             <span class="spacer" />
             <span class="l-where">
@@ -210,7 +210,7 @@ watch(() => live.k8sVersion, load);
               <span class="name">{{ item.container }}</span>
             </span>
             <span class="l-tags">
-              <BfChip tone="neutral" mono>{{ item.node }}</BfChip>
+              <AuChip size="sm" class="bf-metric" tone="neutral">{{ item.node }}</AuChip>
             </span>
             <span class="spacer" />
             <span class="l-where">

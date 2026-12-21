@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { AuButton } from 'audhumla';
+import { WEB_TONE } from '@/tokens';
+import { AuButton, AuChip } from 'audhumla';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { RefreshCw } from '@lucide/vue';
@@ -9,7 +10,6 @@ import '@xterm/xterm/css/xterm.css';
 
 import type { InspectK8sPod } from '@/api/types';
 import { wsUrl } from '@/api/ws';
-import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import { useControlStore } from '@/stores/control';
 
@@ -282,7 +282,7 @@ onBeforeUnmount(() => {
         </label>
       </template>
       <span class="spacer" />
-      <BfChip v-if="statusText" :tone="tone" mono>{{ statusText }}</BfChip>
+      <AuChip size="sm" class="bf-metric" v-if="statusText" :tone="WEB_TONE[tone]">{{ statusText }}</AuChip>
       <AuButton
         v-if="state !== 'off' && state !== 'locked'"
         size="sm"

@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { AuCard } from 'audhumla';
+import { WEB_TONE } from '@/tokens';
+import { AuCard, AuChip } from 'audhumla';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import type { DiskInfo, NodeInfo } from '@/api/types';
-import BfChip from '@/lib/primitives/BfChip.vue';
 import NodeFilesystems from '@/components/NodeFilesystems.vue';
 import SortableList from '@/components/SortableList.vue';
 import { useLayoutStore } from '@/stores/layout';
@@ -60,7 +60,7 @@ function smartLabel(disk: DiskInfo): string {
   <section>
     <header class="section-head">
       <h2 class="title">{{ t('storage.title') }}</h2>
-      <BfChip mono>{{ t('storage.count', { ok: healthyDisks, total: totalDisks }) }}</BfChip>
+      <AuChip size="sm" class="bf-metric">{{ t('storage.count', { ok: healthyDisks, total: totalDisks }) }}</AuChip>
     </header>
 
     <p v-if="nodesWithStorage.length === 0" class="empty">{{ t('storage.empty') }}</p>
@@ -84,7 +84,7 @@ function smartLabel(disk: DiskInfo): string {
           <summary class="disk-row">
             <span class="device bf-metric">{{ disk.device }}</span>
             <span class="model">{{ disk.model }}</span>
-            <BfChip v-if="disk.kind" tone="neutral">{{ disk.kind }}</BfChip>
+            <AuChip size="sm" v-if="disk.kind" tone="neutral">{{ disk.kind }}</AuChip>
             <span class="spacer" />
             <span v-if="disk.temp_c !== null" class="temp bf-metric">
               {{ disk.temp_c.toFixed(0) }}°
@@ -92,7 +92,7 @@ function smartLabel(disk: DiskInfo): string {
             <span v-if="disk.capacity_bytes" class="cap bf-metric">
               {{ formatBytes(disk.capacity_bytes, 0) }}
             </span>
-            <BfChip :tone="smartTone(disk)" mono>{{ smartLabel(disk) }}</BfChip>
+            <AuChip size="sm" class="bf-metric" :tone="WEB_TONE[smartTone(disk)]">{{ smartLabel(disk) }}</AuChip>
           </summary>
           <dl class="attrs bf-metric">
             <div><dt>serial</dt><dd>{{ disk.serial }}</dd></div>

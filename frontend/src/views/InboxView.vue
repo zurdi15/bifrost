@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { AuButton } from 'audhumla';
+import { WEB_TONE } from '@/tokens';
+import { AuButton, AuChip } from 'audhumla';
 import { computed, onMounted, onScopeDispose, ref, watch, type Component } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -14,7 +15,6 @@ import {
 
 import { api } from '@/api/client';
 import type { HubAction, NotificationDelivery, NotificationItem } from '@/api/types';
-import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import { useControlStore } from '@/stores/control';
 import { useLiveStore } from '@/stores/live';
@@ -159,7 +159,7 @@ const deliveryTone = (status: string): 'up' | 'warn' | 'down' | 'neutral' =>
   <section class="inbox">
     <header class="section-head">
       <h2 class="title">{{ t('inbox.title') }}</h2>
-      <BfChip v-if="live.connection === 'live'" tone="up" mono>{{ t('events.live') }}</BfChip>
+      <AuChip size="sm" class="bf-metric" v-if="live.connection === 'live'" tone="success">{{ t('events.live') }}</AuChip>
       <span class="spacer" />
       <span class="segmented" role="group" :aria-label="t('inbox.filter')">
         <button
@@ -273,16 +273,16 @@ const deliveryTone = (status: string): 'up' | 'warn' | 'down' | 'neutral' =>
                 {{ formatClock(item.ts) }}</span
               >
               <span class="deliveries">
-                <BfChip
+                <AuChip size="sm" class="bf-metric"
                   v-for="d in deliveries[item.id] ?? []"
                   :key="`${d.channel}:${d.target}`"
-                  :tone="deliveryTone(d.status)"
-                  mono
+                  :tone="WEB_TONE[deliveryTone(d.status)]"
+                 
                   :data-bf-tip="d.last_error ?? undefined"
                 >
                   {{ d.channel }} ·
                   {{ t(`inbox.delivery.${d.status}`, d.status) }}
-                </BfChip>
+                </AuChip>
               </span>
               <span class="spacer" />
               <AuButton variant="secondary" size="sm" :aria-label="t('inbox.archive')" @click="inbox.archive(item.id)">

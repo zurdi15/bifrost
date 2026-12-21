@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { AuButton, AuCard } from 'audhumla';
+import { WEB_TONE } from '@/tokens';
+import { AuButton, AuCard, AuChip } from 'audhumla';
 import { computed, onMounted, ref, watch, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -35,7 +36,6 @@ import RemoveService from '@/components/RemoveService.vue';
 import PolicySelect from '@/components/PolicySelect.vue';
 import ServiceMenu from '@/components/ServiceMenu.vue';
 import Terminal from '@/components/Terminal.vue';
-import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import StatusDot from '@/components/StatusDot.vue';
 import { useControlStore } from '@/stores/control';
@@ -675,25 +675,25 @@ const liveLines = computed(() =>
           </p>
         </div>
         <span class="chips">
-          <BfChip :tone="tone">
+          <AuChip size="sm" :tone="WEB_TONE[tone]">
             <StatusDot :status="status" size="sm" />
             {{ stateLabel }}
-          </BfChip>
-          <BfChip v-if="card.reason" tone="degraded" mono>{{ card.reason }}</BfChip>
-          <BfChip v-if="card.update" tone="warn" mono>↑ {{ card.update }}</BfChip>
-          <BfChip v-if="card.drift" tone="warn" mono>{{ formatDrift(card.drift) }}</BfChip>
-          <BfChip
+          </AuChip>
+          <AuChip size="sm" class="bf-metric" v-if="card.reason" tone="warning">{{ card.reason }}</AuChip>
+          <AuChip size="sm" class="bf-metric" v-if="card.update" tone="warning">↑ {{ card.update }}</AuChip>
+          <AuChip size="sm" class="bf-metric" v-if="card.drift" tone="warning">{{ formatDrift(card.drift) }}</AuChip>
+          <AuChip size="sm"
             v-if="card.drifted && argoQuiet(card.argo)"
-            tone="warn"
-            mono
-            class="bf-tip-bl"
+            tone="warning"
+           
+            class="bf-tip-bl bf-metric"
             :data-bf-tip="t('service.driftedTip')"
           >
             {{ t('service.drifted') }}
-          </BfChip>
+          </AuChip>
           <template v-if="card.argo">
-            <BfChip :tone="argoSyncTone(card.argo.sync)" mono>{{ card.argo.sync ?? '?' }}</BfChip>
-            <BfChip :tone="argoHealthTone(card.argo.health)" mono>{{ card.argo.health ?? '?' }}</BfChip>
+            <AuChip size="sm" class="bf-metric" :tone="WEB_TONE[argoSyncTone(card.argo.sync)]">{{ card.argo.sync ?? '?' }}</AuChip>
+            <AuChip size="sm" class="bf-metric" :tone="WEB_TONE[argoHealthTone(card.argo.health)]">{{ card.argo.health ?? '?' }}</AuChip>
           </template>
         </span>
         <ServiceMenu v-if="canAct" :card="card" placement="down" no-details class="menu" />
@@ -798,7 +798,7 @@ const liveLines = computed(() =>
                 <li v-for="pod in k8sInspect.pods" :key="pod.name" class="pod">
                   <div class="pod-row">
                     <span class="pod-name bf-metric">{{ pod.name }}</span>
-                    <BfChip :tone="pod.ready ? 'up' : 'warn'" mono>{{ pod.phase }}</BfChip>
+                    <AuChip size="sm" class="bf-metric" :tone="WEB_TONE[pod.ready ? 'up' : 'warn']">{{ pod.phase }}</AuChip>
                     <span class="pod-meta bf-metric">
                       <template v-if="pod.node_name">{{ pod.node_name }} · </template>
                       {{ t('drawer.inspect.restarts', { n: pod.restarts }) }}
@@ -806,7 +806,7 @@ const liveLines = computed(() =>
                   </div>
                   <ul class="containers">
                     <li v-for="c in pod.containers" :key="c.name" class="ctr">
-                      <BfChip :tone="containerTone(c.state, c.ready)" mono>{{ c.state }}</BfChip>
+                      <AuChip size="sm" class="bf-metric" :tone="WEB_TONE[containerTone(c.state, c.ready)]">{{ c.state }}</AuChip>
                       <span class="ctr-name bf-metric">{{ c.name }}</span>
                       <span v-if="c.reason" class="ctr-reason bf-metric">{{ c.reason }}</span>
                       <span v-if="c.exit_code !== null && c.exit_code !== undefined" class="ctr-meta bf-metric">
@@ -824,7 +824,7 @@ const liveLines = computed(() =>
               <ul v-else class="events">
                 <li v-for="(e, i) in k8sInspect.events" :key="i" class="event">
                   <span class="ev-time bf-metric">{{ formatClock(e.ts) }}</span>
-                  <BfChip :tone="e.type === 'Warning' ? 'warn' : 'neutral'" mono>{{ e.reason }}</BfChip>
+                  <AuChip size="sm" class="bf-metric" :tone="WEB_TONE[e.type === 'Warning' ? 'warn' : 'neutral']">{{ e.reason }}</AuChip>
                   <span class="ev-msg">{{ e.message }}</span>
                   <span class="ev-obj bf-metric">{{ e.object }}</span>
                 </li>
@@ -939,7 +939,7 @@ const liveLines = computed(() =>
                   <template v-if="currentReplicas !== null">
                     {{ t('drawer.replicas.current', { n: currentReplicas }) }}
                   </template>
-                  <BfChip v-if="replicasValue === 0" tone="unknown" mono>{{ t('drawer.replicas.paused') }}</BfChip>
+                  <AuChip size="sm" class="bf-metric" v-if="replicasValue === 0" tone="neutral">{{ t('drawer.replicas.paused') }}</AuChip>
                 </span>
                 <span class="spacer" />
                 <template v-if="replicasChanged && !scaleConfirm">
@@ -965,9 +965,9 @@ const liveLines = computed(() =>
                 <dt>{{ t('drawer.argo.app') }}</dt>
                 <dd class="bf-metric">{{ card.argo.name }}</dd>
                 <dt>{{ t('drawer.argo.sync') }}</dt>
-                <dd><BfChip :tone="argoSyncTone(card.argo.sync)" mono>{{ card.argo.sync ?? '?' }}</BfChip></dd>
+                <dd><AuChip size="sm" class="bf-metric" :tone="WEB_TONE[argoSyncTone(card.argo.sync)]">{{ card.argo.sync ?? '?' }}</AuChip></dd>
                 <dt>{{ t('drawer.argo.health') }}</dt>
-                <dd><BfChip :tone="argoHealthTone(card.argo.health)" mono>{{ card.argo.health ?? '?' }}</BfChip></dd>
+                <dd><AuChip size="sm" class="bf-metric" :tone="WEB_TONE[argoHealthTone(card.argo.health)]">{{ card.argo.health ?? '?' }}</AuChip></dd>
                 <dt>{{ t('drawer.argo.revision') }}</dt>
                 <dd class="bf-metric">{{ shortSha(card.argo.revision) }}</dd>
               </dl>
@@ -1003,9 +1003,9 @@ const liveLines = computed(() =>
               <li v-for="c in commits" :key="c.sha" class="commit" :class="{ reverted: !!c.reverted_by }">
                 <span class="sha bf-metric">{{ shortSha(c.sha) }}</span>
                 <span class="msg">{{ c.message }}</span>
-                <BfChip v-if="c.reverted_by" tone="unknown" mono>
+                <AuChip size="sm" class="bf-metric" v-if="c.reverted_by" tone="neutral">
                   {{ t('drawer.version.revertedBy', { sha: shortSha(c.reverted_by) }) }}
-                </BfChip>
+                </AuChip>
                 <span class="when bf-metric">{{ ago(c.created_at) }}</span>
                 <span class="spacer" />
                 <template v-if="canAct && !c.reverted_by && c.kind !== 'gitops.revert'">
@@ -1032,11 +1032,11 @@ const liveLines = computed(() =>
             <header class="viewer-head">
               <span class="viewer-path bf-metric">{{ diffInfo?.file ?? card.git?.file ?? '—' }}</span>
               <template v-if="diffState === 'ok' && diffInfo">
-                <BfChip v-if="diffInfo.drifted" tone="warn" mono>{{ t('drawer.diff.drifted') }}</BfChip>
-                <BfChip v-else tone="up" mono>{{ t('drawer.diff.identical') }}</BfChip>
-                <BfChip v-if="card.argo" :tone="argoSyncTone(card.argo.sync)" mono>
+                <AuChip size="sm" class="bf-metric" v-if="diffInfo.drifted" tone="warning">{{ t('drawer.diff.drifted') }}</AuChip>
+                <AuChip size="sm" class="bf-metric" v-else tone="success">{{ t('drawer.diff.identical') }}</AuChip>
+                <AuChip size="sm" class="bf-metric" v-if="card.argo" :tone="WEB_TONE[argoSyncTone(card.argo.sync)]">
                   argo · {{ card.argo.sync ?? '?' }}
-                </BfChip>
+                </AuChip>
               </template>
               <span class="mode" role="group" :aria-label="t('drawer.diff.view')">
                 <button
@@ -1086,7 +1086,7 @@ const liveLines = computed(() =>
           <AuCard v-if="liveState !== 'idle'" class="diffcard" padding="none">
             <header class="viewer-head">
               <span class="viewer-path bf-metric">{{ t('drawer.diff.liveTitle') }}</span>
-              <BfChip tone="unknown" mono>{{ t('drawer.diff.masked') }}</BfChip>
+              <AuChip size="sm" class="bf-metric" tone="neutral">{{ t('drawer.diff.masked') }}</AuChip>
             </header>
             <p v-if="liveState === 'off'" class="muted pad">{{ t('control.off') }}</p>
             <p v-else-if="liveState === 'locked'" class="muted locked pad">
@@ -1131,16 +1131,16 @@ const liveLines = computed(() =>
             <header class="viewer-head">
               <span class="viewer-path bf-metric">{{ configFile ?? '—' }}</span>
               <template v-if="editing">
-                <BfChip :tone="dirty ? 'warn' : 'unknown'" mono>
+                <AuChip size="sm" class="bf-metric" :tone="WEB_TONE[dirty ? 'warn' : 'unknown']">
                   {{ dirty ? t('drawer.config.changesStat', editStats) : t('drawer.config.noChanges') }}
-                </BfChip>
+                </AuChip>
                 <AuButton variant="secondary" size="sm" type="button" :disabled="!dirty" @click="showDiff = !showDiff">
                   {{ showDiff ? t('drawer.config.hideDiff') : t('drawer.config.previewDiff') }}
                 </AuButton>
                 <AuButton variant="secondary" size="sm" type="button" @click="cancelEdit">{{ t('drawer.config.cancel') }}</AuButton>
               </template>
               <template v-else>
-                <BfChip tone="unknown" mono>{{ t('drawer.config.readOnly') }}</BfChip>
+                <AuChip size="sm" class="bf-metric" tone="neutral">{{ t('drawer.config.readOnly') }}</AuChip>
                 <AuButton
                   variant="secondary"
                   v-if="canAct && configState === 'ok'"
@@ -1241,7 +1241,7 @@ const liveLines = computed(() =>
             <div class="h-line">
               <span class="h-time bf-metric">{{ dateTime(a.created_at) }}</span>
               <span class="h-label">{{ a.label || kindText(a.kind) }}</span>
-              <BfChip :tone="statusTone(a.status)" mono>{{ t(`actions.status.${a.status}`) }}</BfChip>
+              <AuChip size="sm" class="bf-metric" :tone="WEB_TONE[statusTone(a.status)]">{{ t(`actions.status.${a.status}`) }}</AuChip>
               <span class="h-meta bf-metric">
                 {{ duration(a) }}
                 <template v-if="a.requested_ip"> · {{ t('actions.by', { ip: a.requested_ip }) }}</template>

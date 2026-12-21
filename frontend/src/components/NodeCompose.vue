@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { AuButton, AuCard } from 'audhumla';
+import { WEB_TONE } from '@/tokens';
+import { AuButton, AuCard, AuChip } from 'audhumla';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { GitPullRequestArrow, Plus } from '@lucide/vue';
 
 import type { ContainerInfo } from '@/api/types';
-import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import StatusDot from '@/components/StatusDot.vue';
 import { useControlStore } from '@/stores/control';
@@ -129,7 +129,7 @@ function busy(p: Project): boolean {
   <section v-if="projects.length > 0" class="compose">
     <header class="head">
       <h3 class="title">{{ t('compose.title') }}</h3>
-      <BfChip mono>{{ t('compose.count', { n: projects.length }) }}</BfChip>
+      <AuChip size="sm" class="bf-metric">{{ t('compose.count', { n: projects.length }) }}</AuChip>
       <span class="head-spacer" />
       <RouterLink
         v-if="canDeploy && projects.some((p) => p.clone?.tracked)"
@@ -144,7 +144,7 @@ function busy(p: Project): boolean {
       <AuCard v-for="(p, i) in projects" :key="p.name" class="project" :style="{ '--i': i }">
         <div class="row">
           <span class="name">{{ p.name }}</span>
-          <BfChip :tone="cloneTone(p.state)" mono>{{ cloneText(p) }}</BfChip>
+          <AuChip size="sm" class="bf-metric" :tone="WEB_TONE[cloneTone(p.state)]">{{ cloneText(p) }}</AuChip>
           <span class="spacer" />
           <AuButton
             v-if="p.state === 'current' || p.state === 'behind' || p.state === 'unknown' || p.state === 'dirty'"
@@ -179,7 +179,7 @@ function busy(p: Project): boolean {
               <StatusDot :status="dotStatus(c)" size="sm" />
               <span class="svc-name">{{ c.compose?.service ?? c.name }}</span>
               <span class="svc-image bf-metric">{{ c.image }}</span>
-              <BfChip v-if="c.drift" tone="warn" mono>{{ t('compose.drift') }}</BfChip>
+              <AuChip size="sm" class="bf-metric" v-if="c.drift" tone="warning">{{ t('compose.drift') }}</AuChip>
             </RouterLink>
           </li>
         </ul>

@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { AuButton } from 'audhumla';
+import { WEB_TONE } from '@/tokens';
+import { AuButton, AuChip } from 'audhumla';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Eraser, RefreshCw } from '@lucide/vue';
 
 import type { InspectK8sPod } from '@/api/types';
 import { wsUrl } from '@/api/ws';
-import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import { useControlStore } from '@/stores/control';
 
@@ -211,7 +211,7 @@ onBeforeUnmount(disconnect);
       </label>
       <span class="spacer" />
       <span v-if="lineCount > 0" class="count bf-metric">{{ t('logs.lines', { n: lineCount }) }}</span>
-      <BfChip v-if="statusText" :tone="tone" mono>{{ statusText }}</BfChip>
+      <AuChip size="sm" class="bf-metric" v-if="statusText" :tone="WEB_TONE[tone]">{{ statusText }}</AuChip>
       <AuButton variant="secondary" size="sm" type="button" :aria-label="t('logs.clear')" @click="clear">
         <BfIcon :icon="Eraser" :size="13" />
       </AuButton>

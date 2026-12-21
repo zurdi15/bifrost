@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { AuSkeleton } from 'audhumla';
+import { AuChip, AuSkeleton } from 'audhumla';
 import { computed, onMounted, onScopeDispose, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import type { BackupRow } from '@/api/types';
-import BfChip from '@/lib/primitives/BfChip.vue';
 import StatusDot from '@/components/StatusDot.vue';
 import { useLiveStore } from '@/stores/live';
 import { backupRows, backupState, backupTone, formatAt, formatNext, type BackupState } from '@/utils/backups';
@@ -88,9 +87,9 @@ function nextTip(row: BackupRow): string | undefined {
           <div class="head">
             <StatusDot :status="dotStatus[backupState(row)]" />
             <span class="name" :title="row.namespace">{{ row.name }}</span>
-            <BfChip v-if="backupState(row) === 'overdue'" tone="warn" mono>{{ t('widgets.backupOverdue') }}</BfChip>
-            <BfChip v-else-if="backupState(row) === 'failed'" tone="down" mono>{{ t('widgets.backupFailed') }}</BfChip>
-            <BfChip v-else-if="row.suspended" tone="unknown" mono>{{ t('widgets.backupSuspended') }}</BfChip>
+            <AuChip size="sm" class="bf-metric" v-if="backupState(row) === 'overdue'" tone="warning">{{ t('widgets.backupOverdue') }}</AuChip>
+            <AuChip size="sm" class="bf-metric" v-else-if="backupState(row) === 'failed'" tone="danger">{{ t('widgets.backupFailed') }}</AuChip>
+            <AuChip size="sm" class="bf-metric" v-else-if="row.suspended" tone="neutral">{{ t('widgets.backupSuspended') }}</AuChip>
           </div>
           <dl class="facts">
             <dt>{{ t('widgets.backupLast') }}</dt>

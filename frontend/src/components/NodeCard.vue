@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton, AuCard } from 'audhumla';
+import { AuButton, AuCard, AuChip } from 'audhumla';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ExternalLink, Trash2 } from '@lucide/vue';
@@ -7,7 +7,6 @@ import { ExternalLink, Trash2 } from '@lucide/vue';
 import { api } from '@/api/client';
 import type { NodeInfo } from '@/api/types';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
-import BfChip from '@/lib/primitives/BfChip.vue';
 import BfGauge from '@/lib/data/BfGauge.vue';
 import BfNumberRoll from '@/lib/data/BfNumberRoll.vue';
 import BfSparkline from '@/lib/data/BfSparkline.vue';
@@ -140,7 +139,7 @@ watch(
         <BfIcon :icon="ExternalLink" :size="13" />
       </button>
       <template v-if="node.status === 'pending'">
-        <BfChip tone="warn" mono>{{ t('status.pending') }}</BfChip>
+        <AuChip size="sm" class="bf-metric" tone="warning">{{ t('status.pending') }}</AuChip>
         <AuButton size="sm" variant="primary" :disabled="approving" @click="approve">
           {{ t('nodes.approve') }}
         </AuButton>

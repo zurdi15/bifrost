@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton, AuCard } from 'audhumla';
+import { AuButton, AuCard, AuChip } from 'audhumla';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
@@ -10,7 +10,6 @@ import HostActions from '@/components/HostActions.vue';
 import NodeCompose from '@/components/NodeCompose.vue';
 import NodeFilesystems from '@/components/NodeFilesystems.vue';
 import NodeHistory from '@/components/NodeHistory.vue';
-import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import BfGauge from '@/lib/data/BfGauge.vue';
 import BfSparkline from '@/lib/data/BfSparkline.vue';
@@ -392,7 +391,7 @@ onMounted(async () => {
         <span class="speed-fill" :style="{ transform: `scaleX(${speedProgress})` }" />
       </div>
 
-      <BfChip v-if="speedError" tone="down">{{ speedError }}</BfChip>
+      <AuChip size="sm" v-if="speedError" tone="danger">{{ speedError }}</AuChip>
     </AuCard>
 
     <NodeFilesystems :uuid="node.uuid" />

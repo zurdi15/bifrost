@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { AuButton, AuCard } from 'audhumla';
+import { WEB_TONE } from '@/tokens';
+import { AuButton, AuCard, AuChip } from 'audhumla';
 import { computed, reactive, ref, watch, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
@@ -15,7 +16,6 @@ import {
 import { api } from '@/api/client';
 import type { ContainerInfo } from '@/api/types';
 import ServiceMenu from '@/components/ServiceMenu.vue';
-import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import StatusDot from '@/components/StatusDot.vue';
 import { desyncMs } from '@/composables/useDesync';
@@ -380,40 +380,40 @@ async function save(): Promise<void> {
         </div>
         <footer class="foot">
           <span v-if="usage && status === 'online'" class="usage bf-metric">{{ usage }}</span>
-          <BfChip v-if="container.meta.hide" tone="unknown">{{ t('service.hidden') }}</BfChip>
-          <BfChip v-if="container.reason" tone="degraded" mono class="reason">
+          <AuChip size="sm" v-if="container.meta.hide" tone="neutral">{{ t('service.hidden') }}</AuChip>
+          <AuChip size="sm" v-if="container.reason" tone="warning" class="reason bf-metric">
             {{ container.reason }}
-          </BfChip>
-          <BfChip v-if="drift" tone="warn" mono class="reason bf-tip-bl" :data-bf-tip="driftTip">
+          </AuChip>
+          <AuChip size="sm" v-if="drift" tone="warning" class="reason bf-tip-bl bf-metric" :data-bf-tip="driftTip">
             {{ drift }}
-          </BfChip>
-          <BfChip
+          </AuChip>
+          <AuChip size="sm"
             v-if="argo"
-            :tone="argoTone(argo)"
-            mono
-            class="reason bf-tip-bl"
+            :tone="WEB_TONE[argoTone(argo)]"
+           
+            class="reason bf-tip-bl bf-metric"
             :data-bf-tip="t('service.argoTip', { app: argo.name, sync: argo.sync ?? '?', health: argo.health ?? '?' })"
           >
             argo · {{ argoLabel(argo) }}
-          </BfChip>
-          <BfChip
+          </AuChip>
+          <AuChip size="sm"
             v-if="behind"
-            tone="unknown"
-            mono
-            class="reason bf-tip-bl"
+            tone="neutral"
+           
+            class="reason bf-tip-bl bf-metric"
             :data-bf-tip="t('service.behindTip', { n: behind })"
           >
             {{ t('service.behind', { n: behind }) }}
-          </BfChip>
-          <BfChip
+          </AuChip>
+          <AuChip size="sm"
             v-if="dirty"
-            tone="degraded"
-            mono
-            class="reason bf-tip-bl"
+            tone="warning"
+           
+            class="reason bf-tip-bl bf-metric"
             :data-bf-tip="t('service.dirtyTip', { n: dirty, node: container.node_name })"
           >
             {{ t('service.dirty') }}
-          </BfChip>
+          </AuChip>
           <span class="node">{{ container.node_name }}</span>
         </footer>
         <!-- Machines get a front panel: a strip of activity LEDs where the

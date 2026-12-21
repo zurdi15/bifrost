@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { AuCard } from 'audhumla';
+import { WEB_TONE } from '@/tokens';
+import { AuCard, AuChip } from 'audhumla';
 import { onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { api } from '@/api/client';
 import type { CloneRow, GitopsInfo } from '@/api/types';
-import BfChip from '@/lib/primitives/BfChip.vue';
 import { useLiveStore } from '@/stores/live';
 import { formatDelta } from '@/utils/format';
 import { shortSha } from '@/utils/gitops';
@@ -66,11 +66,11 @@ function ago(ts: number | null): string {
   <AuCard class="gitops">
     <header class="head">
       <h3 class="title">{{ t('gitops.title') }}</h3>
-      <BfChip v-if="failed" tone="unknown">{{ t('gitops.unavailable') }}</BfChip>
-      <BfChip v-else-if="!info" tone="unknown">…</BfChip>
-      <BfChip v-else-if="!info.configured" tone="unknown">{{ t('gitops.off') }}</BfChip>
-      <BfChip v-else-if="info.error" tone="degraded">{{ t('gitops.error') }}</BfChip>
-      <BfChip v-else tone="up">{{ t('gitops.ok') }}</BfChip>
+      <AuChip size="sm" v-if="failed" tone="neutral">{{ t('gitops.unavailable') }}</AuChip>
+      <AuChip size="sm" v-else-if="!info" tone="neutral">…</AuChip>
+      <AuChip size="sm" v-else-if="!info.configured" tone="neutral">{{ t('gitops.off') }}</AuChip>
+      <AuChip size="sm" v-else-if="info.error" tone="warning">{{ t('gitops.error') }}</AuChip>
+      <AuChip size="sm" v-else tone="success">{{ t('gitops.ok') }}</AuChip>
     </header>
     <p v-if="info && !info.configured" class="hint">{{ t('gitops.offHint') }}</p>
     <dl v-else-if="info" class="dl">
@@ -108,7 +108,7 @@ function ago(ts: number | null): string {
               <td class="bf-metric" :title="row.working_dir">{{ row.project }}</td>
               <td class="bf-metric">{{ row.branch ?? '—' }}</td>
               <td class="bf-metric">{{ shortSha(row.head) }}</td>
-              <td><BfChip :tone="cloneTone(row)" mono>{{ cloneText(row) }}</BfChip></td>
+              <td><AuChip size="sm" class="bf-metric" :tone="WEB_TONE[cloneTone(row)]">{{ cloneText(row) }}</AuChip></td>
               <td class="bf-metric muted">{{ ago(row.checked_at) }}</td>
             </tr>
           </tbody>

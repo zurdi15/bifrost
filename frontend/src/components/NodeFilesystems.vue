@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { AuCard } from 'audhumla';
+import { AuCard, AuChip } from 'audhumla';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { api } from '@/api/client';
 import type { FsMount } from '@/api/types';
-import BfChip from '@/lib/primitives/BfChip.vue';
 import BfCapacityBar from '@/lib/data/BfCapacityBar.vue';
 import { useLiveStore } from '@/stores/live';
 import { formatBytes } from '@/utils/format';
@@ -40,8 +39,8 @@ watch(liveMounts, (next) => {
       <div v-for="(mount, i) in mounts" :key="mount.mountpoint" class="row">
         <div class="line">
           <span class="mountpoint bf-metric">{{ mount.mountpoint }}</span>
-          <BfChip v-if="mount.fstype" tone="neutral">{{ mount.fstype }}</BfChip>
-          <BfChip v-if="mount.stale" tone="warn">{{ t('detail.stale') }}</BfChip>
+          <AuChip size="sm" v-if="mount.fstype" tone="neutral">{{ mount.fstype }}</AuChip>
+          <AuChip size="sm" v-if="mount.stale" tone="warning">{{ t('detail.stale') }}</AuChip>
           <span v-if="!mount.stale" class="usage bf-metric">
             {{ formatBytes(mount.used_bytes ?? 0) }} / {{ formatBytes(mount.total_bytes ?? 0) }}
             <strong>{{ mount.used_pct?.toFixed(0) }}%</strong>

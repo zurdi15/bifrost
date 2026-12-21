@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { AuButton, AuCard } from 'audhumla';
+import { WEB_TONE } from '@/tokens';
+import { AuButton, AuCard, AuChip } from 'audhumla';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { CirclePause, CirclePlay } from '@lucide/vue';
 
 import SortableList from '@/components/SortableList.vue';
-import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import StatusDot from '@/components/StatusDot.vue';
 import { useControlStore } from '@/stores/control';
@@ -181,7 +181,7 @@ function formatDuration(seconds: number | null): string {
              
             />
             <span class="name">{{ cronjob.name }}</span>
-            <BfChip tone="neutral">{{ cronjob.namespace }}</BfChip>
+            <AuChip size="sm" tone="neutral">{{ cronjob.namespace }}</AuChip>
             <span v-if="cronjob.schedule" class="schedule bf-metric">{{ cronjob.schedule }}</span>
             <span class="spacer" />
             <!-- Recent-run strip: newest right, state always icon+color pair. -->
@@ -193,18 +193,18 @@ function formatDuration(seconds: number | null): string {
                 :class="run.succeeded ? 'ok' : 'fail'"
               />
             </span>
-            <BfChip
+            <AuChip size="sm" class="bf-metric"
               v-if="cronjob.last_result"
-              :tone="cronjob.last_result === 'ok' ? 'up' : 'down'"
-              mono
+              :tone="WEB_TONE[cronjob.last_result === 'ok' ? 'up' : 'down']"
+             
             >
               {{ cronjob.last_result }}
               <template v-if="cronjob.last_run_ts">
                 · {{ formatClock(cronjob.last_run_ts) }}
               </template>
               · {{ formatDuration(cronjob.last_duration_s) }}
-            </BfChip>
-            <BfChip v-else tone="unknown">{{ t('jobs.noRuns') }}</BfChip>
+            </AuChip>
+            <AuChip size="sm" v-else tone="neutral">{{ t('jobs.noRuns') }}</AuChip>
             <!-- Buttons inside a <summary> would toggle it: stop the click here. -->
             <span v-if="control.enabled" class="controls" @click.stop.prevent>
               <span v-if="confirming === targetOf(cronjob)" class="confirm-row">

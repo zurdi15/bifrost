@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { AuChip } from 'audhumla';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -14,7 +15,6 @@ import {
 import ExpandingSearch from '@/components/ExpandingSearch.vue';
 import TailnetDossier from '@/components/TailnetDossier.vue';
 import TailnetMap from '@/components/TailnetMap.vue';
-import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import { useLiveStore } from '@/stores/live';
 import { formatClock } from '@/utils/format';
@@ -252,20 +252,20 @@ watch([loaded, () => state.value?.configured], () => void nextTick(measure), {
     <template v-if="loaded && state">
       <!-- Instrument console: net identity, counters, scan filter, re-sync. -->
       <div ref="consoleEl" class="console">
-        <BfChip v-if="!fleetMode && state.tailnet" tone="brand" mono>
+        <AuChip size="sm" class="bf-metric" v-if="!fleetMode && state.tailnet" tone="accent">
           {{ state.tailnet }}
-        </BfChip>
-        <BfChip v-if="!fleetMode && state.source === 'fixture'" tone="warn">
+        </AuChip>
+        <AuChip size="sm" v-if="!fleetMode && state.source === 'fixture'" tone="warning">
           {{ t('tailnet.demo') }}
-        </BfChip>
-        <BfChip
+        </AuChip>
+        <AuChip size="sm"
           v-if="fleetForced"
-          tone="unknown"
+          tone="neutral"
           class="bf-tip-bottom"
           :data-bf-tip="t('tailnet.fleetTip')"
         >
           {{ t('tailnet.fleetChip') }}
-        </BfChip>
+        </AuChip>
         <span class="readout">
           {{ t('tailnet.hudNodes') }}
           <b class="bf-metric">{{ devices.length }}</b>
@@ -287,22 +287,22 @@ watch([loaded, () => state.value?.configured], () => void nextTick(measure), {
             {{ t('tailnet.hudSync') }}
             <b class="bf-metric">{{ syncClock }}</b>
           </span>
-          <BfChip
+          <AuChip size="sm"
             v-if="state.error"
-            tone="down"
+            tone="danger"
             class="bf-tip-bottom"
             :data-bf-tip="state.error"
           >
             {{ t('tailnet.stale') }}
-          </BfChip>
-          <BfChip
+          </AuChip>
+          <AuChip size="sm"
             v-else-if="unresolved.length"
-            tone="warn"
+            tone="warning"
             class="bf-tip-bottom"
             :data-bf-tip="t('tailnet.partialTip', { list: unresolved.join(', ') })"
           >
             {{ t('tailnet.partial') }}
-          </BfChip>
+          </AuChip>
         </template>
         <span class="spacer" />
         <ExpandingSearch

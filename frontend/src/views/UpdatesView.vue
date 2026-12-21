@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { AuButton, AuCard } from 'audhumla';
+import { WEB_TONE } from '@/tokens';
+import { AuButton, AuCard, AuChip } from 'audhumla';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
@@ -11,7 +12,6 @@ import {
 
 import type { UpdateKind, UpdateRow, UpdateTrack } from '@/api/types';
 import PolicySelect from '@/components/PolicySelect.vue';
-import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import { useControlStore } from '@/stores/control';
 import { useIconStore } from '@/stores/icons';
@@ -160,9 +160,9 @@ function kindTone(kind: UpdateKind): 'warn' | 'degraded' | 'brand' | 'neutral' {
   <section class="updates">
     <header class="section-head">
       <h2 class="title">{{ t('updates.title') }}</h2>
-      <BfChip v-if="updates.loaded" :tone="updates.count > 0 ? 'warn' : 'up'" mono>
+      <AuChip size="sm" class="bf-metric" v-if="updates.loaded" :tone="WEB_TONE[updates.count > 0 ? 'warn' : 'up']">
         {{ t('updates.count', { n: updates.count }) }}
-      </BfChip>
+      </AuChip>
       <span class="spacer" />
       <AuButton
         variant="secondary"

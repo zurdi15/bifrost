@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { AuButton, AuCard } from 'audhumla';
+import { WEB_TONE } from '@/tokens';
+import { AuButton, AuCard, AuChip } from 'audhumla';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Copy } from '@lucide/vue';
 
 import { api } from '@/api/client';
 import type { CreatedToken, DeviceInfo, MachineTokenInfo, SessionInfo } from '@/api/types';
-import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import ConnectPhone from '@/components/ConnectPhone.vue';
 import { useControlStore } from '@/stores/control';
@@ -175,9 +175,9 @@ const tone = (kind: string) =>
         <li v-for="device in phones" :key="device.id" class="row">
           <span class="name">{{ device.name }}</span>
           <span class="prefix bf-metric">#{{ device.id }}</span>
-          <BfChip :tone="pushTone(device.push_state)" :title="device.push_host ?? undefined">
+          <AuChip size="sm" :tone="WEB_TONE[pushTone(device.push_state)]" :title="device.push_host ?? undefined">
             {{ t(`access.push.${device.push_state}`) }}
-          </BfChip>
+          </AuChip>
           <span v-if="device.owner" class="meta">{{ device.owner }}</span>
           <span v-if="device.model || device.app_version" class="meta bf-metric">
             {{
@@ -200,9 +200,9 @@ const tone = (kind: string) =>
       <ul v-else class="rows">
         <li v-for="token in active" :key="token.id" class="row">
           <span class="name">{{ token.name }}</span>
-          <BfChip :tone="tone(token.kind)">{{ t(`access.kind.${token.kind}`) }}</BfChip>
+          <AuChip size="sm" :tone="WEB_TONE[tone(token.kind)]">{{ t(`access.kind.${token.kind}`) }}</AuChip>
           <span class="prefix bf-metric">{{ token.prefix }}…</span>
-          <BfChip v-for="scope in token.scopes" :key="scope" mono>{{ scope }}</BfChip>
+          <AuChip size="sm" class="bf-metric" v-for="scope in token.scopes" :key="scope">{{ scope }}</AuChip>
           <span v-if="token.owner_name" class="meta">{{ token.owner_name }}</span>
           <span class="spacer" />
           <span class="meta bf-metric" :title="token.last_used_ip ?? undefined">
@@ -232,7 +232,7 @@ const tone = (kind: string) =>
         <ul class="rows">
           <li v-for="session in sessions" :key="session.id" class="row">
             <span class="name">{{ browserOf(session.user_agent) }}</span>
-            <BfChip v-if="session.current" tone="up">{{ t('access.thisBrowser') }}</BfChip>
+            <AuChip size="sm" v-if="session.current" tone="success">{{ t('access.thisBrowser') }}</AuChip>
             <span class="meta bf-metric">{{ session.ip ?? '' }}</span>
             <span class="spacer" />
             <span class="meta bf-metric">{{

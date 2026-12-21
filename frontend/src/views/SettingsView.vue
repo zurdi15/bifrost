@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { AuButton, AuCard } from 'audhumla';
+import { WEB_TONE } from '@/tokens';
+import { AuButton, AuCard, AuChip } from 'audhumla';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -8,7 +9,6 @@ import type { AlertKind } from '@/api/types';
 import AccessSettings from '@/components/AccessSettings.vue';
 import ThresholdSettings from '@/components/ThresholdSettings.vue';
 import GitopsStatus from '@/components/GitopsStatus.vue';
-import BfChip from '@/lib/primitives/BfChip.vue';
 import { useControlStore } from '@/stores/control';
 import { useUiStore } from '@/stores/ui';
 
@@ -217,12 +217,12 @@ async function test(rule: AlertRule): Promise<void> {
     <div class="rules bf-stagger">
       <AuCard v-for="(rule, i) in rules" :key="rule.id" class="rule" :style="{ '--i': i }">
         <span class="name">{{ rule.name }}</span>
-        <BfChip tone="brand" mono>{{ rule.kind }}</BfChip>
-        <BfChip :tone="rule.min_severity === 'warning' ? 'warn' : 'neutral'">
+        <AuChip size="sm" class="bf-metric" tone="accent">{{ rule.kind }}</AuChip>
+        <AuChip size="sm" :tone="WEB_TONE[rule.min_severity === 'warning' ? 'warn' : 'neutral']">
           ≥ {{ rule.min_severity }}
-        </BfChip>
-        <BfChip mono>{{ rule.notifier === 'inbox' ? t('alerts.inboxOnly') : rule.notifier }}</BfChip>
-        <BfChip v-if="rule.match" mono>{{ matchText(rule.match) }}</BfChip>
+        </AuChip>
+        <AuChip size="sm" class="bf-metric">{{ rule.notifier === 'inbox' ? t('alerts.inboxOnly') : rule.notifier }}</AuChip>
+        <AuChip size="sm" class="bf-metric" v-if="rule.match">{{ matchText(rule.match) }}</AuChip>
         <span class="target bf-metric">{{ rule.target }}</span>
         <span class="spacer" />
         <AuButton variant="secondary" v-if="rule.notifier !== 'inbox'" size="sm" @click="test(rule)">{{ t('alerts.test') }}</AuButton>

@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { AuSkeleton } from 'audhumla';
+import { AuChip, AuSkeleton } from 'audhumla';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import EndpointForm from '@/components/EndpointForm.vue';
 import NodeCard from '@/components/NodeCard.vue';
 import SortableList from '@/components/SortableList.vue';
-import BfChip from '@/lib/primitives/BfChip.vue';
 import type { NodeInfo } from '@/api/types';
 import { useLayoutStore } from '@/stores/layout';
 import { useLiveStore } from '@/stores/live';
@@ -32,9 +31,9 @@ const orderedEndpoints = computed(() =>
     <header class="section-head">
       <h2 class="title">{{ t('nodes.title') }}</h2>
       <!-- The count says it all: anything short of total IS the down count. -->
-      <BfChip mono>
+      <AuChip size="sm" class="bf-metric">
         {{ t('nodes.up', { up: live.upCount, total: live.nodeList.length }) }}
-      </BfChip>
+      </AuChip>
     </header>
 
     <!-- First load only: skeletons with the real card silhouette. -->

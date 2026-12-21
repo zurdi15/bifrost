@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton, AuCard } from 'audhumla';
+import { AuButton, AuCard, AuChip } from 'audhumla';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
@@ -11,7 +11,6 @@ import {
 
 import { ApiError, api } from '@/api/client';
 import type { GitopsConfig } from '@/api/types';
-import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import { useControlStore } from '@/stores/control';
 import { useLiveStore } from '@/stores/live';
@@ -128,7 +127,7 @@ async function commitSecret(): Promise<void> {
           <h3 class="card-title">{{ t('drawer.config.configmap') }}</h3>
           <span v-if="config.configmap" class="file bf-metric">{{ config.configmap.file }}</span>
           <span class="spacer" />
-          <BfChip v-if="cmChanges > 0" tone="brand" mono>{{ t('drawer.config.changes', { n: cmChanges }) }}</BfChip>
+          <AuChip size="sm" class="bf-metric" v-if="cmChanges > 0" tone="accent">{{ t('drawer.config.changes', { n: cmChanges }) }}</AuChip>
         </header>
         <template v-if="showConfigmap">
           <div v-for="(row, i) in cmRows" :key="i" class="row">
@@ -174,10 +173,10 @@ async function commitSecret(): Promise<void> {
           <h3 class="card-title">{{ t('drawer.config.secrets') }}</h3>
           <span v-if="config.secret" class="file bf-metric">{{ config.secret.file }}</span>
           <span class="spacer" />
-          <BfChip tone="unknown" mono>
+          <AuChip size="sm" class="bf-metric" tone="neutral">
             <BfIcon :icon="Lock" :size="11" />
             {{ t('drawer.config.writeOnly') }}
-          </BfChip>
+          </AuChip>
         </header>
         <p class="hint">{{ t('drawer.config.secretsHint') }}</p>
         <div v-for="(row, i) in secretRows" :key="i" class="row">

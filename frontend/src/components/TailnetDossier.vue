@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import { AuChip } from 'audhumla';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { X } from '@lucide/vue';
 
 import { INTERNET_ID, type TailnetDevice, type TailnetEdge } from '@/api/tailnet';
 import StatusDot from '@/components/StatusDot.vue';
-import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import { formatDelta } from '@/utils/format';
 
@@ -93,12 +93,12 @@ function portLabel(port: string): string {
     </header>
 
     <div class="chips">
-      <BfChip v-for="tag in device.tags" :key="tag" mono>{{ tag }}</BfChip>
-      <BfChip v-if="device.exit_node" tone="brand">{{ t('tailnet.exitNode') }}</BfChip>
-      <BfChip v-if="device.external" tone="unknown">{{ t('tailnet.external') }}</BfChip>
-      <BfChip v-if="device.blocks_incoming" tone="unknown">{{ t('tailnet.shieldsUp') }}</BfChip>
-      <BfChip v-if="device.update_available" tone="warn">{{ t('tailnet.update') }}</BfChip>
-      <BfChip v-if="keyWarn" tone="warn">{{ keyText }}</BfChip>
+      <AuChip size="sm" class="bf-metric" v-for="tag in device.tags" :key="tag">{{ tag }}</AuChip>
+      <AuChip size="sm" v-if="device.exit_node" tone="accent">{{ t('tailnet.exitNode') }}</AuChip>
+      <AuChip size="sm" v-if="device.external" tone="neutral">{{ t('tailnet.external') }}</AuChip>
+      <AuChip size="sm" v-if="device.blocks_incoming" tone="neutral">{{ t('tailnet.shieldsUp') }}</AuChip>
+      <AuChip size="sm" v-if="device.update_available" tone="warning">{{ t('tailnet.update') }}</AuChip>
+      <AuChip size="sm" v-if="keyWarn" tone="warning">{{ keyText }}</AuChip>
     </div>
 
     <dl class="facts">
@@ -155,9 +155,9 @@ function portLabel(port: string): string {
           <span class="peer-name" :class="{ mono: !row.internet }">{{ row.name }}</span>
         </button>
         <span class="ports">
-          <BfChip v-for="port in row.ports.slice(0, 6)" :key="port" mono>
+          <AuChip v-for="port in row.ports.slice(0, 6)" :key="port" size="sm" class="port bf-metric">
             {{ portLabel(port) }}
-          </BfChip>
+          </AuChip>
           <span v-if="row.ports.length > 6" class="more bf-metric">
             +{{ row.ports.length - 6 }}
           </span>
@@ -181,9 +181,9 @@ function portLabel(port: string): string {
           <span class="peer-name mono">{{ row.name }}</span>
         </button>
         <span class="ports">
-          <BfChip v-for="port in row.ports.slice(0, 6)" :key="port" mono>
+          <AuChip v-for="port in row.ports.slice(0, 6)" :key="port" size="sm" class="port bf-metric">
             {{ portLabel(port) }}
-          </BfChip>
+          </AuChip>
           <span v-if="row.ports.length > 6" class="more bf-metric">
             +{{ row.ports.length - 6 }}
           </span>
@@ -378,7 +378,8 @@ function portLabel(port: string): string {
   margin-left: auto;
   flex-wrap: wrap;
 }
-.ports :deep(.bf-chip) {
+.port {
+  height: auto;
   font-size: 0.62rem;
   padding: 0.05rem 0.4rem;
 }

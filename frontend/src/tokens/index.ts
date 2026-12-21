@@ -108,6 +108,17 @@ export const tokens = { ...palette, ...motion, ...shape } as const;
 
 export type TokenName = keyof typeof tokens;
 
+/** The web's status vocabulary in Audhumla's tones: the app's WEB_TONE (mobile/src/lib/tones.ts). */
+export const WEB_TONE = {
+  up: 'success',
+  warn: 'warning',
+  degraded: 'warning',
+  down: 'danger',
+  unknown: 'neutral',
+  neutral: 'neutral',
+  brand: 'accent',
+} as const;
+
 /** Node/card status → Audhumla tone, as the app's STATUS_TONE (mobile/src/domain/cards.ts). */
 export const statusTone: Record<string, 'success' | 'warning' | 'danger' | 'neutral'> = {
   online: 'success',

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton, AuCard } from 'audhumla';
+import { AuButton, AuCard, AuChip } from 'audhumla';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -12,7 +12,6 @@ import {
 
 import { ApiError, api } from '@/api/client';
 import type { K8sClusterInfo, K8sWorkloadInfo, ScaffoldPreview } from '@/api/types';
-import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import { useControlStore } from '@/stores/control';
 import { useLiveStore } from '@/stores/live';
@@ -546,7 +545,7 @@ function lineCount(text: string): number {
           </div>
           <header class="file-head">
             <span class="file-path bf-metric">{{ activeFile }}</span>
-            <BfChip mono>{{ t('scaffold.lines', { n: lineCount(preview.files[activeFile] ?? '') }) }}</BfChip>
+            <AuChip size="sm" class="bf-metric">{{ t('scaffold.lines', { n: lineCount(preview.files[activeFile] ?? '') }) }}</AuChip>
           </header>
           <pre class="code bf-metric"><code>{{ preview.files[activeFile] }}</code></pre>
         </template>

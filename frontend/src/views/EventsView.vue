@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { WEB_TONE } from '@/tokens';
+import { AuChip } from 'audhumla';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { api } from '@/api/client';
-import BfChip from '@/lib/primitives/BfChip.vue';
 import { useLiveStore } from '@/stores/live';
 import { formatClock } from '@/utils/format';
 import {
@@ -93,7 +94,7 @@ const describe = (row: Row): string => describeRow(row, { t, te });
   <section class="events">
     <header class="section-head">
       <h2 class="title">{{ t('events.title') }}</h2>
-      <BfChip v-if="live.connection === 'live'" tone="up" mono>{{ t('events.live') }}</BfChip>
+      <AuChip size="sm" class="bf-metric" v-if="live.connection === 'live'" tone="success">{{ t('events.live') }}</AuChip>
       <span class="spacer" />
       <span class="filters">
         <button
@@ -117,9 +118,9 @@ const describe = (row: Row): string => describeRow(row, { t, te });
       <ul class="list">
         <li v-for="row in group.rows" :key="row.key" class="row" :class="[row.severity, row.family]">
           <span class="time bf-metric">{{ formatClock(row.ts) }}</span>
-          <BfChip :tone="row.severity === 'warning' ? 'warn' : 'neutral'" mono class="kind">
+          <AuChip size="sm" :tone="WEB_TONE[row.severity === 'warning' ? 'warn' : 'neutral']" class="kind bf-metric">
             {{ row.kind }}
-          </BfChip>
+          </AuChip>
           <span class="text">{{ describe(row) }}</span>
           <RouterLink v-if="rowLink(row)" :to="rowLink(row)!" class="link bf-metric">
             {{ targetName(actionTarget(row)!) }} ·

@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { AuButton } from 'audhumla';
+import { WEB_TONE } from '@/tokens';
+import { AuButton, AuChip } from 'audhumla';
 import { onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { CSRF_HEADERS } from '@/api/client';
-import BfChip from '@/lib/primitives/BfChip.vue';
 import { useControlStore } from '@/stores/control';
 
 // Settings → Thresholds (docs/notifications.md, F21): "this metric past
@@ -118,13 +118,13 @@ const forText = (s: number) => (s >= 60 ? `${Math.round(s / 60)} min` : `${s} s`
     <ul v-if="items.length" class="rows">
       <li v-for="item in items" :key="item.id" class="row" :class="{ off: !item.enabled }">
         <span class="name">{{ item.name }}</span>
-        <BfChip tone="brand">{{ t(`thresholds.metric.${key(item.metric)}`) }}</BfChip>
+        <AuChip size="sm" tone="accent">{{ t(`thresholds.metric.${key(item.metric)}`) }}</AuChip>
         <span class="rule bf-metric">
           {{ item.op }} {{ item.value }}{{ UNIT[item.metric] }} · {{ forText(item.for_s) }}
         </span>
-        <BfChip v-if="item.subject !== '*'" mono>{{ item.subject }}</BfChip>
-        <BfChip v-if="item.node !== '*'" mono>{{ item.node.slice(0, 8) }}</BfChip>
-        <BfChip :tone="item.severity === 'fail' ? 'down' : 'warn'">{{ item.severity }}</BfChip>
+        <AuChip size="sm" class="bf-metric" v-if="item.subject !== '*'">{{ item.subject }}</AuChip>
+        <AuChip size="sm" class="bf-metric" v-if="item.node !== '*'">{{ item.node.slice(0, 8) }}</AuChip>
+        <AuChip size="sm" :tone="WEB_TONE[item.severity === 'fail' ? 'down' : 'warn']">{{ item.severity }}</AuChip>
         <span class="spacer" />
         <AuButton variant="secondary" size="sm" @click="toggle(item)">
           {{ item.enabled ? t('alerts.disable') : t('alerts.enable') }}
