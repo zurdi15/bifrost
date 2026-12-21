@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { AuButton } from 'audhumla';
-import { computed, onMounted, onScopeDispose, ref, watch } from 'vue';
+import { computed, onMounted, onScopeDispose, ref, watch, type Component } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import {
-  mdiAlertOutline,
-  mdiArchiveArrowDownOutline,
-  mdiCheckCircleOutline,
-  mdiCloseCircleOutline,
-  mdiHelpCircleOutline,
-  mdiInformationOutline,
-} from '@mdi/js';
+  Archive,
+  CircleCheck,
+  CircleHelp,
+  CircleX,
+  Info,
+  TriangleAlert,
+} from '@lucide/vue';
 
 import { api } from '@/api/client';
 import type { HubAction, NotificationDelivery, NotificationItem } from '@/api/types';
@@ -30,12 +30,12 @@ const inbox = useNotificationsStore();
 const live = useLiveStore();
 const control = useControlStore();
 
-const GLYPH: Record<string, { icon: string; tone: string }> = {
-  ok: { icon: mdiCheckCircleOutline, tone: 'up' },
-  fail: { icon: mdiCloseCircleOutline, tone: 'down' },
-  warn: { icon: mdiAlertOutline, tone: 'warn' },
-  ask: { icon: mdiHelpCircleOutline, tone: 'brand' },
-  info: { icon: mdiInformationOutline, tone: 'muted' },
+const GLYPH: Record<string, { icon: Component; tone: string }> = {
+  ok: { icon: CircleCheck, tone: 'up' },
+  fail: { icon: CircleX, tone: 'down' },
+  warn: { icon: TriangleAlert, tone: 'warn' },
+  ask: { icon: CircleHelp, tone: 'brand' },
+  info: { icon: Info, tone: 'muted' },
 };
 const glyph = (status: string) => GLYPH[status] ?? GLYPH.info;
 
@@ -216,7 +216,7 @@ const deliveryTone = (status: string): 'up' | 'warn' | 'down' | 'neutral' =>
               :class="`tone-${glyph(item.status).tone}`"
               :aria-label="t(`inbox.status.${item.status}`)"
             >
-              <BfIcon :path="glyph(item.status).icon" :size="17" />
+              <BfIcon :icon="glyph(item.status).icon" :size="17" />
             </span>
             <span class="main">
               <span class="row-title">{{ item.title }}</span>
@@ -286,7 +286,7 @@ const deliveryTone = (status: string): 'up' | 'warn' | 'down' | 'neutral' =>
               </span>
               <span class="spacer" />
               <AuButton variant="secondary" size="sm" :aria-label="t('inbox.archive')" @click="inbox.archive(item.id)">
-                <BfIcon :path="mdiArchiveArrowDownOutline" :size="14" />
+                <BfIcon :icon="Archive" :size="14" />
                 {{ t('inbox.archive') }}
               </AuButton>
             </div>

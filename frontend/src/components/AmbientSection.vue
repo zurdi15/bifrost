@@ -2,7 +2,13 @@
 import { AuButton } from 'audhumla';
 import { computed, onMounted, ref, shallowRef, type Component } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { mdiClose, mdiChevronLeft, mdiChevronRight, mdiCog, mdiResize } from '@mdi/js';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Scaling,
+  Settings,
+  X,
+} from '@lucide/vue';
 
 import { CSRF_HEADERS } from '@/api/client';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
@@ -144,10 +150,10 @@ async function saveConfig(widget: WidgetRow, config: Record<string, unknown>): P
       >
         <div v-if="ui.editing" class="controls">
           <button class="ctl" type="button" @click="move(widget.id, -1)" :aria-label="t('widgets.left')">
-            <BfIcon :path="mdiChevronLeft" :size="14" />
+            <BfIcon :icon="ChevronLeft" :size="14" />
           </button>
           <button class="ctl" type="button" @click="cycleSize(entry, widget.type)" aria-label="size">
-            <BfIcon :path="mdiResize" :size="13" />
+            <BfIcon :icon="Scaling" :size="13" />
           </button>
           <button
             v-if="configComponents.get(widget.type)"
@@ -156,13 +162,13 @@ async function saveConfig(widget: WidgetRow, config: Record<string, unknown>): P
             @click="configOpen = configOpen === widget.id ? null : widget.id"
             aria-label="config"
           >
-            <BfIcon :path="mdiCog" :size="13" />
+            <BfIcon :icon="Settings" :size="13" />
           </button>
           <button class="ctl" type="button" @click="move(widget.id, 1)" :aria-label="t('widgets.right')">
-            <BfIcon :path="mdiChevronRight" :size="14" />
+            <BfIcon :icon="ChevronRight" :size="14" />
           </button>
           <button class="ctl danger" type="button" @click="removeWidget(widget.id)" aria-label="remove">
-            <BfIcon :path="mdiClose" :size="13" />
+            <BfIcon :icon="X" :size="13" />
           </button>
         </div>
 

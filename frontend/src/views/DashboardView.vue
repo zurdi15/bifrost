@@ -3,12 +3,12 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import {
-  mdiChevronDown,
-  mdiEyeOffOutline,
-  mdiFilterVariant,
-  mdiFormatListGroup,
-  mdiPlus,
-} from '@mdi/js';
+  ChevronDown,
+  EyeOff,
+  Filter,
+  Layers,
+  Plus,
+} from '@lucide/vue';
 
 import BookmarksSection from '@/components/BookmarksSection.vue';
 import ContainerCard from '@/components/ContainerCard.vue';
@@ -213,10 +213,10 @@ const railHidden = computed(() => tab.value !== 'services');
             :aria-label="t('services.groupBy')"
             @click="togglePanel('group')"
           >
-            <BfIcon :path="mdiFormatListGroup" :size="14" />
+            <BfIcon :icon="Layers" :size="14" />
             <span class="action-label">{{ t('services.groupBy') }}</span>
             <span class="action-hint">{{ t(currentModeLabel) }}</span>
-            <BfIcon class="chev" :path="mdiChevronDown" :size="14" />
+            <BfIcon class="chev" :icon="ChevronDown" :size="14" />
           </button>
           <button
             class="action"
@@ -226,12 +226,12 @@ const railHidden = computed(() => tab.value !== 'services');
             :aria-label="t('services.filterBy')"
             @click="togglePanel('filter')"
           >
-            <BfIcon :path="mdiFilterVariant" :size="14" />
+            <BfIcon :icon="Filter" :size="14" />
             <span class="action-label">{{ t('services.filterBy') }}</span>
             <span v-if="activeFilters > 0" class="action-count bf-metric">
               {{ activeFilters }}
             </span>
-            <BfIcon class="chev" :path="mdiChevronDown" :size="14" />
+            <BfIcon class="chev" :icon="ChevronDown" :size="14" />
           </button>
         </template>
         <ExpandingSearch
@@ -246,7 +246,7 @@ const railHidden = computed(() => tab.value !== 'services');
           class="action new"
           :aria-label="t('services.new')"
         >
-          <BfIcon :path="mdiPlus" :size="14" />
+          <BfIcon :icon="Plus" :size="14" />
           <span class="action-label">{{ t('services.new') }}</span>
         </RouterLink>
 
@@ -283,7 +283,7 @@ const railHidden = computed(() => tab.value !== 'services');
             type="button"
             @click="dash.showHidden = !dash.showHidden"
           >
-            <BfIcon :path="mdiEyeOffOutline" :size="12" />
+            <BfIcon :icon="EyeOff" :size="12" />
             {{ t('service.showHidden', { count: live.hiddenContainers.length }) }}
           </button>
           <button

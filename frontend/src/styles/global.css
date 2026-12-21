@@ -5,13 +5,16 @@
    defaults: the web keeps its own below) and the bifrost theme the --bf-*
    tokens alias. */
 @import 'audhumla/tailwind.css';
+@import 'audhumla/fonts.css';
 @import 'audhumla/motion.css';
 @import 'audhumla/themes/bifrost.css';
 
-/* The web reads in Schibsted Grotesk, where the theme's body face is Inter:
-   Audhumla's components follow the page. */
-:root {
-  --au-font-body: var(--bf-font-sans);
+/* As in the app: Inter for reading, the theme's display face (Schibsted
+   Grotesk) for titles. */
+h1,
+h2,
+h3 {
+  font-family: var(--au-font-display);
 }
 
 /* Map bf tokens into Tailwind 4 utilities (bg-surface, text-ink-muted, …).

@@ -3,7 +3,12 @@ import { AuButton } from 'audhumla';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
-import { mdiArrowLeft, mdiClose, mdiPlus, mdiSourceCommit } from '@mdi/js';
+import {
+  ArrowLeft,
+  GitCommitHorizontal,
+  Plus,
+  X,
+} from '@lucide/vue';
 
 import { ApiError, api } from '@/api/client';
 import type { K8sClusterInfo, K8sWorkloadInfo, ScaffoldPreview } from '@/api/types';
@@ -244,7 +249,7 @@ function lineCount(text: string): number {
 <template>
   <section class="wizard">
     <RouterLink to="/" class="back">
-      <BfIcon :path="mdiArrowLeft" :size="15" />
+      <BfIcon :icon="ArrowLeft" :size="15" />
       {{ t('drawer.back') }}
     </RouterLink>
 
@@ -475,11 +480,11 @@ function lineCount(text: string): number {
             spellcheck="false"
           />
           <button type="button" class="x" :aria-label="t('scaffold.remove')" @click="form.volumes.splice(i, 1)">
-            <BfIcon :path="mdiClose" :size="13" />
+            <BfIcon :icon="X" :size="13" />
           </button>
         </div>
         <AuButton variant="secondary" size="sm" type="button" @click="addVolume">
-          <BfIcon :path="mdiPlus" :size="13" />
+          <BfIcon :icon="Plus" :size="13" />
           {{ t('scaffold.addVolume') }}
         </AuButton>
 
@@ -488,11 +493,11 @@ function lineCount(text: string): number {
           <input v-model="row.key" class="field bf-metric" :placeholder="t('scaffold.key')" spellcheck="false" />
           <input v-model="row.value" class="field bf-metric" :placeholder="t('scaffold.value')" spellcheck="false" />
           <button type="button" class="x" :aria-label="t('scaffold.remove')" @click="form.env.splice(i, 1)">
-            <BfIcon :path="mdiClose" :size="13" />
+            <BfIcon :icon="X" :size="13" />
           </button>
         </div>
         <AuButton variant="secondary" size="sm" type="button" @click="addRow(form.env)">
-          <BfIcon :path="mdiPlus" :size="13" />
+          <BfIcon :icon="Plus" :size="13" />
           {{ t('scaffold.addRow') }}
         </AuButton>
 
@@ -509,11 +514,11 @@ function lineCount(text: string): number {
               :placeholder="t('scaffold.value')"
             />
             <button type="button" class="x" :aria-label="t('scaffold.remove')" @click="form.secrets.splice(i, 1)">
-              <BfIcon :path="mdiClose" :size="13" />
+              <BfIcon :icon="X" :size="13" />
             </button>
           </div>
           <AuButton variant="secondary" size="sm" type="button" @click="addRow(form.secrets)">
-            <BfIcon :path="mdiPlus" :size="13" />
+            <BfIcon :icon="Plus" :size="13" />
             {{ t('scaffold.addRow') }}
           </AuButton>
         </template>
@@ -576,7 +581,7 @@ function lineCount(text: string): number {
             :disabled="previewState !== 'ok' || creating || errors.length > 0"
             @click="create"
           >
-            <BfIcon :path="mdiSourceCommit" :size="13" />
+            <BfIcon :icon="GitCommitHorizontal" :size="13" />
             {{ t('scaffold.create') }}
           </AuButton>
         </template>

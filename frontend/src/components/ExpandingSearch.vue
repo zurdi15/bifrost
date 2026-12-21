@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { mdiMagnify } from '@mdi/js';
+import { Search } from '@lucide/vue';
 
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 
@@ -57,7 +57,7 @@ function onBlur(): void {
       @mousedown.prevent
       @click="toggle"
     >
-      <BfIcon :path="mdiMagnify" :size="14" />
+      <BfIcon :icon="Search" :size="14" />
     </button>
   </span>
 </template>

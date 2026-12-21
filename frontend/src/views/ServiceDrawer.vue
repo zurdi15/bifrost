@@ -4,19 +4,18 @@ import { computed, onMounted, ref, watch, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import {
-  mdiArrowLeft,
-  mdiFileDocumentOutline,
-  mdiLockOutline,
-  mdiMinus,
-  mdiPencilOutline,
-  mdiPlus,
-  mdiOpenInNew,
-  mdiRefresh,
-  mdiSourceBranchSync,
-  mdiSourceCommit,
-  mdiSync,
-  mdiUndoVariant,
-} from '@mdi/js';
+  ArrowLeft,
+  ExternalLink,
+  FileText,
+  GitCommitHorizontal,
+  GitPullRequestArrow,
+  Lock,
+  Minus,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Undo2,
+} from '@lucide/vue';
 
 import { ApiError, api } from '@/api/client';
 import type {
@@ -647,7 +646,7 @@ const liveLines = computed(() =>
 <template>
   <section class="drawer">
     <RouterLink to="/" class="back">
-      <BfIcon :path="mdiArrowLeft" :size="15" />
+      <BfIcon :icon="ArrowLeft" :size="15" />
       {{ t('drawer.back') }}
     </RouterLink>
 
@@ -669,7 +668,7 @@ const liveLines = computed(() =>
               class="ext"
               :aria-label="card.meta.url"
             >
-              <BfIcon :path="mdiOpenInNew" :size="14" />
+              <BfIcon :icon="ExternalLink" :size="14" />
             </a>
           </h1>
           <p class="sub bf-metric">
@@ -730,7 +729,7 @@ const liveLines = computed(() =>
             <h3 class="card-title">{{ t('drawer.inspect.title') }}</h3>
             <p v-if="inspectState === 'off'" class="muted">{{ t('control.offHint') }}</p>
             <p v-else-if="inspectState === 'locked'" class="muted locked">
-              <BfIcon :path="mdiLockOutline" :size="14" />
+              <BfIcon :icon="Lock" :size="14" />
               {{ t('control.locked') }}
               <AuButton size="sm" variant="primary" type="button" @click="loadInspect(true)">
                 {{ t('drawer.inspect.load') }}
@@ -768,7 +767,7 @@ const liveLines = computed(() =>
                     :class="{ masked: e.masked }"
                     :data-bf-tip="e.masked ? t('drawer.inspect.masked') : undefined"
                   >
-                    <BfIcon v-if="e.masked" :path="mdiLockOutline" :size="11" />
+                    <BfIcon v-if="e.masked" :icon="Lock" :size="11" />
                     {{ e.value }}
                   </span>
                 </li>
@@ -869,7 +868,7 @@ const liveLines = computed(() =>
                     <span class="img-ref bf-metric">{{ img.image }}</span>
                   </div>
                   <button type="button" class="img-file bf-metric" @click="goConfig(img.file)">
-                    <BfIcon :path="mdiFileDocumentOutline" :size="12" />
+                    <BfIcon :icon="FileText" :size="12" />
                     {{ img.file }}:{{ img.line }}
                   </button>
                   <div class="img-form">
@@ -890,7 +889,7 @@ const liveLines = computed(() =>
                       variant="primary"
                       :disabled="versionBusy || !canAct || draftFor(img.file, img.line, img.image).trim() === imageTag(img.image)"
                     >
-                      <BfIcon :path="mdiSourceCommit" :size="13" />
+                      <BfIcon :icon="GitCommitHorizontal" :size="13" />
                       {{ t('drawer.version.update') }}
                     </AuButton>
                   </div>
@@ -925,7 +924,7 @@ const liveLines = computed(() =>
                   :aria-label="t('drawer.replicas.less')"
                   @click="bumpReplicas(-1)"
                 >
-                  <BfIcon :path="mdiMinus" :size="14" />
+                  <BfIcon :icon="Minus" :size="14" />
                 </button>
                 <span class="step-value bf-metric" :class="{ changed: replicasChanged }">{{ replicasValue }}</span>
                 <button
@@ -935,7 +934,7 @@ const liveLines = computed(() =>
                   :aria-label="t('drawer.replicas.more')"
                   @click="bumpReplicas(1)"
                 >
-                  <BfIcon :path="mdiPlus" :size="14" />
+                  <BfIcon :icon="Plus" :size="14" />
                 </button>
                 <span class="step-hint">
                   <template v-if="currentReplicas !== null">
@@ -946,7 +945,7 @@ const liveLines = computed(() =>
                 <span class="spacer" />
                 <template v-if="replicasChanged && !scaleConfirm">
                   <AuButton size="sm" variant="primary" type="button" :disabled="versionBusy" @click="scaleConfirm = true">
-                    <BfIcon :path="mdiSourceCommit" :size="13" />
+                    <BfIcon :icon="GitCommitHorizontal" :size="13" />
                     {{ t('drawer.replicas.apply') }}
                   </AuButton>
                 </template>
@@ -975,7 +974,7 @@ const liveLines = computed(() =>
               </dl>
               <div class="argo-actions">
                 <AuButton variant="secondary" size="sm" type="button" :disabled="versionBusy || !canAct" @click="argoAction('argo.refresh')">
-                  <BfIcon :path="mdiSync" :size="13" />
+                  <BfIcon :icon="RefreshCw" :size="13" />
                   {{ t('drawer.argo.refresh') }}
                 </AuButton>
                 <AuButton variant="secondary" size="sm" type="button" :disabled="versionBusy || !canAct" @click="argoAction('argo.refresh', true)">
@@ -983,7 +982,7 @@ const liveLines = computed(() =>
                 </AuButton>
                 <template v-if="!argoSyncConfirm">
                   <AuButton size="sm" variant="primary" type="button" :disabled="versionBusy || !canAct" @click="argoSyncConfirm = true">
-                    <BfIcon :path="mdiSourceBranchSync" :size="13" />
+                    <BfIcon :icon="GitPullRequestArrow" :size="13" />
                     {{ t('drawer.argo.syncNow') }}
                   </AuButton>
                 </template>
@@ -1019,7 +1018,7 @@ const liveLines = computed(() =>
                     <AuButton variant="secondary" size="sm" type="button" @click="reverting = null">{{ t('actions.no') }}</AuButton>
                   </span>
                   <AuButton variant="secondary" v-else size="sm" type="button" :disabled="versionBusy" @click="revert(c)">
-                    <BfIcon :path="mdiUndoVariant" :size="13" />
+                    <BfIcon :icon="Undo2" :size="13" />
                     {{ t('drawer.version.revert') }}
                   </AuButton>
                 </template>
@@ -1092,7 +1091,7 @@ const liveLines = computed(() =>
             </header>
             <p v-if="liveState === 'off'" class="muted pad">{{ t('control.off') }}</p>
             <p v-else-if="liveState === 'locked'" class="muted locked pad">
-              <BfIcon :path="mdiLockOutline" :size="14" />
+              <BfIcon :icon="Lock" :size="14" />
               {{ t('control.locked') }}
             </p>
             <p v-else-if="liveState === 'loading'" class="muted pad">{{ t('drawer.inspect.loading') }}</p>
@@ -1122,7 +1121,7 @@ const liveLines = computed(() =>
                   :class="{ active: configFile === f.path }"
                   @click="openFile(f.path, true)"
                 >
-                  <BfIcon :path="mdiFileDocumentOutline" :size="13" />
+                  <BfIcon :icon="FileText" :size="13" />
                   <span class="file-name bf-metric">{{ f.path.slice((card.git?.path.length ?? -1) + 1) }}</span>
                   <span class="file-size bf-metric">{{ formatBytes(f.size, 0) }}</span>
                 </button>
@@ -1150,13 +1149,13 @@ const liveLines = computed(() =>
                   type="button"
                   @click="startEdit"
                 >
-                  <BfIcon :path="mdiPencilOutline" :size="13" />
+                  <BfIcon :icon="Pencil" :size="13" />
                   {{ t('drawer.config.edit') }}
                 </AuButton>
               </template>
             </header>
             <p v-if="configState === 'locked'" class="muted locked pad">
-              <BfIcon :path="mdiLockOutline" :size="14" />
+              <BfIcon :icon="Lock" :size="14" />
               {{ t('control.locked') }}
               <AuButton size="sm" variant="primary" type="button" @click="configFile && openFile(configFile, true)">
                 {{ t('drawer.inspect.load') }}
@@ -1200,7 +1199,7 @@ const liveLines = computed(() =>
               <p v-if="stale" class="stale">
                 {{ t('drawer.config.stale') }}
                 <AuButton variant="secondary" size="sm" type="button" @click="reloadFile">
-                  <BfIcon :path="mdiRefresh" :size="13" />
+                  <BfIcon :icon="RefreshCw" :size="13" />
                   {{ t('drawer.config.reload') }}
                 </AuButton>
               </p>
@@ -1212,7 +1211,7 @@ const liveLines = computed(() =>
                   :aria-label="t('drawer.config.message')"
                 />
                 <AuButton type="submit" size="sm" variant="primary" :disabled="!dirty || editBusy || stale">
-                  <BfIcon :path="mdiSourceCommit" :size="13" />
+                  <BfIcon :icon="GitCommitHorizontal" :size="13" />
                   {{ t('drawer.config.commitFile') }}
                 </AuButton>
                 <span class="follow-up">{{ t('drawer.config.followUp') }}</span>

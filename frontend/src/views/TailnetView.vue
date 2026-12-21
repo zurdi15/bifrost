@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
-import { mdiRefresh } from '@mdi/js';
+import { RefreshCw } from '@lucide/vue';
 
 import {
   fetchTailnet,
@@ -318,7 +318,7 @@ watch([loaded, () => state.value?.configured], () => void nextTick(measure), {
           :aria-label="t('tailnet.resync')"
           @click="resync"
         >
-          <BfIcon :path="mdiRefresh" :size="14" :class="{ spin: refreshing }" />
+          <BfIcon :icon="RefreshCw" :size="14" :class="{ spin: refreshing }" />
           {{ t('tailnet.resync') }}
         </button>
       </div>

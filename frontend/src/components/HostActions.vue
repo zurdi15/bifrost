@@ -65,7 +65,7 @@ async function fire(): Promise<void> {
         :disabled="busy || node.status !== 'online'"
         @click="arm(action)"
       >
-        <BfIcon :path="ACTION_ICON[action.icon]" :size="13" />
+        <BfIcon :icon="ACTION_ICON[action.icon]" :size="13" />
         {{ t(action.labelKey) }}
       </AuButton>
     </div>
@@ -88,7 +88,7 @@ async function fire(): Promise<void> {
         :tone="pending.danger ? 'danger' : 'default'"
         :disabled="!matches || busy"
       >
-        <BfIcon :path="ACTION_ICON[pending.icon]" :size="13" />
+        <BfIcon :icon="ACTION_ICON[pending.icon]" :size="13" />
         {{ t(pending.labelKey) }}
       </AuButton>
       <AuButton variant="secondary" size="sm" type="button" @click="disarm">{{ t('actions.no') }}</AuButton>

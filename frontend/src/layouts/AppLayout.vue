@@ -1,20 +1,20 @@
 <script setup lang="ts">
-import { computed, onMounted, onScopeDispose, ref } from 'vue';
+import { computed, onMounted, onScopeDispose, ref, type Component } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import {
-  mdiBellOutline,
-  mdiCalendarClock,
-  mdiHarddisk,
-  mdiInboxOutline,
-  mdiPackageVariantClosed,
-  mdiPencilOutline,
-  mdiRadar,
-  mdiRouterNetwork,
-  mdiServer,
-  mdiTimelineClockOutline,
-  mdiViewDashboardOutline,
-} from '@mdi/js';
+  Activity,
+  Bell,
+  CircleArrowUp,
+  Clock,
+  HardDrive,
+  LayoutGrid,
+  Network,
+  Pencil,
+  Route,
+  Server,
+  Settings,
+} from '@lucide/vue';
 
 import ActionTray from '@/components/ActionTray.vue';
 import ConnectionPill from '@/components/ConnectionPill.vue';
@@ -56,7 +56,7 @@ onMounted(() => {
 interface NavItem {
   to: string;
   key: string;
-  icon: string;
+  icon: Component;
   exact?: boolean;
   badge?: 'inbox' | 'updates';
   /** Where it sits: 'bar' = always visible, 'more' = behind ⋯. Per nav,
@@ -68,16 +68,16 @@ interface NavItem {
 // Ordered as each nav shows it. Daily sections stay in sight; the rest
 // (often visited from a link anyway) live in the ⋯ menu.
 const NAV: NavItem[] = [
-  { to: '/', key: 'nav.dashboard', icon: mdiViewDashboardOutline, exact: true, desk: 'bar', dock: 'bar' },
-  { to: '/nodes', key: 'nav.nodes', icon: mdiServer, desk: 'bar', dock: 'bar' },
-  { to: '/storage', key: 'nav.storage', icon: mdiHarddisk, desk: 'bar', dock: 'more' },
-  { to: '/jobs', key: 'nav.jobs', icon: mdiCalendarClock, desk: 'bar', dock: 'more' },
-  { to: '/network', key: 'nav.tailnet', icon: mdiRadar, desk: 'bar', dock: 'more' },
-  { to: '/inbox', key: 'nav.inbox', icon: mdiInboxOutline, badge: 'inbox', desk: 'bar', dock: 'bar' },
-  { to: '/updates', key: 'nav.updates', icon: mdiPackageVariantClosed, badge: 'updates', desk: 'bar', dock: 'bar' },
-  { to: '/gateway', key: 'nav.gateway', icon: mdiRouterNetwork, desk: 'more', dock: 'more' },
-  { to: '/events', key: 'nav.events', icon: mdiTimelineClockOutline, desk: 'more', dock: 'more' },
-  { to: '/settings', key: 'nav.settings', icon: mdiBellOutline, desk: 'more', dock: 'more' },
+  { to: '/', key: 'nav.dashboard', icon: LayoutGrid, exact: true, desk: 'bar', dock: 'bar' },
+  { to: '/nodes', key: 'nav.nodes', icon: Server, desk: 'bar', dock: 'bar' },
+  { to: '/storage', key: 'nav.storage', icon: HardDrive, desk: 'bar', dock: 'more' },
+  { to: '/jobs', key: 'nav.jobs', icon: Clock, desk: 'bar', dock: 'more' },
+  { to: '/network', key: 'nav.tailnet', icon: Network, desk: 'bar', dock: 'more' },
+  { to: '/inbox', key: 'nav.inbox', icon: Bell, badge: 'inbox', desk: 'bar', dock: 'bar' },
+  { to: '/updates', key: 'nav.updates', icon: CircleArrowUp, badge: 'updates', desk: 'bar', dock: 'bar' },
+  { to: '/gateway', key: 'nav.gateway', icon: Route, desk: 'more', dock: 'more' },
+  { to: '/events', key: 'nav.events', icon: Activity, desk: 'more', dock: 'more' },
+  { to: '/settings', key: 'nav.settings', icon: Settings, desk: 'more', dock: 'more' },
 ];
 
 // Numbers on nav items: unread notifications, services with an update waiting.
@@ -140,7 +140,7 @@ const hubDown = computed(() => live.connection !== 'live');
           :data-bf-tip="t(item.key)"
           :aria-label="t(item.key)"
         >
-          <BfIcon :path="item.icon" :size="19" />
+          <BfIcon :icon="item.icon" :size="19" />
           <span v-if="badgeFor(item) > 0" class="badge bf-metric bf-pop-in">{{ badgeFor(item) }}</span>
         </RouterLink>
         <NavMore :items="desk.more" :active="desk.moreActive" placement="down" :size="19" class="nav-more" />
@@ -163,7 +163,7 @@ const hubDown = computed(() => live.connection !== 'live');
           :aria-label="t('nav.edit')"
           @click="ui.editing = !ui.editing"
         >
-          <BfIcon :path="mdiPencilOutline" :size="14" />
+          <BfIcon :icon="Pencil" :size="14" />
         </button>
         <IdentityMenu />
         <ConnectionPill />
@@ -198,7 +198,7 @@ const hubDown = computed(() => live.connection !== 'live');
         :aria-label="t(item.key)"
         :title="t(item.key)"
       >
-        <BfIcon :path="item.icon" :size="21" />
+        <BfIcon :icon="item.icon" :size="21" />
         <span v-if="badgeFor(item) > 0" class="badge bf-metric">{{ badgeFor(item) }}</span>
       </RouterLink>
       <NavMore :items="dock.more" :active="dock.moreActive" placement="up" :size="21" class="dock-more" />

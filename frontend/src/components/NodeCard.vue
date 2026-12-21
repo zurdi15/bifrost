@@ -2,7 +2,7 @@
 import { AuButton } from 'audhumla';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { mdiOpenInNew, mdiTrashCanOutline } from '@mdi/js';
+import { ExternalLink, Trash2 } from '@lucide/vue';
 
 import { api } from '@/api/client';
 import type { NodeInfo } from '@/api/types';
@@ -128,7 +128,7 @@ watch(
         :aria-label="node.ui_url"
         @click.stop.prevent="openUi"
       >
-        <BfIcon :path="mdiOpenInNew" :size="12" />
+        <BfIcon :icon="ExternalLink" :size="12" />
       </button>
       <button
         v-if="node.url"
@@ -138,7 +138,7 @@ watch(
         :aria-label="t('nodes.openUrl')"
         @click="openUrl"
       >
-        <BfIcon :path="mdiOpenInNew" :size="13" />
+        <BfIcon :icon="ExternalLink" :size="13" />
       </button>
       <template v-if="node.status === 'pending'">
         <BfChip tone="warn" mono>{{ t('status.pending') }}</BfChip>
@@ -158,7 +158,7 @@ watch(
         :disabled="removing"
         @click="removeNode"
       >
-        <BfIcon :path="mdiTrashCanOutline" :size="13" />
+        <BfIcon :icon="Trash2" :size="13" />
         <span v-if="armed" class="remove-label">{{ t('nodes.removeConfirm') }}</span>
       </button>
     </header>

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, ref, useId, watch } from 'vue';
+import { computed, onScopeDispose, ref, useId, watch, type Component } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
-import { mdiDotsHorizontal } from '@mdi/js';
+import { Ellipsis } from '@lucide/vue';
 
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 
@@ -12,7 +12,7 @@ import BfIcon from '@/lib/primitives/BfIcon.vue';
 export interface NavEntry {
   to: string;
   key: string;
-  icon: string;
+  icon: Component;
   badge: number;
 }
 
@@ -79,7 +79,7 @@ onScopeDispose(() => close());
       :data-bf-tip="placement === 'down' && !open ? t('nav.more') : undefined"
       @click="open = !open"
     >
-      <BfIcon :path="mdiDotsHorizontal" :size="size" />
+      <BfIcon :icon="Ellipsis" :size="size" />
       <span v-if="badge > 0" class="badge bf-metric">{{ badge }}</span>
     </button>
     <ul v-if="open" :id="menuId" class="menu">
@@ -90,7 +90,7 @@ onScopeDispose(() => close());
           :class="{ current: isCurrent(item) }"
           :aria-current="isCurrent(item) ? 'page' : undefined"
         >
-          <BfIcon :path="item.icon" :size="18" />
+          <BfIcon :icon="item.icon" :size="18" />
           <span class="label">{{ t(item.key) }}</span>
           <span v-if="item.badge > 0" class="count bf-metric">{{ item.badge }}</span>
         </RouterLink>

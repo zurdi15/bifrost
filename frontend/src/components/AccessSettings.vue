@@ -2,7 +2,7 @@
 import { AuButton } from 'audhumla';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { mdiContentCopy } from '@mdi/js';
+import { Copy } from '@lucide/vue';
 
 import { api } from '@/api/client';
 import type { CreatedToken, DeviceInfo, MachineTokenInfo, SessionInfo } from '@/api/types';
@@ -161,7 +161,7 @@ const tone = (kind: string) =>
         <div class="secret-row">
           <code class="secret bf-metric">{{ created.token }}</code>
           <AuButton variant="secondary" size="sm" :aria-label="t('access.copy')" @click="copy">
-            <BfIcon :path="mdiContentCopy" :size="14" />
+            <BfIcon :icon="Copy" :size="14" />
             {{ copied ? t('access.copied') : t('access.copy') }}
           </AuButton>
           <AuButton variant="secondary" size="sm" @click="created = null">{{ t('access.done') }}</AuButton>

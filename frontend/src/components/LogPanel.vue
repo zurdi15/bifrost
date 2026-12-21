@@ -2,7 +2,7 @@
 import { AuButton } from 'audhumla';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { mdiBroom, mdiRefresh } from '@mdi/js';
+import { Eraser, RefreshCw } from '@lucide/vue';
 
 import type { InspectK8sPod } from '@/api/types';
 import { wsUrl } from '@/api/ws';
@@ -213,7 +213,7 @@ onBeforeUnmount(disconnect);
       <span v-if="lineCount > 0" class="count bf-metric">{{ t('logs.lines', { n: lineCount }) }}</span>
       <BfChip v-if="statusText" :tone="tone" mono>{{ statusText }}</BfChip>
       <AuButton variant="secondary" size="sm" type="button" :aria-label="t('logs.clear')" @click="clear">
-        <BfIcon :path="mdiBroom" :size="13" />
+        <BfIcon :icon="Eraser" :size="13" />
       </AuButton>
       <AuButton
         variant="secondary"
@@ -223,7 +223,7 @@ onBeforeUnmount(disconnect);
         :aria-label="t('logs.reconnect')"
         @click="connect"
       >
-        <BfIcon :path="mdiRefresh" :size="13" />
+        <BfIcon :icon="RefreshCw" :size="13" />
       </AuButton>
     </div>
 

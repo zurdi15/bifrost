@@ -2,7 +2,12 @@
 import { AuButton } from 'audhumla';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { mdiClose, mdiLockOutline, mdiPlus, mdiSourceCommit } from '@mdi/js';
+import {
+  GitCommitHorizontal,
+  Lock,
+  Plus,
+  X,
+} from '@lucide/vue';
 
 import { ApiError, api } from '@/api/client';
 import type { GitopsConfig } from '@/api/types';
@@ -131,12 +136,12 @@ async function commitSecret(): Promise<void> {
             <input v-model="row.key" class="field bf-metric" :placeholder="t('scaffold.key')" spellcheck="false" />
             <input v-model="row.value" class="field bf-metric" :placeholder="t('scaffold.value')" spellcheck="false" />
             <button type="button" class="x" :aria-label="t('scaffold.remove')" @click="cmRows.splice(i, 1)">
-              <BfIcon :path="mdiClose" :size="13" />
+              <BfIcon :icon="X" :size="13" />
             </button>
           </div>
           <div class="actions">
             <AuButton variant="secondary" size="sm" type="button" @click="cmRows.push({ key: '', value: '' })">
-              <BfIcon :path="mdiPlus" :size="13" />
+              <BfIcon :icon="Plus" :size="13" />
               {{ t('drawer.config.addKey') }}
             </AuButton>
             <span class="spacer" />
@@ -151,7 +156,7 @@ async function commitSecret(): Promise<void> {
               :disabled="cmChanges === 0 || busy || !control.enabled"
               @click="commitConfig"
             >
-              <BfIcon :path="mdiSourceCommit" :size="13" />
+              <BfIcon :icon="GitCommitHorizontal" :size="13" />
               {{ t('drawer.config.commit') }}
             </AuButton>
           </div>
@@ -159,7 +164,7 @@ async function commitSecret(): Promise<void> {
         <div v-else class="empty-row">
           <span class="muted">{{ t('drawer.config.noConfigmap') }}</span>
           <AuButton variant="secondary" size="sm" type="button" :disabled="!control.enabled" @click="cmCreating = true; cmRows.push({ key: '', value: '' })">
-            <BfIcon :path="mdiPlus" :size="13" />
+            <BfIcon :icon="Plus" :size="13" />
             {{ t('drawer.config.createConfigmap') }}
           </AuButton>
         </div>
@@ -171,7 +176,7 @@ async function commitSecret(): Promise<void> {
           <span v-if="config.secret" class="file bf-metric">{{ config.secret.file }}</span>
           <span class="spacer" />
           <BfChip tone="unknown" mono>
-            <BfIcon :path="mdiLockOutline" :size="11" />
+            <BfIcon :icon="Lock" :size="11" />
             {{ t('drawer.config.writeOnly') }}
           </BfChip>
         </header>
@@ -193,12 +198,12 @@ async function commitSecret(): Promise<void> {
             :placeholder="t('drawer.config.secretValue')"
           />
           <button type="button" class="x" :aria-label="t('scaffold.remove')" @click="secretRows.splice(i, 1)">
-            <BfIcon :path="mdiClose" :size="13" />
+            <BfIcon :icon="X" :size="13" />
           </button>
         </div>
         <div class="actions">
           <AuButton variant="secondary" size="sm" type="button" @click="secretRows.push({ key: '', value: '' })">
-            <BfIcon :path="mdiPlus" :size="13" />
+            <BfIcon :icon="Plus" :size="13" />
             {{ t('drawer.config.addKey') }}
           </AuButton>
           <span class="spacer" />
@@ -209,7 +214,7 @@ async function commitSecret(): Promise<void> {
             :disabled="!secretComplete || busy || !control.enabled"
             @click="commitSecret"
           >
-            <BfIcon :path="mdiSourceCommit" :size="13" />
+            <BfIcon :icon="GitCommitHorizontal" :size="13" />
             {{ t('drawer.config.commitSecret') }}
           </AuButton>
         </div>

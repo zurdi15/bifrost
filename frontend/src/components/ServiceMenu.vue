@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
-import { mdiDotsHorizontal, mdiInformationOutline } from '@mdi/js';
+import { Ellipsis, Info } from '@lucide/vue';
 
 import type { ContainerInfo } from '@/api/types';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
@@ -104,7 +104,7 @@ onBeforeUnmount(() => {
       @click="toggle"
     >
       <span v-if="busy" class="spinner" aria-hidden="true" />
-      <BfIcon v-else :path="mdiDotsHorizontal" :size="14" />
+      <BfIcon v-else :icon="Ellipsis" :size="14" />
     </button>
 
     <div v-if="open" class="popover bf-pop-in" role="menu">
@@ -138,14 +138,14 @@ onBeforeUnmount(() => {
           :disabled="busy"
           @click="pick(action)"
         >
-          <BfIcon :path="ACTION_ICON[action.icon]" :size="14" />
+          <BfIcon :icon="ACTION_ICON[action.icon]" :size="14" />
           {{ label(action) }}
         </button>
       </template>
       <template v-if="!noDetails">
         <hr v-if="actions.length > 0" class="sep" />
         <button type="button" role="menuitem" class="item" @click="details">
-          <BfIcon :path="mdiInformationOutline" :size="14" />
+          <BfIcon :icon="Info" :size="14" />
           {{ t('actions.details') }}
         </button>
       </template>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { mdiClose } from '@mdi/js';
+import { X } from '@lucide/vue';
 
 import { INTERNET_ID, type TailnetDevice, type TailnetEdge } from '@/api/tailnet';
 import BfStatusDot from '@/lib/data/BfStatusDot.vue';
@@ -88,7 +88,7 @@ function portLabel(port: string): string {
         <p class="fqdn bf-metric">{{ device.fqdn }}</p>
       </div>
       <button class="close" type="button" :aria-label="t('tailnet.close')" @click="emit('close')">
-        <BfIcon :path="mdiClose" :size="15" />
+        <BfIcon :icon="X" :size="15" />
       </button>
     </header>
 

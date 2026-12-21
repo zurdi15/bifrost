@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { mdiChevronDown, mdiChevronUp, mdiClose } from '@mdi/js';
+import { ChevronDown, ChevronUp, X } from '@lucide/vue';
 
 import type { ActionInfo } from '@/api/types';
 import ActionLog from '@/components/ActionLog.vue';
@@ -92,7 +92,7 @@ async function rollback(a: ActionInfo): Promise<void> {
           :aria-label="t('actions.dismiss')"
           @click="control.dismissNotice(notice.id)"
         >
-          <BfIcon :path="mdiClose" :size="12" />
+          <BfIcon :icon="X" :size="12" />
         </button>
       </div>
     </div>
@@ -127,7 +127,7 @@ async function rollback(a: ActionInfo): Promise<void> {
           :aria-expanded="control.expanded === a.id"
           @click="toggleLog(a)"
         >
-          <BfIcon :path="control.expanded === a.id ? mdiChevronDown : mdiChevronUp" :size="14" />
+          <BfIcon :icon="control.expanded === a.id ? ChevronDown : ChevronUp" :size="14" />
         </button>
         <button
           v-if="!isLive(a)"
@@ -136,7 +136,7 @@ async function rollback(a: ActionInfo): Promise<void> {
           :aria-label="t('actions.dismiss')"
           @click="control.dismiss(a.id)"
         >
-          <BfIcon :path="mdiClose" :size="12" />
+          <BfIcon :icon="X" :size="12" />
         </button>
       </div>
       <p v-if="a.error" class="error bf-metric">{{ a.error }}</p>

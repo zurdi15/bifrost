@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 
 import { api } from '@/api/client';
-import { mdiArrowLeft, mdiOpenInNew, mdiPencil } from '@mdi/js';
+import { ArrowLeft, ExternalLink, Pencil } from '@lucide/vue';
 import HostActions from '@/components/HostActions.vue';
 import NodeCompose from '@/components/NodeCompose.vue';
 import NodeFilesystems from '@/components/NodeFilesystems.vue';
@@ -189,7 +189,7 @@ onMounted(async () => {
 <template>
   <section v-if="node">
     <RouterLink to="/nodes" class="back">
-      <BfIcon :path="mdiArrowLeft" :size="15" />
+      <BfIcon :icon="ArrowLeft" :size="15" />
       {{ t('detail.back') }}
     </RouterLink>
 
@@ -214,7 +214,7 @@ onMounted(async () => {
             class="node-url bf-metric"
           >
             {{ node.url }}
-            <BfIcon :path="mdiOpenInNew" :size="12" />
+            <BfIcon :icon="ExternalLink" :size="12" />
           </a>
           <button
             class="url-edit"
@@ -223,7 +223,7 @@ onMounted(async () => {
             :aria-label="t('detail.setUrl')"
             @click="openUrlEditor"
           >
-            <BfIcon :path="mdiPencil" :size="12" />
+            <BfIcon :icon="Pencil" :size="12" />
           </button>
         </template>
         <form v-else class="url-form" @submit.prevent="saveUrl" @keydown.esc="editingUrl = false">

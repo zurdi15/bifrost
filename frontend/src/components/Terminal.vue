@@ -2,7 +2,7 @@
 import { AuButton } from 'audhumla';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { mdiRefresh } from '@mdi/js';
+import { RefreshCw } from '@lucide/vue';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
@@ -290,7 +290,7 @@ onBeforeUnmount(() => {
         :variant="state === 'ended' || state === 'error' ? 'primary' : undefined"
         @click="connect"
       >
-        <BfIcon :path="mdiRefresh" :size="13" />
+        <BfIcon :icon="RefreshCw" :size="13" />
         {{ state === 'live' ? t('terminal.restart') : t('terminal.reconnect') }}
       </AuButton>
     </div>

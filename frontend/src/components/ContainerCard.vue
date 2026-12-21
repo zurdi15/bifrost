@@ -4,13 +4,13 @@ import { computed, reactive, ref, watch, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import {
-  mdiInformationOutline,
-  mdiOpenInNew,
-  mdiPackageUp,
-  mdiVectorDifference,
-  mdiPencil,
-  mdiServer,
-} from '@mdi/js';
+  CircleArrowUp,
+  ExternalLink,
+  FileDiff,
+  Info,
+  Pencil,
+  Server,
+} from '@lucide/vue';
 
 import { api } from '@/api/client';
 import type { ContainerInfo } from '@/api/types';
@@ -312,14 +312,14 @@ async function save(): Promise<void> {
             class="glyph update-glyph bf-tip-bl"
             :data-bf-tip="updateTip"
           >
-            <BfIcon :path="mdiPackageUp" :size="14" />
+            <BfIcon :icon="CircleArrowUp" :size="14" />
           </span>
           <span
             v-if="drifted"
             class="glyph drift-glyph bf-tip-bl"
             :data-bf-tip="t('service.driftedTip')"
           >
-            <BfIcon :path="mdiVectorDifference" :size="13" />
+            <BfIcon :icon="FileDiff" :size="13" />
           </span>
         </span>
         <!-- Every card customizes here — docker, machine and k8s (whose
@@ -332,7 +332,7 @@ async function save(): Promise<void> {
           :aria-label="t('service.edit')"
           @click="openEdit"
         >
-          <BfIcon :path="mdiPencil" :size="12" />
+          <BfIcon :icon="Pencil" :size="12" />
         </button>
         <!-- Control plane: a details link to the service drawer for every
              card that has a target, and the ⋯ action menu when this browser
@@ -345,7 +345,7 @@ async function save(): Promise<void> {
             :aria-label="t('actions.details')"
             @click="openDrawer"
           >
-            <BfIcon :path="mdiInformationOutline" :size="12" />
+            <BfIcon :icon="Info" :size="12" />
           </button>
           <ServiceMenu v-if="canAct" :card="container" />
         </span>
@@ -361,7 +361,7 @@ async function save(): Promise<void> {
             <template v-else>{{ container.meta.icon }}</template>
           </span>
           <span v-else-if="isMachine" class="icon node-glyph">
-            <BfIcon :path="mdiServer" :size="20" />
+            <BfIcon :icon="Server" :size="20" />
           </span>
           <span v-else-if="autoIcon && !autoIconBroken" class="icon">
             <img :src="autoIcon" alt="" loading="lazy" @error="autoIconBroken = true" />
@@ -372,7 +372,7 @@ async function save(): Promise<void> {
           <div class="id">
             <span class="name" :data-bf-tip="container.name">
               <span class="name-text">{{ displayName }}</span>
-              <BfIcon v-if="container.meta.url" :path="mdiOpenInNew" :size="12" class="ext" />
+              <BfIcon v-if="container.meta.url" :icon="ExternalLink" :size="12" class="ext" />
             </span>
             <p class="image bf-metric" :data-bf-tip="container.image ?? undefined">
               <span class="image-text">{{ shortImage }}</span>

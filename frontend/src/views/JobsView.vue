@@ -2,7 +2,7 @@
 import { AuButton } from 'audhumla';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { mdiPauseCircleOutline, mdiPlayCircleOutline } from '@mdi/js';
+import { CirclePause, CirclePlay } from '@lucide/vue';
 
 import SortableList from '@/components/SortableList.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
@@ -229,7 +229,7 @@ function formatDuration(seconds: number | null): string {
                   :aria-label="t('jobs.runNow')"
                   @click="runNow(cronjob)"
                 >
-                  <BfIcon :path="mdiPlayCircleOutline" :size="14" />
+                  <BfIcon :icon="CirclePlay" :size="14" />
                 </AuButton>
                 <AuButton
                   variant="secondary"
@@ -241,7 +241,7 @@ function formatDuration(seconds: number | null): string {
                   :aria-label="cronjob.suspended ? t('jobs.resume') : t('jobs.suspend')"
                   @click="toggleSuspend(cronjob)"
                 >
-                  <BfIcon :path="cronjob.suspended ? mdiPlayCircleOutline : mdiPauseCircleOutline" :size="14" />
+                  <BfIcon :icon="cronjob.suspended ? CirclePlay : CirclePause" :size="14" />
                   {{ cronjob.suspended ? t('jobs.resume') : t('jobs.suspend') }}
                 </AuButton>
               </template>

@@ -2,7 +2,12 @@
 import { AuButton } from 'audhumla';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { mdiLockOutline, mdiPackageUp, mdiRefresh, mdiSourceCommit } from '@mdi/js';
+import {
+  CircleArrowUp,
+  GitCommitHorizontal,
+  Lock,
+  RefreshCw,
+} from '@lucide/vue';
 
 import type { UpdateKind, UpdateRow, UpdateTrack } from '@/api/types';
 import PolicySelect from '@/components/PolicySelect.vue';
@@ -169,7 +174,7 @@ function kindTone(kind: UpdateKind): 'warn' | 'degraded' | 'brand' | 'neutral' {
         :data-bf-tip="control.enabled ? undefined : t('control.off')"
         @click="updates.sweep()"
       >
-        <BfIcon :path="mdiRefresh" :size="14" :class="{ spin: updates.sweeping }" />
+        <BfIcon :icon="RefreshCw" :size="14" :class="{ spin: updates.sweeping }" />
         {{ updates.sweeping ? t('updates.checking') : t('updates.checkNow') }}
       </AuButton>
       <AuButton
@@ -179,7 +184,7 @@ function kindTone(kind: UpdateKind): 'warn' | 'degraded' | 'brand' | 'neutral' {
         :disabled="updates.selected.length === 0 || applying"
         @click="apply"
       >
-        <BfIcon :path="mdiSourceCommit" :size="14" />
+        <BfIcon :icon="GitCommitHorizontal" :size="14" />
         {{ t('updates.applyN', { n: updates.selected.length }) }}
       </AuButton>
     </header>
@@ -242,7 +247,7 @@ function kindTone(kind: UpdateKind): 'warn' | 'degraded' | 'brand' | 'neutral' {
         :aria-pressed="onlyUpdates"
         @click="onlyUpdates = !onlyUpdates"
       >
-        <BfIcon :path="mdiPackageUp" :size="13" />
+        <BfIcon :icon="CircleArrowUp" :size="13" />
         {{ t('updates.onlyUpdates') }}
       </button>
     </div>
@@ -342,9 +347,9 @@ function kindTone(kind: UpdateKind): 'warn' | 'degraded' | 'brand' | 'neutral' {
                     :data-bf-tip="t('updates.notInGit')"
                     :aria-label="t('updates.notInGit')"
                   >
-                    <BfIcon :path="mdiLockOutline" :size="14" />
+                    <BfIcon :icon="Lock" :size="14" />
                   </span>
-                  <BfIcon v-else :path="mdiSourceCommit" :size="14" class="in-git" />
+                  <BfIcon v-else :icon="GitCommitHorizontal" :size="14" class="in-git" />
                 </td>
                 <td class="c-when bf-metric">{{ checkedText(row.checked_at) }}</td>
               </tr>

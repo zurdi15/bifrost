@@ -2,7 +2,7 @@
 import { AuButton } from 'audhumla';
 import { computed, onMounted, reactive, ref, watch, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { mdiPencil } from '@mdi/js';
+import { Pencil } from '@lucide/vue';
 
 import { api } from '@/api/client';
 import type { BookmarkInfo } from '@/api/types';
@@ -191,7 +191,7 @@ async function remove(): Promise<void> {
             :aria-label="t('bookmarks.edit')"
             @click="openEdit(bookmark, $event)"
           >
-            <BfIcon :path="mdiPencil" :size="11" />
+            <BfIcon :icon="Pencil" :size="11" />
           </button>
         </a>
         </template>

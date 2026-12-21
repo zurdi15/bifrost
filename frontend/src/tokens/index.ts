@@ -97,7 +97,7 @@ export const shape = {
   '--bf-radius-card': 'var(--au-radius-card)',
   '--bf-radius-ctl': 'var(--au-radius-ctl)',
   '--bf-radius-pill': 'var(--au-radius-pill)',
-  '--bf-font-sans': "'Schibsted Grotesk Variable', system-ui, sans-serif",
+  '--bf-font-sans': 'var(--au-font-body)',
   '--bf-font-mono': 'var(--au-font-mono)',
   '--bf-shadow-lift': 'var(--au-shadow-overlay)',
   '--bf-shimmer': 'rgb(167 139 250 / 0.06)',

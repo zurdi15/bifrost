@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { mdiLoginVariant } from '@mdi/js';
+import { LogIn } from '@lucide/vue';
 
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import { useControlStore } from '@/stores/control';
@@ -57,7 +57,7 @@ onScopeDispose(() => (open.value = false));
       :aria-label="t('identity.login')"
       @click="control.login()"
     >
-      <BfIcon :path="mdiLoginVariant" :size="15" />
+      <BfIcon :icon="LogIn" :size="15" />
     </button>
 
     <div v-if="open" class="card">

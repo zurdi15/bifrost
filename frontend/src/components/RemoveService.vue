@@ -3,7 +3,7 @@ import { AuButton } from 'audhumla';
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
-import { mdiTrashCanOutline } from '@mdi/js';
+import { Trash2 } from '@lucide/vue';
 
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import BfCard from '@/lib/structural/BfCard.vue';
@@ -58,7 +58,7 @@ async function remove(): Promise<void> {
         autocomplete="off"
       />
       <AuButton type="submit" variant="primary" tone="danger" size="sm" :disabled="!armed || busy">
-        <BfIcon :path="mdiTrashCanOutline" :size="13" />
+        <BfIcon :icon="Trash2" :size="13" />
         {{ t('drawer.remove.button') }}
       </AuButton>
     </form>

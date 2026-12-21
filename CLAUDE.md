@@ -40,7 +40,9 @@ protocol: [docs/protocol.md](docs/protocol.md), roadmap: [docs/roadmap.md](docs/
   `npm run build:tokens` generates `src/styles/tokens.css` (never edit the generated file).
   The web is moving onto Audhumla (like the app): a `--bf-*` token with an Audhumla
   counterpart aliases its `--au-*` variable from the `bifrost` theme; only Bifrost's own
-  (aurora, metric hues, "degraded"…) stay literal. New UI uses `Au*` components.
+  (aurora, metric hues, "degraded"…) stay literal. New UI uses `Au*` components. Icons are
+  Lucide (`@lucide/vue`), the same glyph the app uses for the same thing; type is Inter, with
+  the theme's display face for `h1`–`h3`, as in the app.
   `npm run guard:tokens` enforces: no hex colors, no raw cubic-bezier, no `text-[..px]`
   outside the tokens; `var(--bf-aurora)` only inside `src/lib/` and `src/layouts/`.
 - Animations: CSS only (no GSAP/framer-motion/auto-animate). Only `transform`/`opacity`

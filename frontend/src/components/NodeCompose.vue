@@ -2,7 +2,7 @@
 import { AuButton } from 'audhumla';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { mdiPlus, mdiSourceBranchSync } from '@mdi/js';
+import { GitPullRequestArrow, Plus } from '@lucide/vue';
 
 import type { ContainerInfo } from '@/api/types';
 import BfChip from '@/lib/primitives/BfChip.vue';
@@ -137,7 +137,7 @@ function busy(p: Project): boolean {
         :to="{ path: '/services/new', query: { kind: 'docker', node: uuid } }"
         class="new-link"
       >
-        <BfIcon :path="mdiPlus" :size="13" />
+        <BfIcon :icon="Plus" :size="13" />
         {{ t('compose.new') }}
       </RouterLink>
     </header>
@@ -162,7 +162,7 @@ function busy(p: Project): boolean {
             class="bf-tip-bl"
             @click="deploy(p)"
           >
-            <BfIcon :path="mdiSourceBranchSync" :size="13" />
+            <BfIcon :icon="GitPullRequestArrow" :size="13" />
             {{ busy(p) ? t('actions.status.running') : t('compose.deploy') }}
           </AuButton>
         </div>
