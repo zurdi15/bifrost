@@ -260,7 +260,7 @@ Rules for the catalogue code:
    whose `variant_of` is `None` (e.g. `disk.updated` without a SMART failure). The old
    generic fallback is gone: a `*` rule would otherwise flood the inbox.
    A **state topic** (`TopicSpec.state`: node and endpoint status, workload and cluster health,
-   CronJob runs, SMART, backups overdue, tailnet devices, thresholds, mounts) describes where a
+   CronJob runs, SMART, backups overdue, tailnet devices, thresholds, mounts, GitOps clones) describes where a
    subject (its tag) *is*, not something that happened: `notify_states` keeps each subject's
    last status, and an event whose status equals it stops here — "went down" once, "back up"
    once, never "still down" each time a check repeats it. A subject first seen in `ok`/`info`

@@ -332,6 +332,39 @@ def test_a_subject_first_seen_fine_says_nothing(client):
     assert asyncio.run(engine.handle(_offline("fresh"))) is not None
 
 
+def _clone(variant: str, working_dir: str = "/srv/ginnugagap") -> Event:
+    return make_event(
+        f"gitops.clone.{variant}",
+        {"uuid": "n1", "working_dir": working_dir, "project": "ginnugagap"},
+    )
+
+
+def test_a_clone_notifies_when_its_state_changes(client, monkeypatch):
+    """2026-12-21: «clone behind» arrived twice in minutes, once on a push and
+    once after a hub restart, for the same clone that had not moved."""
+    capture(monkeypatch)
+    rule(
+        client,
+        name="w",
+        kind="*",
+        min_severity="info",
+        notifier="webhook",
+        target="https://h.example/w",
+        cooldown_s=0,
+    )
+    engine = alerts.AlertEngine()
+    # A new clone that is fine says nothing.
+    assert asyncio.run(engine.handle(_clone("clean"))) is None
+    assert asyncio.run(engine.handle(_clone("behind"))) is not None
+    assert asyncio.run(engine.handle(_clone("behind"))) is None
+    # dirty and behind share the subject: same severity, not news either.
+    assert asyncio.run(engine.handle(_clone("dirty"))) is None
+    assert asyncio.run(alerts.AlertEngine().handle(_clone("behind"))) is None
+    assert asyncio.run(engine.handle(_clone("clean"))) is not None  # back in step: once
+    # Another clone on the same node is another subject.
+    assert asyncio.run(engine.handle(_clone("behind", "/srv/other"))) is not None
+
+
 def test_occurrences_are_not_states(client):
     rule(
         client,

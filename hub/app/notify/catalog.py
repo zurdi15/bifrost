@@ -355,6 +355,8 @@ for _variant, _status, _label in (
             tag=lambda d: f"clone:{d.get('uuid')}:{d.get('working_dir')}",
             project=lambda d: d.get("project") or None,
             host=node_of,
+            # A clone stays behind until someone pulls: say it when it changes.
+            state=True,
         )
     )
 for _variant, _status, _label in (
