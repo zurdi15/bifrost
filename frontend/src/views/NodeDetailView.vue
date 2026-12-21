@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton } from 'audhumla';
+import { AuButton, AuCard } from 'audhumla';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
@@ -12,7 +12,6 @@ import NodeFilesystems from '@/components/NodeFilesystems.vue';
 import NodeHistory from '@/components/NodeHistory.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
-import BfCard from '@/lib/structural/BfCard.vue';
 import BfGauge from '@/lib/data/BfGauge.vue';
 import BfSparkline from '@/lib/data/BfSparkline.vue';
 import StatusDot from '@/components/StatusDot.vue';
@@ -247,7 +246,7 @@ onMounted(async () => {
     </header>
 
     <div class="panels bf-stagger">
-      <BfCard
+      <AuCard
         v-for="(panel, i) in panels"
         :key="panel.metric"
         class="panel"
@@ -289,9 +288,9 @@ onMounted(async () => {
             class="panel-spark"
           />
         </div>
-      </BfCard>
+      </AuCard>
 
-      <BfCard v-if="load1 !== null" class="panel" :style="{ '--i': panels.length }">
+      <AuCard v-if="load1 !== null" class="panel" :style="{ '--i': panels.length }">
         <header class="panel-head">
           <span class="panel-label">{{ t('metric.load') }}</span>
         </header>
@@ -306,9 +305,9 @@ onMounted(async () => {
             class="panel-spark"
           />
         </div>
-      </BfCard>
+      </AuCard>
 
-      <BfCard
+      <AuCard
         v-for="(iface, i) in interfaces"
         :key="iface"
         class="panel"
@@ -339,10 +338,10 @@ onMounted(async () => {
             class="panel-spark"
           />
         </div>
-      </BfCard>
+      </AuCard>
     </div>
 
-    <BfCard class="speedtest">
+    <AuCard class="speedtest">
       <header class="panel-head">
         <span class="panel-label">{{ t('detail.speedtest') }}</span>
         <span v-if="!speedRunning && lastRunTs" class="speed-when bf-metric">
@@ -394,7 +393,7 @@ onMounted(async () => {
       </div>
 
       <BfChip v-if="speedError" tone="down">{{ speedError }}</BfChip>
-    </BfCard>
+    </AuCard>
 
     <NodeFilesystems :uuid="node.uuid" />
     <NodeCompose :uuid="node.uuid" />

@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import { AuCard } from 'audhumla';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { api } from '@/api/client';
 import type { FsMount } from '@/api/types';
 import BfChip from '@/lib/primitives/BfChip.vue';
-import BfCard from '@/lib/structural/BfCard.vue';
 import BfCapacityBar from '@/lib/data/BfCapacityBar.vue';
 import { useLiveStore } from '@/stores/live';
 import { formatBytes } from '@/utils/format';
@@ -36,7 +36,7 @@ watch(liveMounts, (next) => {
 <template>
   <section v-if="mounts.length > 0" class="filesystems">
     <h2 v-if="props.heading" class="title">{{ t('detail.filesystems') }}</h2>
-    <BfCard class="list" :padded="false">
+    <AuCard class="list" padding="none">
       <div v-for="(mount, i) in mounts" :key="mount.mountpoint" class="row">
         <div class="line">
           <span class="mountpoint bf-metric">{{ mount.mountpoint }}</span>
@@ -49,7 +49,7 @@ watch(liveMounts, (next) => {
         </div>
         <BfCapacityBar v-if="!mount.stale" :value="mount.used_pct ?? 0" :index="i" />
       </div>
-    </BfCard>
+    </AuCard>
   </section>
 </template>
 

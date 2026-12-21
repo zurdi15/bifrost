@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { AuButton } from 'audhumla';
+import { AuButton, AuCard } from 'audhumla';
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { Trash2 } from '@lucide/vue';
 
 import BfIcon from '@/lib/primitives/BfIcon.vue';
-import BfCard from '@/lib/structural/BfCard.vue';
 import { useControlStore } from '@/stores/control';
 
 // The one irreversible-looking write (docs/control-plane.md, F12): the
@@ -44,7 +43,7 @@ async function remove(): Promise<void> {
 <template>
   <!-- A plain element for the ref: a component ref has no scrollIntoView. -->
   <div ref="root">
-  <BfCard class="remove" :class="{ spotlight: route.hash === '#remove' }">
+  <AuCard class="remove" :class="{ spotlight: route.hash === '#remove' }">
     <h3 class="card-title">{{ t('drawer.remove.title') }}</h3>
     <p class="hint">
       {{ source === 'k8s' ? t('drawer.remove.hintK8s') : t('drawer.remove.hintDocker') }}
@@ -62,7 +61,7 @@ async function remove(): Promise<void> {
         {{ t('drawer.remove.button') }}
       </AuButton>
     </form>
-  </BfCard>
+  </AuCard>
   </div>
 </template>
 

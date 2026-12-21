@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton } from 'audhumla';
+import { AuButton, AuCard } from 'audhumla';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
@@ -13,7 +13,6 @@ import type { UpdateKind, UpdateRow, UpdateTrack } from '@/api/types';
 import PolicySelect from '@/components/PolicySelect.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
-import BfCard from '@/lib/structural/BfCard.vue';
 import { useControlStore } from '@/stores/control';
 import { useIconStore } from '@/stores/icons';
 import { useUpdatesStore } from '@/stores/updates';
@@ -191,7 +190,7 @@ function kindTone(kind: UpdateKind): 'warn' | 'degraded' | 'brand' | 'neutral' {
 
     <p v-if="!control.enabled" class="notice">{{ t('updates.offHint') }}</p>
 
-    <BfCard class="policy-card">
+    <AuCard class="policy-card">
       <div class="policy-head">
         <h3 class="card-title">{{ t('updates.policyTitle') }}</h3>
         <p class="hint">{{ t('updates.policyHint') }}</p>
@@ -226,7 +225,7 @@ function kindTone(kind: UpdateKind): 'warn' | 'degraded' | 'brand' | 'neutral' {
       </form>
       <p v-if="ignoreError" class="error bf-metric">{{ t('updates.regexInvalid', { error: ignoreError }) }}</p>
       <p v-else-if="policySaved && !policyDirty" class="ok">{{ t('updates.policySaved') }}</p>
-    </BfCard>
+    </AuCard>
 
     <div class="toolbar">
       <input
@@ -257,7 +256,7 @@ function kindTone(kind: UpdateKind): 'warn' | 'degraded' | 'brand' | 'neutral' {
     <p v-else-if="updates.loaded && filtered.length === 0" class="empty">{{ t('updates.noMatch') }}</p>
 
     <div class="groups bf-stagger">
-      <BfCard v-for="(group, gi) in groups" :key="group.node" :padded="false" :style="{ '--i': gi }">
+      <AuCard v-for="(group, gi) in groups" :key="group.node" padding="none" :style="{ '--i': gi }">
         <div class="table-wrap">
           <table class="table">
             <thead>
@@ -356,7 +355,7 @@ function kindTone(kind: UpdateKind): 'warn' | 'degraded' | 'brand' | 'neutral' {
             </tbody>
           </table>
         </div>
-      </BfCard>
+      </AuCard>
     </div>
   </section>
 </template>

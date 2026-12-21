@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { AuButton } from 'audhumla';
+import { AuButton, AuCard } from 'audhumla';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { encode } from 'uqr';
 
-import BfCard from '@/lib/structural/BfCard.vue';
 
 // Settings → Access → Phones: a QR the Bifrost app reads at onboarding, so nobody types
 // the hub's address on a phone keyboard (docs/notifications.md, F20). The app opens
@@ -32,7 +31,7 @@ const qr = computed(() => {
 <template>
   <div class="connect">
     <AuButton variant="secondary" v-if="!open" size="sm" @click="open = true">{{ t('access.connect.open') }}</AuButton>
-    <BfCard v-else class="card bf-rise-in">
+    <AuCard v-else class="card bf-rise-in">
       <svg
         class="qr"
         :viewBox="`0 0 ${qr.size} ${qr.size}`"
@@ -55,7 +54,7 @@ const qr = computed(() => {
           <AuButton variant="secondary" size="sm" @click="open = false">{{ t('access.done') }}</AuButton>
         </div>
       </div>
-    </BfCard>
+    </AuCard>
   </div>
 </template>
 

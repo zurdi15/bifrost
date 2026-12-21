@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton } from 'audhumla';
+import { AuButton, AuCard } from 'audhumla';
 import { computed, onMounted, ref, watch, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -37,7 +37,6 @@ import ServiceMenu from '@/components/ServiceMenu.vue';
 import Terminal from '@/components/Terminal.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
-import BfCard from '@/lib/structural/BfCard.vue';
 import StatusDot from '@/components/StatusDot.vue';
 import { useControlStore } from '@/stores/control';
 import { useIconStore } from '@/stores/icons';
@@ -716,16 +715,16 @@ const liveLines = computed(() =>
       <div :key="tab" class="panel bf-rise-in">
         <!-- ── overview ── -->
         <div v-if="tab === 'overview'" class="cols">
-          <BfCard class="facts">
+          <AuCard class="facts">
             <dl class="dl">
               <template v-for="fact in facts" :key="fact.key">
                 <dt>{{ t(`drawer.facts.${fact.key}`) }}</dt>
                 <dd :class="{ 'bf-metric': fact.mono }">{{ fact.value }}</dd>
               </template>
             </dl>
-          </BfCard>
+          </AuCard>
 
-          <BfCard class="inspect">
+          <AuCard class="inspect">
             <h3 class="card-title">{{ t('drawer.inspect.title') }}</h3>
             <p v-if="inspectState === 'off'" class="muted">{{ t('control.offHint') }}</p>
             <p v-else-if="inspectState === 'locked'" class="muted locked">
@@ -831,7 +830,7 @@ const liveLines = computed(() =>
                 </li>
               </ul>
             </template>
-          </BfCard>
+          </AuCard>
 
           <RemoveService
             v-if="inGit && canAct && (card.source === 'docker' || card.source === 'k8s')"
@@ -851,7 +850,7 @@ const liveLines = computed(() =>
         <!-- ── version (GitOps) ── -->
         <div v-else-if="tab === 'version'" class="cols">
           <div class="stack">
-            <BfCard class="version">
+            <AuCard class="version">
               <h3 class="card-title">{{ t('drawer.version.title') }}</h3>
               <p v-if="gitopsError" class="error">{{ gitopsError }}</p>
               <p v-else-if="!gitops" class="muted">{{ t('drawer.inspect.loading') }}</p>
@@ -912,9 +911,9 @@ const liveLines = computed(() =>
                   </AuButton>
                 </div>
               </template>
-            </BfCard>
+            </AuCard>
 
-            <BfCard v-if="scalable" class="replicas">
+            <AuCard v-if="scalable" class="replicas">
               <h3 class="card-title">{{ t('drawer.replicas.title') }}</h3>
               <div class="stepper">
                 <button
@@ -958,9 +957,9 @@ const liveLines = computed(() =>
                 </span>
               </div>
               <p class="hint">{{ t('drawer.replicas.hint') }}</p>
-            </BfCard>
+            </AuCard>
 
-            <BfCard v-if="card.argo" class="argo">
+            <AuCard v-if="card.argo" class="argo">
               <h3 class="card-title">ArgoCD</h3>
               <dl class="dl">
                 <dt>{{ t('drawer.argo.app') }}</dt>
@@ -994,10 +993,10 @@ const liveLines = computed(() =>
                   <AuButton variant="secondary" size="sm" type="button" @click="argoSyncConfirm = false">{{ t('actions.no') }}</AuButton>
                 </span>
               </div>
-            </BfCard>
+            </AuCard>
           </div>
 
-          <BfCard class="commits">
+          <AuCard class="commits">
             <h3 class="card-title">{{ t('drawer.version.commits') }}</h3>
             <p v-if="commitsLoaded && commits.length === 0" class="muted">{{ t('drawer.version.noCommits') }}</p>
             <ul class="commit-list">
@@ -1024,12 +1023,12 @@ const liveLines = computed(() =>
                 </template>
               </li>
             </ul>
-          </BfCard>
+          </AuCard>
         </div>
 
         <!-- ── live vs Git (F15) ── -->
         <div v-else-if="tab === 'diff'" class="diffpanel">
-          <BfCard class="diffcard" :padded="false">
+          <AuCard class="diffcard" padding="none">
             <header class="viewer-head">
               <span class="viewer-path bf-metric">{{ diffInfo?.file ?? card.git?.file ?? '—' }}</span>
               <template v-if="diffState === 'ok' && diffInfo">
@@ -1083,8 +1082,8 @@ const liveLines = computed(() =>
                 </template>
               </div>
             </template>
-          </BfCard>
-          <BfCard v-if="liveState !== 'idle'" class="diffcard" :padded="false">
+          </AuCard>
+          <AuCard v-if="liveState !== 'idle'" class="diffcard" padding="none">
             <header class="viewer-head">
               <span class="viewer-path bf-metric">{{ t('drawer.diff.liveTitle') }}</span>
               <BfChip tone="unknown" mono>{{ t('drawer.diff.masked') }}</BfChip>
@@ -1102,14 +1101,14 @@ const liveLines = computed(() =>
               class="ln"
             ><span class="n">{{ i + 1 }}</span>{{ line }}
 </span></code></pre>
-          </BfCard>
+          </AuCard>
         </div>
 
         <!-- ── config (ConfigMap/Secret editors, then the files read-only) ── -->
         <div v-else-if="tab === 'config'">
         <ConfigEditor v-if="isK8s" :target="target" :name="card.name" />
         <div class="config">
-          <BfCard class="files" :padded="false">
+          <AuCard class="files" padding="none">
             <h3 class="card-title files-title">
               {{ card.git?.path }}
             </h3>
@@ -1127,8 +1126,8 @@ const liveLines = computed(() =>
                 </button>
               </li>
             </ul>
-          </BfCard>
-          <BfCard class="viewer" :padded="false">
+          </AuCard>
+          <AuCard class="viewer" padding="none">
             <header class="viewer-head">
               <span class="viewer-path bf-metric">{{ configFile ?? '—' }}</span>
               <template v-if="editing">
@@ -1231,14 +1230,14 @@ const liveLines = computed(() =>
                 <span class="when bf-metric">{{ h.author }} · {{ ago(h.ts) }}</span>
               </li>
             </ul>
-          </BfCard>
+          </AuCard>
         </div>
         </div>
 
         <!-- ── history ── -->
         <div v-else class="history">
           <p v-if="historyLoaded && merged.length === 0" class="empty">{{ t('actions.empty') }}</p>
-          <BfCard v-for="a in merged" :key="a.id" class="h-row" :padded="false">
+          <AuCard v-for="a in merged" :key="a.id" class="h-row" padding="none">
             <div class="h-line">
               <span class="h-time bf-metric">{{ dateTime(a.created_at) }}</span>
               <span class="h-label">{{ a.label || kindText(a.kind) }}</span>
@@ -1259,7 +1258,7 @@ const liveLines = computed(() =>
               </AuButton>
             </div>
             <p v-if="a.error" class="h-error bf-metric">{{ a.error }}</p>
-          </BfCard>
+          </AuCard>
         </div>
       </div>
     </template>

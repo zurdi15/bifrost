@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton } from 'audhumla';
+import { AuButton, AuCard } from 'audhumla';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ExternalLink, Trash2 } from '@lucide/vue';
@@ -8,7 +8,6 @@ import { api } from '@/api/client';
 import type { NodeInfo } from '@/api/types';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
-import BfCard from '@/lib/structural/BfCard.vue';
 import BfGauge from '@/lib/data/BfGauge.vue';
 import BfNumberRoll from '@/lib/data/BfNumberRoll.vue';
 import BfSparkline from '@/lib/data/BfSparkline.vue';
@@ -107,7 +106,7 @@ watch(
 </script>
 
 <template>
-  <BfCard
+  <AuCard
     interactive
     class="node-card"
     :class="{ 'is-down': isDown }"
@@ -238,7 +237,7 @@ watch(
         </template>
       </p>
     </div>
-  </BfCard>
+  </AuCard>
 </template>
 
 <style scoped>

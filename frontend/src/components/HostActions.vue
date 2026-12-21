@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { AuButton } from 'audhumla';
+import { AuButton, AuCard } from 'audhumla';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import type { NodeInfo } from '@/api/types';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
-import BfCard from '@/lib/structural/BfCard.vue';
 import { useControlStore } from '@/stores/control';
 import { ACTION_ICON } from '@/utils/actionIcons';
 import { hostActions, type HostAction } from '@/utils/targets';
@@ -49,7 +48,7 @@ async function fire(): Promise<void> {
 </script>
 
 <template>
-  <BfCard v-if="visible" class="host">
+  <AuCard v-if="visible" class="host">
     <header class="head">
       <span class="label">{{ t('host.title') }}</span>
       <span class="hint">{{ t('host.hint') }}</span>
@@ -93,7 +92,7 @@ async function fire(): Promise<void> {
       </AuButton>
       <AuButton variant="secondary" size="sm" type="button" @click="disarm">{{ t('actions.no') }}</AuButton>
     </form>
-  </BfCard>
+  </AuCard>
 </template>
 
 <style scoped>

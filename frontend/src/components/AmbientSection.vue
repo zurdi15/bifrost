@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton } from 'audhumla';
+import { AuButton, AuCard } from 'audhumla';
 import { computed, onMounted, ref, shallowRef, type Component } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
@@ -12,7 +12,6 @@ import {
 
 import { CSRF_HEADERS } from '@/api/client';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
-import BfCard from '@/lib/structural/BfCard.vue';
 import { useLayoutStore, type AmbientEntry } from '@/stores/layout';
 import { useUiStore } from '@/stores/ui';
 import { WIDGETS } from '@/widgets/registry';
@@ -142,7 +141,7 @@ async function saveConfig(widget: WidgetRow, config: Record<string, unknown>): P
     <p v-if="entries.length === 0 && ui.editing" class="empty">{{ t('widgets.empty') }}</p>
 
     <TransitionGroup tag="div" class="grid" name="bf-grid" appear>
-      <BfCard
+      <AuCard
         v-for="{ entry, widget } in entries"
         :key="widget.id"
         class="cell"
@@ -184,7 +183,7 @@ async function saveConfig(widget: WidgetRow, config: Record<string, unknown>): P
           :widget-id="widget.id"
           :config="widget.config"
         />
-      </BfCard>
+      </AuCard>
     </TransitionGroup>
   </section>
 </template>

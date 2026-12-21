@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton } from 'audhumla';
+import { AuButton, AuCard } from 'audhumla';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { GitPullRequestArrow, Plus } from '@lucide/vue';
@@ -7,7 +7,6 @@ import { GitPullRequestArrow, Plus } from '@lucide/vue';
 import type { ContainerInfo } from '@/api/types';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
-import BfCard from '@/lib/structural/BfCard.vue';
 import StatusDot from '@/components/StatusDot.vue';
 import { useControlStore } from '@/stores/control';
 import { useLiveStore } from '@/stores/live';
@@ -142,7 +141,7 @@ function busy(p: Project): boolean {
       </RouterLink>
     </header>
     <div class="grid bf-stagger">
-      <BfCard v-for="(p, i) in projects" :key="p.name" class="project" :style="{ '--i': i }">
+      <AuCard v-for="(p, i) in projects" :key="p.name" class="project" :style="{ '--i': i }">
         <div class="row">
           <span class="name">{{ p.name }}</span>
           <BfChip :tone="cloneTone(p.state)" mono>{{ cloneText(p) }}</BfChip>
@@ -184,7 +183,7 @@ function busy(p: Project): boolean {
             </RouterLink>
           </li>
         </ul>
-      </BfCard>
+      </AuCard>
     </div>
   </section>
 </template>

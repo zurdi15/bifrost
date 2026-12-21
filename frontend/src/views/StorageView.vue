@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import { AuCard } from 'audhumla';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import type { DiskInfo, NodeInfo } from '@/api/types';
 import BfChip from '@/lib/primitives/BfChip.vue';
-import BfCard from '@/lib/structural/BfCard.vue';
 import NodeFilesystems from '@/components/NodeFilesystems.vue';
 import SortableList from '@/components/SortableList.vue';
 import { useLayoutStore } from '@/stores/layout';
@@ -72,7 +72,7 @@ function smartLabel(disk: DiskInfo): string {
       @reorder="(ids) => layout.setOrder('nodes', ids)"
     >
       <template #item="{ element: node, index: i }">
-      <BfCard
+      <AuCard
         class="node-block"
         :style="{ '--i': i }"
       >
@@ -113,7 +113,7 @@ function smartLabel(disk: DiskInfo): string {
         </details>
 
         <NodeFilesystems :uuid="node.uuid" class="fs" :heading="false" />
-      </BfCard>
+      </AuCard>
       </template>
     </SortableList>
   </section>

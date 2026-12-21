@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { AuCard } from 'audhumla';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import BfChip from '@/lib/primitives/BfChip.vue';
-import BfCard from '@/lib/structural/BfCard.vue';
 import StatusDot from '@/components/StatusDot.vue';
 import { useLiveStore } from '@/stores/live';
 
@@ -102,10 +102,10 @@ watch(() => live.k8sVersion, load);
       </h3>
       <p v-if="loaded && report.routes.length === 0" class="empty">{{ t('gateway.noRoutes') }}</p>
       <div class="list bf-stagger">
-        <BfCard
+        <AuCard
           v-for="(route, i) in report.routes"
           :key="route.host"
-          :padded="false"
+          padding="none"
           :style="{ '--i': i }"
         >
           <!-- The l-* groups are invisible on desktop (display: contents keeps
@@ -157,7 +157,7 @@ watch(() => live.k8sVersion, load);
               </BfChip>
             </span>
           </div>
-        </BfCard>
+        </AuCard>
       </div>
 
       <h3 class="subtitle">
@@ -168,10 +168,10 @@ watch(() => live.k8sVersion, load);
         {{ t('gateway.noIngresses') }}
       </p>
       <div v-else class="list bf-stagger">
-        <BfCard
+        <AuCard
           v-for="(ingress, i) in report.ingresses"
           :key="`${ingress.namespace}/${ingress.name}/${ingress.host}`"
-          :padded="false"
+          padding="none"
           :style="{ '--i': i }"
         >
           <div class="row">
@@ -188,7 +188,7 @@ watch(() => live.k8sVersion, load);
               <span class="where">{{ ingress.namespace }}/{{ ingress.name }}</span>
             </span>
           </div>
-        </BfCard>
+        </AuCard>
       </div>
 
       <h3 class="subtitle">
@@ -199,10 +199,10 @@ watch(() => live.k8sVersion, load);
         {{ t('gateway.allRouted') }}
       </p>
       <div v-else class="list bf-stagger">
-        <BfCard
+        <AuCard
           v-for="(item, i) in report.excluded"
           :key="`${item.node}/${item.container}`"
-          :padded="false"
+          padding="none"
           :style="{ '--i': i }"
         >
           <div class="row">
@@ -218,7 +218,7 @@ watch(() => live.k8sVersion, load);
               <span v-if="item.detail" class="detail bf-metric">{{ item.detail }}</span>
             </span>
           </div>
-        </BfCard>
+        </AuCard>
       </div>
     </template>
   </section>

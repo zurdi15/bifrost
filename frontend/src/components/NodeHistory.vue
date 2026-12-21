@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { AuCard } from 'audhumla';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { api } from '@/api/client';
-import BfCard from '@/lib/structural/BfCard.vue';
 import BfTimeSeries, { type TimeSeriesData } from '@/lib/charts/BfTimeSeries.vue';
 
 const props = defineProps<{ uuid: string; interfaces: string[] }>();
@@ -119,10 +119,10 @@ watch(() => props.interfaces.length, load);
     </header>
 
     <div class="grid" :class="{ dimmed: loading }">
-      <BfCard v-for="panel in panels" :key="panel.title" class="panel">
+      <AuCard v-for="panel in panels" :key="panel.title" class="panel">
         <span class="panel-title">{{ panel.title }}</span>
         <BfTimeSeries :data="panel.data" :height="170" />
-      </BfCard>
+      </AuCard>
       <p v-if="!loading && panels.length === 0" class="empty">
         {{ t('detail.noHistory') }}
       </p>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton } from 'audhumla';
+import { AuButton, AuCard } from 'audhumla';
 import { computed, reactive, ref, watch, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
@@ -17,7 +17,6 @@ import type { ContainerInfo } from '@/api/types';
 import ServiceMenu from '@/components/ServiceMenu.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
-import BfCard from '@/lib/structural/BfCard.vue';
 import StatusDot from '@/components/StatusDot.vue';
 import { desyncMs } from '@/composables/useDesync';
 import { useControlStore } from '@/stores/control';
@@ -266,7 +265,7 @@ async function save(): Promise<void> {
     rel="noreferrer"
     class="wrap"
   >
-    <BfCard
+    <AuCard
       :interactive="!editing && !!container.meta.url"
       class="container-card"
       :class="{
@@ -428,7 +427,7 @@ async function save(): Promise<void> {
           <i /><i /><i /><i /><i />
         </span>
       </template>
-    </BfCard>
+    </AuCard>
   </component>
 </template>
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton } from 'audhumla';
+import { AuButton, AuCard } from 'audhumla';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Copy } from '@lucide/vue';
@@ -8,7 +8,6 @@ import { api } from '@/api/client';
 import type { CreatedToken, DeviceInfo, MachineTokenInfo, SessionInfo } from '@/api/types';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
-import BfCard from '@/lib/structural/BfCard.vue';
 import ConnectPhone from '@/components/ConnectPhone.vue';
 import { useControlStore } from '@/stores/control';
 import { formatRelative } from '@/utils/format';
@@ -146,15 +145,15 @@ const tone = (kind: string) =>
       <span v-if="error" class="error bf-metric">{{ error }}</span>
     </header>
 
-    <BfCard v-if="!control.unlocked" class="locked">
+    <AuCard v-if="!control.unlocked" class="locked">
       <span>{{ t('access.loginHint') }}</span>
       <AuButton size="sm" variant="primary" @click="unlock">
         {{ t('identity.login') }}
       </AuButton>
-    </BfCard>
+    </AuCard>
 
     <template v-else>
-      <BfCard v-if="created" class="created bf-rise-in">
+      <AuCard v-if="created" class="created bf-rise-in">
         <p class="warn">
           {{ t('access.onceWarning', { name: created.name }) }}
         </p>
@@ -166,7 +165,7 @@ const tone = (kind: string) =>
           </AuButton>
           <AuButton variant="secondary" size="sm" @click="created = null">{{ t('access.done') }}</AuButton>
         </div>
-      </BfCard>
+      </AuCard>
 
       <h3 class="sub">{{ t('access.devices') }}</h3>
       <p v-if="phones.length === 0" class="empty">

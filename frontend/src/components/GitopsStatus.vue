@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import { AuCard } from 'audhumla';
 import { onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { api } from '@/api/client';
 import type { CloneRow, GitopsInfo } from '@/api/types';
 import BfChip from '@/lib/primitives/BfChip.vue';
-import BfCard from '@/lib/structural/BfCard.vue';
 import { useLiveStore } from '@/stores/live';
 import { formatDelta } from '@/utils/format';
 import { shortSha } from '@/utils/gitops';
@@ -63,7 +63,7 @@ function ago(ts: number | null): string {
 </script>
 
 <template>
-  <BfCard class="gitops">
+  <AuCard class="gitops">
     <header class="head">
       <h3 class="title">{{ t('gitops.title') }}</h3>
       <BfChip v-if="failed" tone="unknown">{{ t('gitops.unavailable') }}</BfChip>
@@ -115,7 +115,7 @@ function ago(ts: number | null): string {
         </table>
       </div>
     </template>
-  </BfCard>
+  </AuCard>
 </template>
 
 <style scoped>

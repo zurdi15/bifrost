@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton } from 'audhumla';
+import { AuButton, AuCard } from 'audhumla';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -9,7 +9,6 @@ import AccessSettings from '@/components/AccessSettings.vue';
 import ThresholdSettings from '@/components/ThresholdSettings.vue';
 import GitopsStatus from '@/components/GitopsStatus.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
-import BfCard from '@/lib/structural/BfCard.vue';
 import { useControlStore } from '@/stores/control';
 import { useUiStore } from '@/stores/ui';
 
@@ -174,7 +173,7 @@ async function test(rule: AlertRule): Promise<void> {
     </header>
 
     <!-- Adding rules is a layout-edit affordance, like every other "add". -->
-    <BfCard v-if="ui.editing" class="add">
+    <AuCard v-if="ui.editing" class="add">
       <form class="form" @submit.prevent="addRule">
         <input v-model="draft.name" class="field" :placeholder="t('alerts.name')" required />
         <select v-model="draft.kind" class="field kind">
@@ -211,12 +210,12 @@ async function test(rule: AlertRule): Promise<void> {
         />
         <AuButton type="submit" size="sm" variant="primary">{{ t('alerts.add') }}</AuButton>
       </form>
-    </BfCard>
+    </AuCard>
 
     <p v-if="rules.length === 0" class="empty">{{ t('alerts.empty') }}</p>
 
     <div class="rules bf-stagger">
-      <BfCard v-for="(rule, i) in rules" :key="rule.id" class="rule" :style="{ '--i': i }">
+      <AuCard v-for="(rule, i) in rules" :key="rule.id" class="rule" :style="{ '--i': i }">
         <span class="name">{{ rule.name }}</span>
         <BfChip tone="brand" mono>{{ rule.kind }}</BfChip>
         <BfChip :tone="rule.min_severity === 'warning' ? 'warn' : 'neutral'">
@@ -231,7 +230,7 @@ async function test(rule: AlertRule): Promise<void> {
           {{ rule.enabled ? t('alerts.disable') : t('alerts.enable') }}
         </AuButton>
         <AuButton variant="secondary" size="sm" @click="remove(rule)">✕</AuButton>
-      </BfCard>
+      </AuCard>
     </div>
 
     <ThresholdSettings />

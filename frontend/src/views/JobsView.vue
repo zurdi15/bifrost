@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton } from 'audhumla';
+import { AuButton, AuCard } from 'audhumla';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { CirclePause, CirclePlay } from '@lucide/vue';
@@ -7,7 +7,6 @@ import { CirclePause, CirclePlay } from '@lucide/vue';
 import SortableList from '@/components/SortableList.vue';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
-import BfCard from '@/lib/structural/BfCard.vue';
 import StatusDot from '@/components/StatusDot.vue';
 import { useControlStore } from '@/stores/control';
 import { useLayoutStore } from '@/stores/layout';
@@ -170,8 +169,8 @@ function formatDuration(seconds: number | null): string {
       @reorder="(ids) => layout.setOrder('jobs', ids)"
     >
       <template #item="{ element: cronjob, index: i }">
-      <BfCard
-        :padded="false"
+      <AuCard
+        padding="none"
         class="job"
         :style="{ '--i': i }"
       >
@@ -260,7 +259,7 @@ function formatDuration(seconds: number | null): string {
             </li>
           </ul>
         </details>
-      </BfCard>
+      </AuCard>
       </template>
     </SortableList>
   </section>

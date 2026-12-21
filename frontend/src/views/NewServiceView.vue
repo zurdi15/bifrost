@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton } from 'audhumla';
+import { AuButton, AuCard } from 'audhumla';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -14,7 +14,6 @@ import { ApiError, api } from '@/api/client';
 import type { K8sClusterInfo, K8sWorkloadInfo, ScaffoldPreview } from '@/api/types';
 import BfChip from '@/lib/primitives/BfChip.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
-import BfCard from '@/lib/structural/BfCard.vue';
 import { useControlStore } from '@/stores/control';
 import { useLiveStore } from '@/stores/live';
 import { useUpdatesStore } from '@/stores/updates';
@@ -276,7 +275,7 @@ function lineCount(text: string): number {
       </li>
     </ol>
 
-    <BfCard :key="step" class="pane bf-rise-in">
+    <AuCard :key="step" class="pane bf-rise-in">
       <!-- ── 1 · destination ── -->
       <template v-if="step === 'destination'">
         <div class="kind-row" role="radiogroup">
@@ -586,7 +585,7 @@ function lineCount(text: string): number {
           </AuButton>
         </template>
       </footer>
-    </BfCard>
+    </AuCard>
   </section>
 </template>
 
