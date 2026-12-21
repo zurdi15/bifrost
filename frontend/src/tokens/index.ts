@@ -8,28 +8,34 @@
  * Concept: "the bridge at night". Near-black blue sky, translucent hairlines,
  * and the aurora as a single thin line of light. The aurora gradient is
  * restricted by guard-tokens to src/lib/ and src/layouts/.
+ *
+ * The web is moving onto Audhumla, whose `bifrost` theme is the source of the
+ * shared values: every token with an Audhumla counterpart is an alias of its
+ * --au-* variable (the app uses the same theme natively). What stays literal
+ * is Bifrost's own: the aurora, the deep background, the hover line, the
+ * secondary ink, "degraded", the metric hues and the motion scale.
  */
 
 export const palette = {
   // Surfaces (night sky, blue tint)
-  '--bf-bg': '#0a0d16',
+  '--bf-bg': 'var(--au-canvas)',
   '--bf-bg-deep': '#070910',
-  '--bf-surface': '#121620',
-  '--bf-surface-raised': '#171c29',
-  '--bf-surface-sunken': '#0d1019',
-  '--bf-overlay': 'rgb(7 9 16 / 0.72)',
+  '--bf-surface': 'var(--au-surface)',
+  '--bf-surface-raised': 'var(--au-surface-raised)',
+  '--bf-surface-sunken': 'var(--au-surface-sunken)',
+  '--bf-overlay': 'var(--au-scrim)',
 
   // Hairlines
-  '--bf-line': 'rgb(148 163 184 / 0.09)',
-  '--bf-line-strong': 'rgb(148 163 184 / 0.18)',
+  '--bf-line': 'var(--au-line)',
+  '--bf-line-strong': 'var(--au-line-strong)',
   '--bf-line-hover': 'rgb(148 163 184 / 0.28)',
 
   // Ink
-  '--bf-ink-strong': '#ffffff',
-  '--bf-ink': '#e7ebf4',
+  '--bf-ink-strong': 'var(--au-ink-strong)',
+  '--bf-ink': 'var(--au-ink)',
   '--bf-ink-secondary': 'rgb(231 235 244 / 0.72)',
-  '--bf-ink-muted': 'rgb(231 235 244 / 0.50)',
-  '--bf-ink-faint': 'rgb(231 235 244 / 0.32)',
+  '--bf-ink-muted': 'var(--au-ink-muted)',
+  '--bf-ink-faint': 'var(--au-ink-faint)',
 
   // Aurora (the motif — 5 stops green→pink, never full ROYGBIV)
   '--bf-aurora-1': '#34d399',
@@ -41,31 +47,31 @@ export const palette = {
     'linear-gradient(90deg, var(--bf-aurora-1), var(--bf-aurora-2), var(--bf-aurora-3), var(--bf-aurora-4), var(--bf-aurora-5), var(--bf-aurora-1))',
 
   // Interactive accent — the bridge blue
-  '--bf-brand': '#60a5fa',
-  '--bf-brand-hover': '#93c5fd',
-  '--bf-brand-tint': 'rgb(96 165 250 / 0.12)',
+  '--bf-brand': 'var(--au-accent)',
+  '--bf-brand-hover': 'var(--au-accent-hover)',
+  '--bf-brand-tint': 'var(--au-accent-subtle)',
 
   // Status (≥3:1 on --bf-surface; always paired with icon+text, never color alone)
-  '--bf-status-up': '#0ca30c',
-  '--bf-status-warn': '#fab219',
+  '--bf-status-up': 'var(--au-success)',
+  '--bf-status-warn': 'var(--au-warning)',
   '--bf-status-degraded': '#ec835a',
-  '--bf-status-down': '#d03b3b',
+  '--bf-status-down': 'var(--au-danger)',
   '--bf-status-unknown': 'rgb(231 235 244 / 0.35)',
-  '--bf-status-up-tint': 'color-mix(in srgb, #0ca30c 12%, transparent)',
-  '--bf-status-warn-tint': 'color-mix(in srgb, #fab219 12%, transparent)',
+  '--bf-status-up-tint': 'var(--au-success-subtle)',
+  '--bf-status-warn-tint': 'var(--au-warning-subtle)',
   '--bf-status-degraded-tint': 'color-mix(in srgb, #ec835a 12%, transparent)',
-  '--bf-status-down-tint': 'color-mix(in srgb, #d03b3b 12%, transparent)',
+  '--bf-status-down-tint': 'var(--au-danger-subtle)',
 
   // Chart series (validated against #121620: CVD-safe, all ≥3:1)
-  '--bf-chart-1': '#3987e5',
-  '--bf-chart-2': '#d95926',
-  '--bf-chart-3': '#199e70',
-  '--bf-chart-4': '#c98500',
-  '--bf-chart-5': '#d55181',
-  '--bf-chart-6': '#008300',
-  '--bf-chart-7': '#9085e9',
-  '--bf-chart-8': '#e66767',
-  '--bf-chart-grid': 'rgb(148 163 184 / 0.08)',
+  '--bf-chart-1': 'var(--au-chart-1)',
+  '--bf-chart-2': 'var(--au-chart-2)',
+  '--bf-chart-3': 'var(--au-chart-3)',
+  '--bf-chart-4': 'var(--au-chart-4)',
+  '--bf-chart-5': 'var(--au-chart-5)',
+  '--bf-chart-6': 'var(--au-chart-6)',
+  '--bf-chart-7': 'var(--au-chart-7)',
+  '--bf-chart-8': 'var(--au-chart-8)',
+  '--bf-chart-grid': 'var(--au-chart-grid)',
 
   // Fixed hue → metric mapping (color follows the entity, app-wide)
   '--bf-metric-cpu': 'var(--bf-chart-1)',
@@ -77,23 +83,23 @@ export const palette = {
 } as const;
 
 export const motion = {
-  '--bf-ease-spring': 'cubic-bezier(0.22, 1, 0.36, 1)',
-  '--bf-ease-bounce': 'cubic-bezier(0.34, 1.3, 0.5, 1)',
+  '--bf-ease-spring': 'var(--au-ease-spring)',
+  '--bf-ease-bounce': 'var(--au-ease-bounce)',
   '--bf-dur-50': '50ms',
   '--bf-dur-150': '150ms',
   '--bf-dur-300': '300ms',
   '--bf-dur-500': '500ms',
   '--bf-dur-800': '800ms',
-  '--bf-stagger-step': '40ms',
+  '--bf-stagger-step': 'var(--au-stagger-step)',
 } as const;
 
 export const shape = {
-  '--bf-radius-card': '14px',
-  '--bf-radius-ctl': '9px',
-  '--bf-radius-pill': '999px',
+  '--bf-radius-card': 'var(--au-radius-card)',
+  '--bf-radius-ctl': 'var(--au-radius-ctl)',
+  '--bf-radius-pill': 'var(--au-radius-pill)',
   '--bf-font-sans': "'Schibsted Grotesk Variable', system-ui, sans-serif",
-  '--bf-font-mono': "'JetBrains Mono Variable', ui-monospace, monospace",
-  '--bf-shadow-lift': '0 12px 32px -16px rgb(0 0 0 / 0.6)',
+  '--bf-font-mono': 'var(--au-font-mono)',
+  '--bf-shadow-lift': 'var(--au-shadow-overlay)',
   '--bf-shimmer': 'rgb(167 139 250 / 0.06)',
   '--bf-focus': '0 0 0 2px var(--bf-bg), 0 0 0 4px var(--bf-brand)',
 } as const;

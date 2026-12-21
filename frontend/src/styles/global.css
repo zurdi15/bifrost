@@ -1,6 +1,18 @@
 @import './tokens.css';
 @import './animations.css';
 @import 'tailwindcss';
+/* Audhumla: its Tailwind bridge, the components' motion (without its document
+   defaults: the web keeps its own below) and the bifrost theme the --bf-*
+   tokens alias. */
+@import 'audhumla/tailwind.css';
+@import 'audhumla/motion.css';
+@import 'audhumla/themes/bifrost.css';
+
+/* The web reads in Schibsted Grotesk, where the theme's body face is Inter:
+   Audhumla's components follow the page. */
+:root {
+  --au-font-body: var(--bf-font-sans);
+}
 
 /* Map bf tokens into Tailwind 4 utilities (bg-surface, text-ink-muted, …).
    Utilities resolve through the CSS variables, so a future light theme only

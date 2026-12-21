@@ -38,6 +38,9 @@ protocol: [docs/protocol.md](docs/protocol.md), roadmap: [docs/roadmap.md](docs/
 
 - Design tokens: `frontend/src/tokens/index.ts` is the source of truth →
   `npm run build:tokens` generates `src/styles/tokens.css` (never edit the generated file).
+  The web is moving onto Audhumla (like the app): a `--bf-*` token with an Audhumla
+  counterpart aliases its `--au-*` variable from the `bifrost` theme; only Bifrost's own
+  (aurora, metric hues, "degraded"…) stay literal. New UI uses `Au*` components.
   `npm run guard:tokens` enforces: no hex colors, no raw cubic-bezier, no `text-[..px]`
   outside the tokens; `var(--bf-aurora)` only inside `src/lib/` and `src/layouts/`.
 - Animations: CSS only (no GSAP/framer-motion/auto-animate). Only `transform`/`opacity`
