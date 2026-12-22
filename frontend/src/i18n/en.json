@@ -671,6 +671,7 @@
     }
   },
   "scaffold": {
+    "files": "files",
     "title": "New service",
     "lede": "Exactly the files you would write by hand, shown before they land in Git. ArgoCD or the node's agent does the rest.",
     "steps": {

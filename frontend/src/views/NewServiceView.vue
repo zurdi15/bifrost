@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton, AuCard, AuCheckbox, AuChip, AuSelect } from 'audhumla';
+import { AuButton, AuCard, AuCheckbox, AuChip, AuSelect, AuTabs } from 'audhumla';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -512,20 +512,12 @@ function lineCount(text: string): number {
         <p v-else-if="previewState === 'error'" class="err">{{ previewError }}</p>
         <template v-else-if="preview">
           <p v-for="w in preview.warnings" :key="w" class="warning">{{ w }}</p>
-          <div class="file-tabs" role="tablist">
-            <button
-              v-for="path in files"
-              :key="path"
-              type="button"
-              class="file-tab bf-metric"
-              :class="{ active: activeFile === path }"
-              role="tab"
-              :aria-selected="activeFile === path"
-              @click="activeFile = path"
-            >
-              {{ path.split('/').pop() }}
-            </button>
-          </div>
+          <AuTabs
+            v-model="activeFile"
+            :tabs="files.map((path) => ({ value: path, label: path.split('/').pop() ?? path }))"
+            :label="t('scaffold.files')"
+            class="bf-metric"
+          />
           <header class="file-head">
             <span class="file-path bf-metric">{{ activeFile }}</span>
             <AuChip size="sm" class="bf-metric">{{ t('scaffold.lines', { n: lineCount(preview.files[activeFile] ?? '') }) }}</AuChip>
@@ -852,28 +844,6 @@ function lineCount(text: string): number {
   color: var(--bf-status-warn);
   background: var(--bf-status-warn-tint);
   border-radius: var(--bf-radius-ctl);
-}
-.file-tabs {
-  display: flex;
-  gap: 0.25rem;
-  flex-wrap: wrap;
-}
-.file-tab {
-  padding: 0.3rem 0.6rem;
-  border: 1px solid var(--bf-line);
-  border-radius: var(--bf-radius-pill);
-  background: transparent;
-  color: var(--bf-ink-muted);
-  font-size: 0.72rem;
-  cursor: pointer;
-  transition:
-    color var(--bf-dur-150),
-    border-color var(--bf-dur-150);
-}
-.file-tab.active {
-  color: var(--bf-brand);
-  border-color: var(--bf-brand);
-  background: var(--bf-brand-tint);
 }
 .file-head {
   display: flex;

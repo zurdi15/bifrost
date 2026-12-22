@@ -671,6 +671,7 @@
     }
   },
   "scaffold": {
+    "files": "ficheros",
     "title": "Nuevo servicio",
     "lede": "Exactamente los ficheros que escribirías a mano, a la vista antes de llegar a Git. ArgoCD o el agente del nodo hacen el resto.",
     "steps": {
