@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { AuTabs } from 'audhumla';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -39,34 +40,15 @@ watch(tab, (next) => {
   openPanel.value = null;
 });
 
-// The active-tab underline glides on transform only (translate + scale of a
-// 1px bar): left/width are not compositor-friendly, so we measure the tab.
-const servicesTab = ref<HTMLButtonElement | null>(null);
-const bookmarksTab = ref<HTMLButtonElement | null>(null);
-const tabsEl = ref<HTMLElement | null>(null);
-const ink = ref({ x: 0, w: 0 });
-function placeInk(): void {
-  const el = (tab.value === 'bookmarks' ? bookmarksTab : servicesTab).value;
-  if (el) ink.value = { x: el.offsetLeft, w: el.offsetWidth };
-}
-watch(tab, placeInk, { flush: 'post' });
-// Tabs change width outside our control (font load, the running count) and
-// slide sideways while the machines rail animates open/shut (the centered
-// row re-centers as .main resizes) — observing the nav itself catches both.
-let inkObserver: ResizeObserver | null = null;
+// The machines rail re-aligns whenever the main column relayouts.
+let railObserver: ResizeObserver | null = null;
 onMounted(() => {
-  placeInk();
-  inkObserver = new ResizeObserver(() => {
-    placeInk();
-    alignRail();
-  });
-  for (const el of [servicesTab.value, bookmarksTab.value, tabsEl.value, mainEl.value]) {
-    if (el) inkObserver.observe(el);
-  }
+  railObserver = new ResizeObserver(alignRail);
+  if (mainEl.value) railObserver.observe(mainEl.value);
   document.addEventListener('pointerdown', onDocPointerDown);
 });
 onBeforeUnmount(() => {
-  inkObserver?.disconnect();
+  railObserver?.disconnect();
   document.removeEventListener('pointerdown', onDocPointerDown);
 });
 
@@ -170,37 +152,21 @@ const railHidden = computed(() => tab.value !== 'services');
   <div class="dash" :class="{ 'with-aside': showAside, 'rail-off': railHidden }">
     <!-- Full-bleed row: the tab rule runs edge to edge, across the rail too,
          so it never shifts while the rail column animates open or shut. -->
-    <nav
-      ref="tabsEl"
+    <AuTabs
+      v-model="tab"
+      :tabs="[
+        {
+          value: 'services',
+          label: t('services.title'),
+          count: gridContainers.length > 0 ? `${runningCount}/${gridContainers.length}` : undefined,
+        },
+        { value: 'bookmarks', label: t('bookmarks.title') },
+      ]"
+      :label="t('nav.dashboard')"
+      align="center"
+      variant="caps"
       class="tabs"
-      role="tablist"
-      :style="{ '--ink-x': ink.x, '--ink-w': ink.w }"
-    >
-        <button
-          ref="servicesTab"
-          class="tab"
-          :class="{ active: tab === 'services' }"
-          role="tab"
-          :aria-selected="tab === 'services'"
-          @click="tab = 'services'"
-        >
-          {{ t('services.title') }}
-          <span v-if="gridContainers.length > 0" class="tab-count bf-metric">
-            {{ runningCount }}/{{ gridContainers.length }}
-          </span>
-        </button>
-        <button
-          ref="bookmarksTab"
-          class="tab"
-          :class="{ active: tab === 'bookmarks' }"
-          role="tab"
-          :aria-selected="tab === 'bookmarks'"
-          @click="tab = 'bookmarks'"
-        >
-          {{ t('bookmarks.title') }}
-        </button>
-        <span class="tab-ink" aria-hidden="true" />
-    </nav>
+    />
 
     <div ref="mainEl" class="main">
       <div ref="toolbarEl" class="toolbar">
@@ -335,54 +301,7 @@ const railHidden = computed(() => tab.value !== 'services');
 <style scoped>
 .tabs {
   grid-column: 1 / -1;
-  position: relative;
-  display: flex;
-  justify-content: center;
-  gap: 0.75rem;
   margin: 1rem 0 0.2rem;
-  border-bottom: 1px solid var(--bf-line);
-}
-.tab {
-  font: inherit;
-  font-size: 0.82rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  padding: 0.35rem 0.85rem 0.55rem;
-  border: none;
-  background: transparent;
-  color: var(--bf-ink-muted);
-  cursor: pointer;
-  transition: color var(--bf-dur-150);
-}
-.tab:hover {
-  color: var(--bf-ink);
-}
-.tab.active {
-  color: var(--bf-brand);
-}
-/* Underline: a 1px bar translated to the active tab and stretched to its
-   width — transform-only, so it glides between tabs. */
-.tab-ink {
-  position: absolute;
-  bottom: -1px;
-  left: 0;
-  width: 1px;
-  height: 2px;
-  background: var(--bf-brand);
-  transform: translateX(calc(var(--ink-x) * 1px)) scaleX(var(--ink-w));
-  transform-origin: 0 50%;
-  transition: transform var(--bf-dur-300) var(--bf-ease-spring);
-}
-.tab-count {
-  font-size: 0.66rem;
-  font-weight: 500;
-  color: var(--bf-ink-muted);
-  margin-left: 0.15rem;
-}
-.tab.active .tab-count {
-  color: var(--bf-brand);
-  opacity: 0.75;
 }
 /* ── shared toolbar ── */
 .toolbar {
