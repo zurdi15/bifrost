@@ -30,6 +30,16 @@ def client(tmp_path, monkeypatch) -> Iterator[TestClient]:
         yield test_client
 
 
+@pytest.fixture
+def quiet_delivery(client: TestClient) -> None:
+    """For tests that drive a DeliveryWorker by hand: stop the app's own.
+
+    The app's worker polls for due deliveries in the background; left
+    running, it claims a seeded delivery before the test's worker does, so
+    the test's run_once finds nothing to send (or an attempt too many)."""
+    client.portal.call(client.app.state.delivery.stop)
+
+
 def hello_frame(hostname: str = "testnode", proto: int = 1) -> str:
     return json.dumps(
         {

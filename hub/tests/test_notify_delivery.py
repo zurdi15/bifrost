@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import threading
 import time
 
 import httpx
@@ -50,7 +51,7 @@ def delivery_row(delivery_id: int) -> NotificationDelivery:
         return row
 
 
-def test_success_marks_sent(client, monkeypatch):
+def test_success_marks_sent(client, quiet_delivery, monkeypatch):
     sent = []
     monkeypatch.setattr(
         channels,
@@ -65,7 +66,7 @@ def test_success_marks_sent(client, monkeypatch):
     assert len(sent) == 1
 
 
-def test_backoff_then_failed_event(client, monkeypatch):
+def test_backoff_then_failed_event(client, quiet_delivery, monkeypatch):
     monkeypatch.setattr(channels, "transport", httpx.MockTransport(lambda r: httpx.Response(503)))
     bus = EventBus()
     queue = bus.subscribe()
@@ -89,7 +90,7 @@ def test_backoff_then_failed_event(client, monkeypatch):
     assert event.data["title"] == "berserk 0.44.0 desplegado"
 
 
-def test_claims_are_exclusive(client, monkeypatch):
+def test_claims_are_exclusive(client, quiet_delivery, monkeypatch):
     calls = []
 
     async def slow(request: httpx.Request) -> httpx.Response:
@@ -107,7 +108,36 @@ def test_claims_are_exclusive(client, monkeypatch):
     assert len(calls) == 1
 
 
-def test_release_claims_on_start(client):
+def test_stop_waits_for_a_claim_in_flight(client, quiet_delivery, monkeypatch):
+    # Cancelling the loop does not stop a claim already in its thread: stop()
+    # must wait for it and hand back what it took, not leave it 'sending'.
+    _, did = seed()
+    started, go_on = threading.Event(), threading.Event()
+    claim = DeliveryWorker._claim_due
+
+    def held_claim(self, now):
+        started.set()
+        go_on.wait(5)
+        return claim(self, now)
+
+    monkeypatch.setattr(DeliveryWorker, "_claim_due", held_claim)
+
+    async def scenario() -> None:
+        worker = DeliveryWorker()
+        await worker.start()
+        await asyncio.to_thread(started.wait, 5)
+        stopping = asyncio.create_task(worker.stop())
+        await asyncio.sleep(0.1)
+        assert not stopping.done()
+        go_on.set()
+        await stopping
+
+    asyncio.run(scenario())
+    row = delivery_row(did)
+    assert (row.status, row.attempts) == ("pending", 0)
+
+
+def test_release_claims_on_start(client, quiet_delivery):
     _, did = seed()
     with session_scope() as session:
         session.get(NotificationDelivery, did).status = "sending"

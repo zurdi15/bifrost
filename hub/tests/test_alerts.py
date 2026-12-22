@@ -87,7 +87,7 @@ def test_alert_kinds(client):
     assert "metrics.live" not in kinds and "containers.updated" not in kinds
 
 
-def test_engine_records_once_and_queues_deliveries(client, monkeypatch):
+def test_engine_records_once_and_queues_deliveries(client, quiet_delivery, monkeypatch):
     sent = capture(monkeypatch)
     rule(
         client,
@@ -171,7 +171,7 @@ def test_recovery_is_not_muted_by_the_failure_cooldown(client, monkeypatch):
     assert down is not None and up is not None
 
 
-def test_engine_severity_filter_and_match(client, monkeypatch):
+def test_engine_severity_filter_and_match(client, quiet_delivery, monkeypatch):
     sent = capture(monkeypatch)
     rule(client, name="warnings", kind="*", notifier="webhook", target="https://hooks.example/w")
     rule(

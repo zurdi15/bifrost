@@ -88,7 +88,7 @@ def test_size_cut():
     assert small["truncated"] is False and small["body"] == "Sin latido."
 
 
-def test_dead_subscription_marks_the_device_gone_and_says_so(client, stub):
+def test_dead_subscription_marks_the_device_gone_and_says_so(client, quiet_delivery, stub):
     stub.statuses = [410]
     device = register(Phone())
     _, did = seed(channel="push", target=str(device))
@@ -108,7 +108,7 @@ def test_dead_subscription_marks_the_device_gone_and_says_so(client, stub):
     assert delivery_row(again).status == "gone" and stub.calls == []
 
 
-def test_413_shrinks_and_retries_once(client, stub):
+def test_413_shrinks_and_retries_once(client, quiet_delivery, stub):
     stub.statuses = [413, 201]
     device = register(Phone())
     _, did = seed(channel="push", target=str(device))
@@ -116,7 +116,7 @@ def test_413_shrinks_and_retries_once(client, stub):
     assert delivery_row(did).status == "sent" and len(stub.calls) == 2
 
 
-def test_other_failures_retry_with_backoff(client, stub):
+def test_other_failures_retry_with_backoff(client, quiet_delivery, stub):
     stub.statuses = [503]
     device = register(Phone())
     _, did = seed(channel="push", target=str(device))
@@ -126,7 +126,7 @@ def test_other_failures_retry_with_backoff(client, stub):
     assert "push.example" in row.last_error and "/up/abc" not in row.last_error
 
 
-def test_dismiss_gives_up_after_one_retry(client, stub):
+def test_dismiss_gives_up_after_one_retry(client, quiet_delivery, stub):
     stub.statuses = [503, 503]
     device = register(Phone())
     with session_scope() as session:

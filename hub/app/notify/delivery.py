@@ -43,6 +43,9 @@ class DeliveryWorker:
         self._wake = asyncio.Event()
         self._task: asyncio.Task | None = None
         self._lock = asyncio.Lock()
+        # The claim of the cycle in flight. It runs in a thread, which a
+        # cancelled task does not stop: stop() waits for it.
+        self._claiming: asyncio.Future[list[dict]] | None = None
 
     def kick(self) -> None:
         self._wake.set()
@@ -52,10 +55,20 @@ class DeliveryWorker:
         self._task = asyncio.create_task(self._loop(), name="notify-delivery")
 
     async def stop(self) -> None:
-        if self._task is not None:
-            self._task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await self._task
+        """Stop the loop; nothing it started claims anything afterwards.
+
+        Cancelling the task does not stop a claim already running in its
+        thread: left alone, it would take deliveries after stop() returned
+        and leave them 'sending'. Wait for it, then hand back what it took."""
+        if self._task is None:
+            return
+        self._task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await self._task
+        if self._claiming is not None and not self._claiming.done():
+            with contextlib.suppress(Exception):
+                await self._claiming
+        await asyncio.to_thread(self._release_claims)
 
     async def _loop(self) -> None:
         while True:
@@ -74,7 +87,10 @@ class DeliveryWorker:
     async def run_once(self, now: int | None = None) -> int:
         """Send what is due; returns how many deliveries were attempted."""
         async with self._lock:
-            due = await asyncio.to_thread(self._claim_due, now or int(time.time()))
+            self._claiming = asyncio.ensure_future(
+                asyncio.to_thread(self._claim_due, now or int(time.time()))
+            )
+            due = await asyncio.shield(self._claiming)
             if not due:
                 return 0
             gate = asyncio.Semaphore(IN_FLIGHT)
