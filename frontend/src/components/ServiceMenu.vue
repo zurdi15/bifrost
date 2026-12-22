@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { AuMenu, confirm, type AuMenuEntry } from 'audhumla';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { Ellipsis, Info } from '@lucide/vue';
@@ -12,11 +13,11 @@ import { availableActions, drawerPath, targetFor, type ServiceAction } from '@/u
 
 // The ⋯ menu of a service card: the actions its state allows, each going
 // through control.run() (which sends the browser to log in when needed).
-// Confirmations happen inline — the item turns into a yes/no row.
+// Actions that need it are confirmed in a dialog first, as in the app.
 const props = withDefaults(
   defineProps<{
     card: ContainerInfo;
-    /** Where the popover opens relative to the trigger. */
+    /** Where the menu opens relative to the trigger. */
     placement?: 'up' | 'down';
     /** Hide the "details" entry (the drawer already is the details). */
     noDetails?: boolean;
@@ -33,36 +34,26 @@ const actions = computed(() => availableActions(props.card));
 const busy = computed(() => !!target.value && control.isBusy(target.value));
 const displayName = computed(() => props.card.meta.name || props.card.name);
 
-const open = ref(false);
-const confirming = ref<string | null>(null);
-const root = ref<HTMLElement | null>(null);
-
 function label(action: ServiceAction): string {
   return te(action.labelKey) ? t(action.labelKey) : action.kind;
-}
-
-function toggle(): void {
-  open.value = !open.value;
-  confirming.value = null;
-}
-
-function close(): void {
-  open.value = false;
-  confirming.value = null;
 }
 
 async function pick(action: ServiceAction): Promise<void> {
   if (busy.value || !target.value) return;
   if (action.href) {
-    close();
     void router.push(action.href);
     return;
   }
-  if (action.confirm && confirming.value !== action.kind) {
-    confirming.value = action.kind;
-    return;
+  if (action.confirm) {
+    const ok = await confirm({
+      title: `${label(action)} ${displayName.value}?`,
+      description: action.noteKey ? t(action.noteKey) : undefined,
+      confirmLabel: label(action),
+      cancelLabel: t('actions.cancel'),
+      tone: action.danger ? 'danger' : 'default',
+    });
+    if (!ok) return;
   }
-  close();
   await control.run(
     action.kind,
     target.value,
@@ -71,85 +62,41 @@ async function pick(action: ServiceAction): Promise<void> {
   );
 }
 
-function details(): void {
-  close();
-  if (target.value) void router.push(drawerPath(target.value));
-}
-
-function onDocPointerDown(event: PointerEvent): void {
-  if (open.value && !root.value?.contains(event.target as Node)) close();
-}
-function onDocKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape') close();
-}
-onMounted(() => {
-  document.addEventListener('pointerdown', onDocPointerDown);
-  document.addEventListener('keydown', onDocKeydown);
-});
-onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', onDocPointerDown);
-  document.removeEventListener('keydown', onDocKeydown);
-});
+const items = computed<AuMenuEntry[]>(() => [
+  ...(busy.value ? [{ type: 'label' as const, label: t('actions.busy') }] : []),
+  ...actions.value.map((action) => ({
+    label: label(action),
+    icon: ACTION_ICON[action.icon],
+    tone: action.danger ? ('danger' as const) : action.highlight ? ('accent' as const) : ('default' as const),
+    disabled: busy.value,
+    onSelect: () => void pick(action),
+  })),
+  ...(props.noDetails
+    ? []
+    : [
+        ...(actions.value.length > 0 ? [{ type: 'separator' as const }] : []),
+        {
+          label: t('actions.details'),
+          icon: Info,
+          onSelect: () => {
+            if (target.value) void router.push(drawerPath(target.value));
+          },
+        },
+      ]),
+]);
 </script>
 
 <template>
   <!-- Cards are links: nothing inside the menu may bubble into navigation. -->
-  <span ref="root" class="menu" :class="placement" @click.stop.prevent @pointerdown.stop>
-    <button
-      type="button"
-      class="trigger"
-      :class="{ open, busy }"
-      :aria-label="t('actions.menu')"
-      :aria-expanded="open"
-      @click="toggle"
-    >
-      <span v-if="busy" class="spinner" aria-hidden="true" />
-      <BfIcon v-else :icon="Ellipsis" :size="14" />
-    </button>
-
-    <div v-if="open" class="popover bf-pop-in" role="menu">
-      <p v-if="busy" class="busy-note">{{ t('actions.busy') }}</p>
-      <template v-for="action in actions" :key="action.kind">
-        <div v-if="confirming === action.kind" class="confirm" role="none">
-          <span class="confirm-text" :class="{ danger: action.danger }">
-            {{ label(action) }} {{ displayName }}?
-          </span>
-          <span v-if="action.noteKey" class="note">{{ t(action.noteKey) }}</span>
-          <span class="confirm-row">
-            <button
-              type="button"
-              class="yes"
-              :class="{ danger: action.danger }"
-              @click="pick(action)"
-            >
-              {{ t('actions.yes') }}
-            </button>
-            <button type="button" class="no" @click="confirming = null">
-              {{ t('actions.no') }}
-            </button>
-          </span>
-        </div>
-        <button
-          v-else
-          type="button"
-          role="menuitem"
-          class="item"
-          :class="{ danger: action.danger, highlight: action.highlight }"
-          :disabled="busy"
-          @click="pick(action)"
-        >
-          <BfIcon :icon="ACTION_ICON[action.icon]" :size="14" />
-          {{ label(action) }}
+  <span class="menu" @click.stop.prevent @pointerdown.stop>
+    <AuMenu :items="items" :title="t('actions.menu')" :side="placement === 'up' ? 'top' : 'bottom'" align="end">
+      <template #trigger>
+        <button type="button" class="trigger" :class="{ busy }" :aria-label="t('actions.menu')">
+          <span v-if="busy" class="spinner" aria-hidden="true" />
+          <BfIcon v-else :icon="Ellipsis" :size="14" />
         </button>
       </template>
-      <template v-if="!noDetails">
-        <hr v-if="actions.length > 0" class="sep" />
-        <button type="button" role="menuitem" class="item" @click="details">
-          <BfIcon :icon="Info" :size="14" />
-          {{ t('actions.details') }}
-        </button>
-      </template>
-    </div>
+    </AuMenu>
   </span>
 </template>
 
@@ -175,7 +122,7 @@ onBeforeUnmount(() => {
     border-color var(--bf-dur-150);
 }
 .trigger:hover,
-.trigger.open {
+.trigger[aria-expanded='true'] {
   color: var(--bf-ink);
   border-color: var(--bf-line-hover);
 }
@@ -191,131 +138,5 @@ onBeforeUnmount(() => {
   border: 2px solid var(--bf-brand-tint);
   border-top-color: var(--bf-brand);
   animation: bf-rotate 0.9s linear infinite;
-}
-.popover {
-  position: absolute;
-  right: 0;
-  z-index: 30;
-  min-width: 11rem;
-  display: flex;
-  flex-direction: column;
-  padding: 0.3rem;
-  border: 1px solid var(--bf-line-strong);
-  border-radius: var(--bf-radius-ctl);
-  background: color-mix(in srgb, var(--bf-surface-raised) 96%, transparent);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  box-shadow: var(--bf-shadow-lift);
-  text-align: left;
-}
-.up .popover {
-  bottom: calc(100% + 6px);
-}
-.down .popover {
-  top: calc(100% + 6px);
-}
-.busy-note {
-  margin: 0;
-  padding: 0.35rem 0.55rem 0.45rem;
-  font-size: 0.7rem;
-  color: var(--bf-brand);
-}
-.item {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  width: 100%;
-  padding: 0.42rem 0.55rem;
-  border: 0;
-  border-radius: var(--bf-radius-ctl);
-  background: transparent;
-  color: var(--bf-ink);
-  font: inherit;
-  font-size: 0.8rem;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background-color var(--bf-dur-150);
-}
-.item:hover:not(:disabled) {
-  background: var(--bf-brand-tint);
-}
-.item:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.item.danger {
-  color: var(--bf-status-down);
-}
-/* Something to act on (drift, clone behind, OutOfSync): the brand tone. */
-.item.highlight {
-  color: var(--bf-brand);
-}
-.item.danger:hover:not(:disabled) {
-  background: var(--bf-status-down-tint);
-}
-.sep {
-  margin: 0.25rem 0.3rem;
-  border: 0;
-  border-top: 1px solid var(--bf-line);
-}
-/* Inline confirmation replaces the item: no modal, no focus jump. */
-.confirm {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  padding: 0.45rem 0.55rem;
-  border-radius: var(--bf-radius-ctl);
-  background: var(--bf-surface-sunken);
-  animation: bf-fade-in var(--bf-dur-150) both;
-}
-.confirm-text {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--bf-ink-strong);
-  white-space: nowrap;
-}
-.confirm-text.danger {
-  color: var(--bf-status-down);
-}
-.note {
-  font-size: 0.7rem;
-  color: var(--bf-status-warn);
-  white-space: normal;
-  max-width: 16rem;
-}
-.confirm-row {
-  display: flex;
-  gap: 0.35rem;
-}
-.yes,
-.no {
-  flex: 1;
-  padding: 0.28rem 0.5rem;
-  border: 1px solid var(--bf-line-strong);
-  border-radius: var(--bf-radius-ctl);
-  background: transparent;
-  color: var(--bf-ink);
-  font: inherit;
-  font-size: 0.75rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background-color var(--bf-dur-150),
-    border-color var(--bf-dur-150);
-}
-.yes {
-  background: var(--bf-brand-tint);
-  border-color: transparent;
-  color: var(--bf-brand);
-}
-.yes.danger {
-  background: var(--bf-status-down-tint);
-  color: var(--bf-status-down);
-}
-.yes:hover {
-  border-color: currentColor;
-}
-.no:hover {
-  border-color: var(--bf-line-hover);
 }
 </style>

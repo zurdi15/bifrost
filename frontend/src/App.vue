@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { AuConfirmHost } from 'audhumla';
 import { onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
@@ -37,4 +38,6 @@ watch(
       </Transition>
     </RouterView>
   </AppLayout>
+  <!-- confirm() from anywhere (a service action) opens its dialog here. -->
+  <AuConfirmHost />
 </template>

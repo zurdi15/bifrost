@@ -774,9 +774,6 @@ async function save(): Promise<void> {
   padding-right: 3.4rem;
 }
 /* An open action menu must float above sibling cards. */
-.container-card:has(.popover) {
-  z-index: 12;
-}
 .reason {
   max-width: 100%;
   overflow: hidden;

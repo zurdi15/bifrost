@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, ref, useId, watch, type Component } from 'vue';
+import { AuMenu, type AuMenuEntry } from 'audhumla';
+import { computed, type Component } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { Ellipsis } from '@lucide/vue';
 
 import BfIcon from '@/lib/primitives/BfIcon.vue';
 
-// The nav's overflow: sections visited less often, behind one ⋯ slot. The
-// menu floats over the page (never pushes it) and closes on navigation,
-// Escape or a click elsewhere. Desktop opens it downward, the dock upward.
+// The nav's overflow: sections visited less often, behind one ⋯ slot, in an
+// AuMenu (floats, closes on Escape or a click elsewhere, a sheet on touch).
+// Desktop opens it downward, the dock upward.
 export interface NavEntry {
   to: string;
   key: string;
@@ -26,10 +27,7 @@ const props = defineProps<{
 
 const { t } = useI18n();
 const route = useRoute();
-const open = ref(false);
-const root = ref<HTMLElement | null>(null);
-const button = ref<HTMLButtonElement | null>(null);
-const menuId = useId();
+const router = useRouter();
 
 const badge = computed(() => props.items.reduce((sum, item) => sum + item.badge, 0));
 
@@ -37,65 +35,40 @@ function isCurrent(item: NavEntry): boolean {
   return route.path === item.to || route.path.startsWith(`${item.to}/`);
 }
 
-function close(refocus = false): void {
-  open.value = false;
-  if (refocus) button.value?.focus();
-}
-
-function onPointerDown(event: PointerEvent): void {
-  if (!root.value?.contains(event.target as Node)) close();
-}
-function onKey(event: KeyboardEvent): void {
-  if (event.key === 'Escape') close(true);
-}
-
-watch(open, (isOpen) => {
-  if (isOpen) {
-    document.addEventListener('pointerdown', onPointerDown, true);
-    document.addEventListener('keydown', onKey);
-  } else {
-    document.removeEventListener('pointerdown', onPointerDown, true);
-    document.removeEventListener('keydown', onKey);
-  }
-});
-watch(
-  () => route.path,
-  () => close(),
+// The current page is the accent item, as the active slot is in the bar.
+const entries = computed<AuMenuEntry[]>(() =>
+  props.items.map((item) => ({
+    label: t(item.key),
+    icon: item.icon,
+    tone: isCurrent(item) ? ('accent' as const) : ('default' as const),
+    count: item.badge > 0 ? item.badge : undefined,
+    onSelect: () => void router.push(item.to),
+  })),
 );
-onScopeDispose(() => close());
 </script>
 
 <template>
-  <div ref="root" class="more" :class="placement">
-    <button
-      ref="button"
-      type="button"
-      class="more-btn"
-      :class="{ active, open, 'bf-tip-bottom': placement === 'down' }"
-      :aria-label="t('nav.more')"
-      :aria-expanded="open"
-      :aria-controls="menuId"
-      :title="placement === 'up' ? t('nav.more') : undefined"
-      :data-bf-tip="placement === 'down' && !open ? t('nav.more') : undefined"
-      @click="open = !open"
+  <div class="more" :class="placement">
+    <AuMenu
+      :items="entries"
+      :title="t('nav.more')"
+      :side="placement === 'down' ? 'bottom' : 'top'"
+      align="center"
     >
-      <BfIcon :icon="Ellipsis" :size="size" />
-      <span v-if="badge > 0" class="badge bf-metric">{{ badge }}</span>
-    </button>
-    <ul v-if="open" :id="menuId" class="menu">
-      <li v-for="item in items" :key="item.to">
-        <RouterLink
-          :to="item.to"
-          class="entry"
-          :class="{ current: isCurrent(item) }"
-          :aria-current="isCurrent(item) ? 'page' : undefined"
+      <template #trigger>
+        <button
+          type="button"
+          class="more-btn"
+          :class="{ active, 'bf-tip-bottom': placement === 'down' }"
+          :aria-label="t('nav.more')"
+          :title="placement === 'up' ? t('nav.more') : undefined"
+          :data-bf-tip="placement === 'down' ? t('nav.more') : undefined"
         >
-          <BfIcon :icon="item.icon" :size="18" />
-          <span class="label">{{ t(item.key) }}</span>
-          <span v-if="item.badge > 0" class="count bf-metric">{{ item.badge }}</span>
-        </RouterLink>
-      </li>
-    </ul>
+          <BfIcon :icon="Ellipsis" :size="size" />
+          <span v-if="badge > 0" class="badge bf-metric">{{ badge }}</span>
+        </button>
+      </template>
+    </AuMenu>
   </div>
 </template>
 
@@ -121,7 +94,7 @@ onScopeDispose(() => close());
   transition: color var(--bf-dur-150);
 }
 .more-btn:hover,
-.more-btn.open {
+.more-btn[aria-expanded='true'] {
   color: var(--bf-ink);
 }
 .more-btn.active {
@@ -144,64 +117,5 @@ onScopeDispose(() => close());
   font-weight: 700;
   line-height: 1;
   pointer-events: none;
-}
-.menu {
-  position: absolute;
-  right: -0.28rem;
-  min-width: 13rem;
-  margin: 0;
-  padding: 0.35rem;
-  list-style: none;
-  border: 1px solid var(--bf-line);
-  border-radius: var(--bf-radius-card);
-  background: var(--bf-surface-raised);
-  box-shadow: var(--bf-shadow-lift);
-  animation: more-in var(--bf-dur-150) var(--bf-ease-spring) both;
-}
-.down .menu {
-  top: calc(100% + 0.6rem);
-  transform-origin: top right;
-}
-.up .menu {
-  bottom: calc(100% + 0.75rem);
-  transform-origin: bottom right;
-}
-@keyframes more-in {
-  from {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-.entry {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  padding: 0.55rem 0.7rem;
-  border-radius: var(--bf-radius-ctl);
-  text-decoration: none;
-  color: var(--bf-ink-secondary);
-  font-size: 0.85rem;
-  transition:
-    color var(--bf-dur-150),
-    background-color var(--bf-dur-150);
-}
-.entry:hover {
-  color: var(--bf-ink);
-  background: var(--bf-surface);
-}
-.entry.current {
-  color: var(--bf-brand);
-  background: var(--bf-brand-tint);
-}
-.label {
-  flex: 1;
-}
-.count {
-  font-size: 0.7rem;
-  color: var(--bf-ink-muted);
 }
 </style>
