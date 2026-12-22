@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuTabs } from 'audhumla';
+import { AuMenu, type AuMenuEntry, AuTabs } from 'audhumla';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -37,7 +37,6 @@ const tab = computed<'services' | 'bookmarks'>({
 const swap = ref<'left' | 'right'>('right');
 watch(tab, (next) => {
   swap.value = next === 'bookmarks' ? 'right' : 'left';
-  openPanel.value = null;
 });
 
 // The machines rail re-aligns whenever the main column relayouts.
@@ -45,12 +44,8 @@ let railObserver: ResizeObserver | null = null;
 onMounted(() => {
   railObserver = new ResizeObserver(alignRail);
   if (mainEl.value) railObserver.observe(mainEl.value);
-  document.addEventListener('pointerdown', onDocPointerDown);
 });
-onBeforeUnmount(() => {
-  railObserver?.disconnect();
-  document.removeEventListener('pointerdown', onDocPointerDown);
-});
+onBeforeUnmount(() => railObserver?.disconnect());
 
 // ── machines rail alignment ──
 // The first machine card sits level with the first service card whatever the
@@ -121,24 +116,34 @@ const searchPlaceholder = computed(() =>
   tab.value === 'services' ? t('services.searchPlaceholder') : t('bookmarks.searchPlaceholder'),
 );
 
-const openPanel = ref<'group' | 'filter' | null>(null);
-function togglePanel(panel: 'group' | 'filter'): void {
-  openPanel.value = openPanel.value === panel ? null : panel;
-}
-// Picking a mode is a radio choice — the panel has done its job, close it.
-function pickMode(mode: (typeof GROUP_MODES)[number]['id']): void {
-  dash.groupMode = mode;
-  openPanel.value = null;
-}
-function toggleNode(uuid: string): void {
-  dash.nodeFilter = dash.nodeFilter === uuid ? null : uuid;
-}
-const toolbarEl = ref<HTMLElement | null>(null);
-function onDocPointerDown(event: PointerEvent): void {
-  if (openPanel.value && !toolbarEl.value?.contains(event.target as Node)) {
-    openPanel.value = null;
-  }
-}
+// Group and filter are floating menus, as in the app: a mode is a radio
+// choice, the filters toggle.
+const groupItems = computed<AuMenuEntry[]>(() =>
+  GROUP_MODES.map((mode) => ({
+    label: t(mode.label),
+    checked: dash.groupMode === mode.id,
+    onSelect: () => (dash.groupMode = mode.id),
+  })),
+);
+const filterItems = computed<AuMenuEntry[]>(() => [
+  ...(live.hiddenContainers.length > 0
+    ? [
+        {
+          label: t('service.showHidden', { count: live.hiddenContainers.length }),
+          icon: EyeOff,
+          checked: dash.showHidden,
+          onSelect: () => (dash.showHidden = !dash.showHidden),
+        },
+        { type: 'separator' as const },
+      ]
+    : []),
+  { type: 'label' as const, label: t('services.byNode') },
+  ...sources.value.map((source) => ({
+    label: source.name,
+    checked: dash.nodeFilter === source.uuid,
+    onSelect: () => (dash.nodeFilter = dash.nodeFilter === source.uuid ? null : source.uuid),
+  })),
+]);
 // No machines → give services the full width.
 const showAside = computed(() => nodeCards.value.length > 0);
 // The rail belongs to the services tab; bookmarks gets the full width. The
@@ -169,36 +174,35 @@ const railHidden = computed(() => tab.value !== 'services');
     />
 
     <div ref="mainEl" class="main">
-      <div ref="toolbarEl" class="toolbar">
+      <div class="toolbar">
         <template v-if="tab === 'services' && hasServices">
-          <button
-            class="action"
-            :class="{ open: openPanel === 'group' }"
-            type="button"
-            :aria-expanded="openPanel === 'group'"
-            :aria-label="t('services.groupBy')"
-            @click="togglePanel('group')"
-          >
-            <BfIcon :icon="Layers" :size="14" />
-            <span class="action-label">{{ t('services.groupBy') }}</span>
-            <span class="action-hint">{{ t(currentModeLabel) }}</span>
-            <BfIcon class="chev" :icon="ChevronDown" :size="14" />
-          </button>
-          <button
-            class="action"
-            :class="{ open: openPanel === 'filter', engaged: activeFilters > 0 }"
-            type="button"
-            :aria-expanded="openPanel === 'filter'"
-            :aria-label="t('services.filterBy')"
-            @click="togglePanel('filter')"
-          >
-            <BfIcon :icon="Filter" :size="14" />
-            <span class="action-label">{{ t('services.filterBy') }}</span>
-            <span v-if="activeFilters > 0" class="action-count bf-metric">
-              {{ activeFilters }}
-            </span>
-            <BfIcon class="chev" :icon="ChevronDown" :size="14" />
-          </button>
+          <AuMenu :items="groupItems" :title="t('services.groupBy')" align="end">
+            <template #trigger>
+              <button class="action" type="button" :aria-label="t('services.groupBy')">
+                <BfIcon :icon="Layers" :size="14" />
+                <span class="action-label">{{ t('services.groupBy') }}</span>
+                <span class="action-hint">{{ t(currentModeLabel) }}</span>
+                <BfIcon class="chev" :icon="ChevronDown" :size="14" />
+              </button>
+            </template>
+          </AuMenu>
+          <AuMenu :items="filterItems" :title="t('services.filterBy')" align="end">
+            <template #trigger>
+              <button
+                class="action"
+                :class="{ engaged: activeFilters > 0 }"
+                type="button"
+                :aria-label="t('services.filterBy')"
+              >
+                <BfIcon :icon="Filter" :size="14" />
+                <span class="action-label">{{ t('services.filterBy') }}</span>
+                <span v-if="activeFilters > 0" class="action-count bf-metric">
+                  {{ activeFilters }}
+                </span>
+                <BfIcon class="chev" :icon="ChevronDown" :size="14" />
+              </button>
+            </template>
+          </AuMenu>
         </template>
         <ExpandingSearch
           v-model="dash.query"
@@ -216,53 +220,6 @@ const railHidden = computed(() => tab.value !== 'services');
           <span class="action-label">{{ t('services.new') }}</span>
         </RouterLink>
 
-        <!-- Floating option panels: anchored here so opening one never
-             reflows the content below. Same chip language for both. -->
-        <div
-          v-if="openPanel === 'group'"
-          class="panel"
-          role="group"
-          :aria-label="t('services.groupBy')"
-        >
-          <button
-            v-for="mode in GROUP_MODES"
-            :key="mode.id"
-            class="filter"
-            :class="{ active: dash.groupMode === mode.id }"
-            type="button"
-            :aria-pressed="dash.groupMode === mode.id"
-            @click="pickMode(mode.id)"
-          >
-            {{ t(mode.label) }}
-          </button>
-        </div>
-        <div
-          v-else-if="openPanel === 'filter'"
-          class="panel"
-          role="group"
-          :aria-label="t('services.filterBy')"
-        >
-          <button
-            v-if="live.hiddenContainers.length > 0"
-            class="filter"
-            :class="{ active: dash.showHidden }"
-            type="button"
-            @click="dash.showHidden = !dash.showHidden"
-          >
-            <BfIcon :icon="EyeOff" :size="12" />
-            {{ t('service.showHidden', { count: live.hiddenContainers.length }) }}
-          </button>
-          <button
-            v-for="source in sources"
-            :key="source.uuid"
-            class="filter"
-            :class="{ active: dash.nodeFilter === source.uuid }"
-            type="button"
-            @click="toggleNode(source.uuid)"
-          >
-            {{ source.name }}
-          </button>
-        </div>
       </div>
 
       <div
@@ -337,7 +294,7 @@ const railHidden = computed(() => tab.value !== 'services');
   border-color: var(--bf-line-hover);
   color: var(--bf-ink);
 }
-.action.open {
+.action[aria-expanded='true'] {
   color: var(--bf-ink);
   background: var(--bf-surface-raised);
 }
@@ -367,66 +324,9 @@ const railHidden = computed(() => tab.value !== 'services');
 .chev {
   transition: transform var(--bf-dur-150);
 }
-.action.open .chev {
+.action[aria-expanded='true'] .chev {
   transform: rotate(180deg);
 }
-/* Floating option panel: anchored under the toolbar's right edge so opening
-   it never reflows the grid below. Drops in; leaves instantly. */
-.panel {
-  position: absolute;
-  top: calc(100% + 0.35rem);
-  right: 0;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  max-width: 100%;
-  padding: 0.5rem;
-  border: 1px solid var(--bf-line-strong);
-  border-radius: var(--bf-radius-ctl);
-  background: var(--bf-surface-raised);
-  box-shadow: var(--bf-shadow-lift);
-  animation: dash-drop-in var(--bf-dur-300) var(--bf-ease-spring) both;
-}
-@keyframes dash-drop-in {
-  from {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-.filter {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  font: inherit;
-  font-size: 0.72rem;
-  padding: 0.15rem 0.6rem;
-  border-radius: var(--bf-radius-pill);
-  border: 1px solid var(--bf-line);
-  background: transparent;
-  color: var(--bf-ink-muted);
-  cursor: pointer;
-  transition:
-    color var(--bf-dur-150),
-    border-color var(--bf-dur-150),
-    background-color var(--bf-dur-150);
-}
-.filter:hover {
-  border-color: var(--bf-line-hover);
-  color: var(--bf-ink);
-}
-.filter.active {
-  color: var(--bf-brand);
-  border-color: var(--bf-brand);
-  background: var(--bf-brand-tint);
-}
-
 /* Narrow screens: the expanded search field would shove the group/filter
    pills off the left edge. While it's open the pills yield the row (exits
    are instant by design); closing the search brings them straight back. */
