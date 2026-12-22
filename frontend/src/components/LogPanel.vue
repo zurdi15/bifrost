@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { WEB_TONE } from '@/tokens';
-import { AuButton, AuChip, AuSelect } from 'audhumla';
+import { AuButton, AuCheckbox, AuChip, AuSelect } from 'audhumla';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Eraser, RefreshCw } from '@lucide/vue';
@@ -194,15 +194,9 @@ onBeforeUnmount(disconnect);
           <span class="ctl-label">{{ t('logs.container') }}</span>
           <AuSelect v-model="container" size="sm" :items="containersOf.map((c) => ({ value: c, label: c }))" :label="t('logs.container')" class="bf-metric w-auto" />
         </label>
-        <label class="ctl check">
-          <input v-model="previous" type="checkbox" />
-          {{ t('logs.previous') }}
-        </label>
+        <AuCheckbox v-model="previous" class="ctl check">{{ t('logs.previous') }}</AuCheckbox>
       </template>
-      <label class="ctl check">
-        <input v-model="follow" type="checkbox" />
-        {{ t('logs.follow') }}
-      </label>
+      <AuCheckbox v-model="follow" class="ctl check">{{ t('logs.follow') }}</AuCheckbox>
       <span class="spacer" />
       <span v-if="lineCount > 0" class="count bf-metric">{{ t('logs.lines', { n: lineCount }) }}</span>
       <AuChip size="sm" class="bf-metric" v-if="statusText" :tone="WEB_TONE[tone]">{{ statusText }}</AuChip>

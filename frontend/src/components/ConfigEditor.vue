@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton, AuCard, AuChip } from 'audhumla';
+import { AuButton, AuCard, AuCheckbox, AuChip } from 'audhumla';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
@@ -143,10 +143,7 @@ async function commitSecret(): Promise<void> {
               {{ t('drawer.config.addKey') }}
             </AuButton>
             <span class="spacer" />
-            <label class="check">
-              <input v-model="cmRestart" type="checkbox" />
-              {{ t('drawer.config.restart') }}
-            </label>
+            <AuCheckbox v-model="cmRestart" class="check">{{ t('drawer.config.restart') }}</AuCheckbox>
             <AuButton
               size="sm"
               variant="primary"

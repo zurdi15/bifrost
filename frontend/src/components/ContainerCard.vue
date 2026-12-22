@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { WEB_TONE } from '@/tokens';
-import { AuButton, AuCard, AuChip } from 'audhumla';
+import { AuButton, AuCard, AuCheckbox, AuChip } from 'audhumla';
 import { computed, reactive, ref, watch, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
@@ -280,10 +280,7 @@ async function save(): Promise<void> {
         <input v-model="form.icon" class="field bf-metric" :placeholder="placeholderFor('icon')" />
         <input v-model="form.url" class="field bf-metric" :placeholder="placeholderFor('url')" />
         <input v-model="form.group" class="field" :placeholder="placeholderFor('group')" />
-        <label class="hide-row">
-          <input v-model="form.hide" type="checkbox" />
-          {{ t('service.hide') }}
-        </label>
+        <AuCheckbox v-model="form.hide" class="hide-row">{{ t('service.hide') }}</AuCheckbox>
         <p v-if="inheritedKeys.length > 0" class="inherit-hint">
           {{ t('service.inheritHint', { keys: inheritedKeys.join(', ') }) }}
         </p>

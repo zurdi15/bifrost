@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { WEB_TONE } from '@/tokens';
-import { AuButton, AuCard, AuChip, AuSelect } from 'audhumla';
+import { AuButton, AuCard, AuCheckbox, AuChip, AuSelect } from 'audhumla';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
@@ -255,12 +255,11 @@ function kindTone(kind: UpdateKind): 'warn' | 'degraded' | 'brand' | 'neutral' {
             <thead>
               <tr>
                 <th class="c-check">
-                  <input
-                    type="checkbox"
-                    :checked="groupAllSelected(group)"
+                  <AuCheckbox
+                    :model-value="groupAllSelected(group)"
                     :disabled="!group.rows.some((r) => selectable(r) && !!r.update)"
                     :aria-label="t('updates.selectAll')"
-                    @change="toggleGroup(group)"
+                    @update:model-value="toggleGroup(group)"
                   />
                 </th>
                 <th class="c-name">
@@ -281,12 +280,11 @@ function kindTone(kind: UpdateKind): 'warn' | 'degraded' | 'brand' | 'neutral' {
                 :class="{ selected: isSelected(row), pinned: row.policy.track === 'pinned', 'no-update': !row.update }"
               >
                 <td class="c-check">
-                  <input
-                    type="checkbox"
-                    :checked="isSelected(row)"
+                  <AuCheckbox
+                    :model-value="isSelected(row)"
                     :disabled="!selectable(row) || !row.update"
                     :aria-label="t('updates.selectRow', { name: row.name })"
-                    @change="updates.toggle(row.target)"
+                    @update:model-value="updates.toggle(row.target)"
                   />
                 </td>
                 <td class="c-name">
@@ -554,14 +552,6 @@ tr.no-update .current {
 }
 .c-check {
   width: 2rem;
-}
-.c-check input {
-  accent-color: var(--bf-brand);
-  cursor: pointer;
-}
-.c-check input:disabled {
-  cursor: not-allowed;
-  opacity: 0.35;
 }
 .svc {
   display: inline-flex;

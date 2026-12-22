@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton, AuCard, AuChip, AuSelect } from 'audhumla';
+import { AuButton, AuCard, AuCheckbox, AuChip, AuSelect } from 'audhumla';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -383,10 +383,7 @@ function lineCount(text: string): number {
               <span>{{ t('scaffold.replicas') }}</span>
               <input v-model.number="form.replicas" class="field bf-metric" type="number" min="0" max="20" />
             </label>
-            <label class="lbl check">
-              <input v-model="form.ingress" type="checkbox" />
-              <span>{{ t('scaffold.ingress') }}</span>
-            </label>
+            <AuCheckbox v-model="form.ingress" class="lbl check">{{ t('scaffold.ingress') }}</AuCheckbox>
             <label v-if="form.ingress" class="lbl wide">
               <span>{{ t('scaffold.host') }}</span>
               <input
@@ -436,10 +433,7 @@ function lineCount(text: string): number {
             <span>{{ t('service.icon') }}</span>
             <input v-model="form.icon" class="field bf-metric" spellcheck="false" />
           </label>
-          <label class="lbl check">
-            <input v-model="form.hide" type="checkbox" />
-            <span>{{ t('service.hide') }}</span>
-          </label>
+          <AuCheckbox v-model="form.hide" class="lbl check">{{ t('service.hide') }}</AuCheckbox>
         </div>
       </template>
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton } from 'audhumla';
+import { AuButton, AuCheckbox } from 'audhumla';
 import { onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -58,11 +58,16 @@ function save(): void {
       <legend class="field-label">{{ t('widgets.backupsCronjobs') }}</legend>
       <p v-if="failed" class="hint">{{ t('widgets.backupsError') }}</p>
       <p v-else-if="available.length === 0" class="hint">{{ t('jobs.noCronjobs') }}</p>
-      <label v-for="row in available" :key="targetOf(row)" class="option">
-        <input type="checkbox" :checked="draft.cronjobs.has(targetOf(row))" @change="toggle(targetOf(row))" />
+      <AuCheckbox
+        v-for="row in available"
+        :key="targetOf(row)"
+        :model-value="draft.cronjobs.has(targetOf(row))"
+        class="option"
+        @update:model-value="toggle(targetOf(row))"
+      >
         <span class="option-name">{{ row.namespace }}/{{ row.name }}</span>
         <span v-if="row.schedule" class="option-schedule bf-metric">{{ row.schedule }}</span>
-      </label>
+      </AuCheckbox>
     </fieldset>
     <label class="field-label">
       {{ t('widgets.backupsExpect') }}
