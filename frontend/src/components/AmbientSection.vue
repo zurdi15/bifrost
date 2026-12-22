@@ -11,7 +11,7 @@ import {
 } from '@lucide/vue';
 
 import { CSRF_HEADERS } from '@/api/client';
-import BfIcon from '@/lib/primitives/BfIcon.vue';
+import BfIcon from '@/components/BfIcon.vue';
 import { useLayoutStore, type AmbientEntry } from '@/stores/layout';
 import { useUiStore } from '@/stores/ui';
 import { WIDGETS } from '@/widgets/registry';

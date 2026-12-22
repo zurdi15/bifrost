@@ -4,7 +4,7 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import type { NodeInfo } from '@/api/types';
-import BfIcon from '@/lib/primitives/BfIcon.vue';
+import BfIcon from '@/components/BfIcon.vue';
 import { useControlStore } from '@/stores/control';
 import { ACTION_ICON } from '@/utils/actionIcons';
 import { hostActions, type HostAction } from '@/utils/targets';

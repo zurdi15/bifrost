@@ -6,9 +6,9 @@ import { ExternalLink, Trash2 } from '@lucide/vue';
 
 import { api } from '@/api/client';
 import type { NodeInfo } from '@/api/types';
-import BfIcon from '@/lib/primitives/BfIcon.vue';
+import BfIcon from '@/components/BfIcon.vue';
 import StatusDot from '@/components/StatusDot.vue';
-import BfSweep from '@/lib/data/BfSweep.vue';
+import BfSweep from '@/components/BfSweep.vue';
 import { useLiveStore } from '@/stores/live';
 import { useMetricsStore } from '@/stores/metrics';
 import { useUiStore } from '@/stores/ui';

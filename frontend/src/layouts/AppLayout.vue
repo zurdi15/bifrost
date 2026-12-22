@@ -22,7 +22,7 @@ import TopbarWeather from '@/components/TopbarWeather.vue';
 import IdentityMenu from '@/layouts/IdentityMenu.vue';
 import NavMore, { type NavEntry } from '@/layouts/NavMore.vue';
 import { LOCALES, persistLocale } from '@/i18n';
-import BfIcon from '@/lib/primitives/BfIcon.vue';
+import BfIcon from '@/components/BfIcon.vue';
 import { useLayoutStore } from '@/stores/layout';
 import { useLiveStore } from '@/stores/live';
 import { useNotificationsStore } from '@/stores/notifications';

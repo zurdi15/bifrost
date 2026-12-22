@@ -44,7 +44,7 @@ protocol: [docs/protocol.md](docs/protocol.md), roadmap: [docs/roadmap.md](docs/
   Lucide (`@lucide/vue`), the same glyph the app uses for the same thing; type is Inter, with
   the theme's display face for `h1`–`h3`, as in the app.
   `npm run guard:tokens` enforces: no hex colors, no raw cubic-bezier, no `text-[..px]`
-  outside the tokens; `var(--bf-aurora)` only inside `src/lib/` and `src/layouts/`.
+  outside the tokens; `var(--bf-aurora)` only inside `src/layouts/` (Bifrost's own pieces, BfSweep, BfNumberRoll, BfIcon, live in `src/components/`).
 - Animations: CSS only (no GSAP/framer-motion/auto-animate). Only `transform`/`opacity`
   (+ SVG stroke). Animate entrances, never exits. The single `prefers-reduced-motion` guard
   lives in `src/styles/animations.css`.
@@ -61,7 +61,7 @@ cd hub && uv sync && uv run pytest                  # hub tests
 cd hub && uv run uvicorn app.asgi:app --reload      # hub dev server (port 8000)
 cd frontend && npm run dev                          # SPA dev (proxies /api to :8000)
 cd frontend && npm run test && npm run typecheck    # vitest + vue-tsc
-cd frontend && npm run storybook                    # design system catalog
+cd frontend && npm run storybook                    # Bifrost's own components (Audhumla has its catalog)
 cd mobile && npm run test && npm run build          # Android app: vitest, then guard + vue-tsc + vite
 cd mobile && npm run dev                            # the app in a browser on :5174 (native shim, /api → :8000)
 docker run --rm -v $PWD/agent:/src -w /src golang:1.23-alpine go test ./...   # agent tests (no local Go)

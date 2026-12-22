@@ -27,11 +27,11 @@ check "raw cubic-bezier outside tokens" 'cubic-bezier'
 # Type scale comes from Tailwind/theme, not arbitrary pixel utilities.
 check "arbitrary text size utility" 'text-\[[0-9]+px\]'
 
-# The aurora is quirúrgica: only the design system and the app shell may use it.
+# The aurora is quirúrgica: only the app shell may use it.
 if rg --line-number --no-heading 'var\(--bf-aurora\)' src \
-  --glob '!src/lib/**' --glob '!src/layouts/**' --glob '!src/styles/**' \
+  --glob '!src/layouts/**' --glob '!src/styles/**' \
   --glob '!src/tokens/**'; then
-  echo "✗ guard:tokens — var(--bf-aurora) outside src/lib|layouts|styles" >&2
+  echo "✗ guard:tokens — var(--bf-aurora) outside src/layouts|styles" >&2
   fail=1
 fi
 

@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { Trash2 } from '@lucide/vue';
 
-import BfIcon from '@/lib/primitives/BfIcon.vue';
+import BfIcon from '@/components/BfIcon.vue';
 import { useControlStore } from '@/stores/control';
 
 // The one irreversible-looking write (docs/control-plane.md, F12): the

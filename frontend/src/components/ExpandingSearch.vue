@@ -2,7 +2,7 @@
 import { ref } from 'vue';
 import { Search } from '@lucide/vue';
 
-import BfIcon from '@/lib/primitives/BfIcon.vue';
+import BfIcon from '@/components/BfIcon.vue';
 
 defineProps<{ placeholder: string; label: string }>();
 

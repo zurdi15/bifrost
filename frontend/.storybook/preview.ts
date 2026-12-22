@@ -4,8 +4,6 @@ import { setup } from '@storybook/vue3-vite';
 
 import { i18n } from '../src/i18n';
 
-import '@fontsource-variable/schibsted-grotesk';
-import '@fontsource-variable/jetbrains-mono';
 import '../src/styles/global.css';
 
 setup((app) => {

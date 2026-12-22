@@ -16,7 +16,7 @@ import {
 import { api } from '@/api/client';
 import type { ContainerInfo } from '@/api/types';
 import ServiceMenu from '@/components/ServiceMenu.vue';
-import BfIcon from '@/lib/primitives/BfIcon.vue';
+import BfIcon from '@/components/BfIcon.vue';
 import StatusDot from '@/components/StatusDot.vue';
 import { desyncMs } from '@/composables/useDesync';
 import { useControlStore } from '@/stores/control';

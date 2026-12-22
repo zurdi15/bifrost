@@ -3,7 +3,7 @@ import { AuSkeleton } from 'audhumla';
 import { onMounted, onScopeDispose, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import BfNumberRoll from '@/lib/data/BfNumberRoll.vue';
+import BfNumberRoll from '@/components/BfNumberRoll.vue';
 import WeatherGlyph from './Glyph.vue';
 
 interface WeatherData {

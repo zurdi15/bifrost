@@ -3,7 +3,7 @@ import { computed, onScopeDispose, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { LogIn } from '@lucide/vue';
 
-import BfIcon from '@/lib/primitives/BfIcon.vue';
+import BfIcon from '@/components/BfIcon.vue';
 import { useControlStore } from '@/stores/control';
 
 // Who is signed in (F17), in the topbar's quiet register: an initial when

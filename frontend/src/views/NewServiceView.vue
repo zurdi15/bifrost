@@ -12,7 +12,7 @@ import {
 
 import { ApiError, api } from '@/api/client';
 import type { K8sClusterInfo, K8sWorkloadInfo, ScaffoldPreview } from '@/api/types';
-import BfIcon from '@/lib/primitives/BfIcon.vue';
+import BfIcon from '@/components/BfIcon.vue';
 import { useControlStore } from '@/stores/control';
 import { useLiveStore } from '@/stores/live';
 import { useUpdatesStore } from '@/stores/updates';

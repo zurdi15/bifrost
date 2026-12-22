@@ -6,7 +6,7 @@ import { X } from '@lucide/vue';
 
 import { INTERNET_ID, type TailnetDevice, type TailnetEdge } from '@/api/tailnet';
 import StatusDot from '@/components/StatusDot.vue';
-import BfIcon from '@/lib/primitives/BfIcon.vue';
+import BfIcon from '@/components/BfIcon.vue';
 import { formatDelta } from '@/utils/format';
 
 const props = defineProps<{

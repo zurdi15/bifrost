@@ -5,7 +5,7 @@ import { ChevronDown, ChevronUp, X } from '@lucide/vue';
 
 import type { ActionInfo } from '@/api/types';
 import ActionLog from '@/components/ActionLog.vue';
-import BfIcon from '@/lib/primitives/BfIcon.vue';
+import BfIcon from '@/components/BfIcon.vue';
 import { TRAY_LINGER_S, useControlStore } from '@/stores/control';
 import { targetName } from '@/utils/targets';
 

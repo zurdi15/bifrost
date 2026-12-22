@@ -7,7 +7,7 @@ import { Pencil } from '@lucide/vue';
 import { api } from '@/api/client';
 import type { BookmarkInfo } from '@/api/types';
 import SortableList from '@/components/SortableList.vue';
-import BfIcon from '@/lib/primitives/BfIcon.vue';
+import BfIcon from '@/components/BfIcon.vue';
 import { useDashboardStore } from '@/stores/dashboard';
 import { useIconStore } from '@/stores/icons';
 import { useLiveStore } from '@/stores/live';

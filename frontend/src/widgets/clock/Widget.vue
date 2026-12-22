@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref } from 'vue';
 
-import BfNumberRoll from '@/lib/data/BfNumberRoll.vue';
+import BfNumberRoll from '@/components/BfNumberRoll.vue';
 
 const props = defineProps<{ config: Record<string, unknown> }>();
 

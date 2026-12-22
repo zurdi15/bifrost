@@ -15,7 +15,7 @@ import {
 import ExpandingSearch from '@/components/ExpandingSearch.vue';
 import TailnetDossier from '@/components/TailnetDossier.vue';
 import TailnetMap from '@/components/TailnetMap.vue';
-import BfIcon from '@/lib/primitives/BfIcon.vue';
+import BfIcon from '@/components/BfIcon.vue';
 import { useLiveStore } from '@/stores/live';
 import { formatClock } from '@/utils/format';
 

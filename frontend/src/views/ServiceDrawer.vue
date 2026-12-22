@@ -36,7 +36,7 @@ import RemoveService from '@/components/RemoveService.vue';
 import PolicySelect from '@/components/PolicySelect.vue';
 import ServiceMenu from '@/components/ServiceMenu.vue';
 import Terminal from '@/components/Terminal.vue';
-import BfIcon from '@/lib/primitives/BfIcon.vue';
+import BfIcon from '@/components/BfIcon.vue';
 import StatusDot from '@/components/StatusDot.vue';
 import { useControlStore } from '@/stores/control';
 import { useIconStore } from '@/stores/icons';

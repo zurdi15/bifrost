@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { Ellipsis } from '@lucide/vue';
 
-import BfIcon from '@/lib/primitives/BfIcon.vue';
+import BfIcon from '@/components/BfIcon.vue';
 
 // The nav's overflow: sections visited less often, behind one ⋯ slot, in an
 // AuMenu (floats, closes on Escape or a click elsewhere, a sheet on touch).

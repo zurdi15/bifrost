@@ -7,7 +7,7 @@ import { Eraser, RefreshCw } from '@lucide/vue';
 
 import type { InspectK8sPod } from '@/api/types';
 import { wsUrl } from '@/api/ws';
-import BfIcon from '@/lib/primitives/BfIcon.vue';
+import BfIcon from '@/components/BfIcon.vue';
 import { useControlStore } from '@/stores/control';
 
 // Live container logs over /api/ws/logs. Docker targets stream through the

@@ -6,7 +6,7 @@ import { useI18n } from 'vue-i18n';
 import { GitPullRequestArrow, Plus } from '@lucide/vue';
 
 import type { ContainerInfo } from '@/api/types';
-import BfIcon from '@/lib/primitives/BfIcon.vue';
+import BfIcon from '@/components/BfIcon.vue';
 import StatusDot from '@/components/StatusDot.vue';
 import { useControlStore } from '@/stores/control';
 import { useLiveStore } from '@/stores/live';

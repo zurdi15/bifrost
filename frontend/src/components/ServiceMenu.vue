@@ -6,7 +6,7 @@ import { useRouter } from 'vue-router';
 import { Ellipsis, Info } from '@lucide/vue';
 
 import type { ContainerInfo } from '@/api/types';
-import BfIcon from '@/lib/primitives/BfIcon.vue';
+import BfIcon from '@/components/BfIcon.vue';
 import { useControlStore } from '@/stores/control';
 import { ACTION_ICON } from '@/utils/actionIcons';
 import { availableActions, drawerPath, targetFor, type ServiceAction } from '@/utils/targets';

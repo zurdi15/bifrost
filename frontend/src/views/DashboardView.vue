@@ -15,7 +15,7 @@ import BookmarksSection from '@/components/BookmarksSection.vue';
 import ContainerCard from '@/components/ContainerCard.vue';
 import ExpandingSearch from '@/components/ExpandingSearch.vue';
 import ServicesSection from '@/components/ServicesSection.vue';
-import BfIcon from '@/lib/primitives/BfIcon.vue';
+import BfIcon from '@/components/BfIcon.vue';
 import { useControlStore } from '@/stores/control';
 import { GROUP_MODES, useDashboardStore } from '@/stores/dashboard';
 import { useLiveStore } from '@/stores/live';

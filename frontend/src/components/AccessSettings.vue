@@ -7,7 +7,7 @@ import { Copy } from '@lucide/vue';
 
 import { api } from '@/api/client';
 import type { CreatedToken, DeviceInfo, MachineTokenInfo, SessionInfo } from '@/api/types';
-import BfIcon from '@/lib/primitives/BfIcon.vue';
+import BfIcon from '@/components/BfIcon.vue';
 import ConnectPhone from '@/components/ConnectPhone.vue';
 import { useControlStore } from '@/stores/control';
 import { formatRelative } from '@/utils/format';

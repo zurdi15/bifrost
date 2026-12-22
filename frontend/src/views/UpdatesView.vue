@@ -12,7 +12,7 @@ import {
 
 import type { UpdateKind, UpdateRow, UpdateTrack } from '@/api/types';
 import PolicySelect from '@/components/PolicySelect.vue';
-import BfIcon from '@/lib/primitives/BfIcon.vue';
+import BfIcon from '@/components/BfIcon.vue';
 import { useControlStore } from '@/stores/control';
 import { useIconStore } from '@/stores/icons';
 import { useUpdatesStore } from '@/stores/updates';

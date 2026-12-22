@@ -7,7 +7,7 @@
  *
  * Concept: "the bridge at night". Near-black blue sky, translucent hairlines,
  * and the aurora as a single thin line of light. The aurora gradient is
- * restricted by guard-tokens to src/lib/ and src/layouts/.
+ * restricted by guard-tokens to src/layouts/.
  *
  * The web is moving onto Audhumla, whose `bifrost` theme is the source of the
  * shared values: every token with an Audhumla counterpart is an alias of its
