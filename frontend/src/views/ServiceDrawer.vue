@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { WEB_TONE } from '@/tokens';
-import { AuButton, AuCard, AuChip } from 'audhumla';
+import { AuButton, AuCard, AuChip, AuInput } from 'audhumla';
 import { computed, onMounted, ref, watch, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -871,8 +871,8 @@ const liveLines = computed(() =>
                     {{ img.file }}:{{ img.line }}
                   </button>
                   <div class="img-form">
-                    <input
-                      class="field bf-metric"
+                    <AuInput size="sm"
+                      class="field bf-metric w-auto"
                       :value="draftFor(img.file, img.line, img.image)"
                       :list="`tags-${draftKey(img.file, img.line)}`"
                       :placeholder="imageTag(img.image)"
@@ -1203,9 +1203,9 @@ const liveLines = computed(() =>
                 </AuButton>
               </p>
               <form class="commit-bar" @submit.prevent="commitFile">
-                <input
+                <AuInput size="sm"
                   v-model="commitMessage"
-                  class="field msg-field"
+                  class="field msg-field w-auto"
                   :placeholder="t('drawer.config.messagePlaceholder', { path: configFile })"
                   :aria-label="t('drawer.config.message')"
                 />
@@ -1671,19 +1671,7 @@ const liveLines = computed(() =>
   flex-wrap: wrap;
 }
 .field {
-  font: inherit;
-  font-size: 0.8rem;
   min-width: 12rem;
-  padding: 0.3rem 0.55rem;
-  background: var(--bf-surface-sunken);
-  border: 1px solid var(--bf-line);
-  border-radius: var(--bf-radius-ctl);
-  color: var(--bf-ink);
-  transition: border-color var(--bf-dur-150);
-}
-.field:focus {
-  border-color: var(--bf-brand);
-  outline: none;
 }
 .policy-row {
   display: flex;

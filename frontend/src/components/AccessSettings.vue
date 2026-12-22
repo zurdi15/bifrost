@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { WEB_TONE } from '@/tokens';
-import { AuButton, AuCard, AuChip, AuSelect } from 'audhumla';
+import { AuButton, AuCard, AuChip, AuInput, AuSelect } from 'audhumla';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Copy } from '@lucide/vue';
@@ -214,9 +214,9 @@ const tone = (kind: string) =>
 
       <form class="form" @submit.prevent="create">
         <AuSelect class="w-auto" v-model="draft.kind" size="sm" :items="[{ value: 'service', label: t('access.kind.service') }, { value: 'producer', label: t('access.kind.producer') }]" :label="t('access.kindLabel')" />
-        <input
+        <AuInput size="sm"
           v-model="draft.name"
-          class="field"
+          class="field w-auto"
           :placeholder="t('access.namePlaceholder')"
           required
         />
@@ -353,19 +353,6 @@ const tone = (kind: string) =>
   gap: 0.4rem;
   flex-wrap: wrap;
   margin-top: 0.6rem;
-}
-.field {
-  font: inherit;
-  font-size: 0.8rem;
-  padding: 0.32rem 0.6rem;
-  background: var(--bf-surface-sunken);
-  border: 1px solid var(--bf-line);
-  border-radius: var(--bf-radius-ctl);
-  color: var(--bf-ink);
-}
-.field:focus {
-  border-color: var(--bf-brand);
-  outline: none;
 }
 .hint {
   font-size: 0.7rem;

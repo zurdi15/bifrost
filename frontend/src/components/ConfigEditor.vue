@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton, AuCard, AuCheckbox, AuChip } from 'audhumla';
+import { AuButton, AuCard, AuCheckbox, AuChip, AuInput } from 'audhumla';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
@@ -131,8 +131,8 @@ async function commitSecret(): Promise<void> {
         </header>
         <template v-if="showConfigmap">
           <div v-for="(row, i) in cmRows" :key="i" class="row">
-            <input v-model="row.key" class="field bf-metric" :placeholder="t('scaffold.key')" spellcheck="false" />
-            <input v-model="row.value" class="field bf-metric" :placeholder="t('scaffold.value')" spellcheck="false" />
+            <AuInput size="sm" v-model="row.key" class="field bf-metric w-auto" :placeholder="t('scaffold.key')" spellcheck="false" />
+            <AuInput size="sm" v-model="row.value" class="field bf-metric w-auto" :placeholder="t('scaffold.value')" spellcheck="false" />
             <button type="button" class="x" :aria-label="t('scaffold.remove')" @click="cmRows.splice(i, 1)">
               <BfIcon :icon="X" :size="13" />
             </button>
@@ -177,17 +177,17 @@ async function commitSecret(): Promise<void> {
         </header>
         <p class="hint">{{ t('drawer.config.secretsHint') }}</p>
         <div v-for="(row, i) in secretRows" :key="i" class="row">
-          <input
+          <AuInput size="sm"
             v-model="row.key"
-            class="field bf-metric"
+            class="field bf-metric w-auto"
             :placeholder="t('scaffold.key')"
             :readonly="secretKeys.includes(row.key) && row.key !== ''"
             spellcheck="false"
           />
-          <input
+          <AuInput size="sm"
             v-model="row.value"
-            class="field bf-metric"
-            :class="{ bad: row.key.trim() && !row.value && secretTouched }"
+            class="field bf-metric w-auto"
+            :invalid="Boolean(row.key.trim() && !row.value && secretTouched)"
             type="password"
             autocomplete="new-password"
             :placeholder="t('drawer.config.secretValue')"
@@ -265,24 +265,6 @@ async function commitSecret(): Promise<void> {
 .field {
   flex: 1;
   min-width: 0;
-  font: inherit;
-  font-size: 0.78rem;
-  padding: 0.3rem 0.55rem;
-  background: var(--bf-surface-sunken);
-  border: 1px solid var(--bf-line);
-  border-radius: var(--bf-radius-ctl);
-  color: var(--bf-ink);
-  transition: border-color var(--bf-dur-150);
-}
-.field:focus {
-  border-color: var(--bf-brand);
-  outline: none;
-}
-.field:read-only {
-  color: var(--bf-ink-secondary);
-}
-.field.bad {
-  border-color: var(--bf-status-down);
 }
 .x {
   display: inline-flex;

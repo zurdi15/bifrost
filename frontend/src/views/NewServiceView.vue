@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton, AuCard, AuCheckbox, AuChip, AuSelect, AuTabs } from 'audhumla';
+import { AuButton, AuCard, AuCheckbox, AuChip, AuInput, AuSelect, AuTabs } from 'audhumla';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -309,7 +309,7 @@ function lineCount(text: string): number {
           </label>
           <label class="lbl">
             <span>{{ t('scaffold.namespace') }}</span>
-            <input v-model="form.namespace" class="field bf-metric" list="ns-list" spellcheck="false" />
+            <AuInput size="sm" v-model="form.namespace" class="field bf-metric" list="ns-list" spellcheck="false" />
             <datalist id="ns-list">
               <option v-for="ns in namespaces" :key="ns" :value="ns" />
             </datalist>
@@ -323,7 +323,7 @@ function lineCount(text: string): number {
           </label>
           <label class="lbl">
             <span>{{ t('scaffold.projectDir') }}</span>
-            <input
+            <AuInput size="sm"
               v-model="form.projectDir"
               class="field bf-metric"
               list="dir-list"
@@ -338,7 +338,7 @@ function lineCount(text: string): number {
           </label>
           <label class="lbl">
             <span>{{ t('scaffold.composeFile') }}</span>
-            <input v-model="form.composeFile" class="field bf-metric" spellcheck="false" />
+            <AuInput size="sm" v-model="form.composeFile" class="field bf-metric" spellcheck="false" />
           </label>
         </div>
       </template>
@@ -348,10 +348,10 @@ function lineCount(text: string): number {
         <div class="grid">
           <label class="lbl">
             <span>{{ t('scaffold.name') }}</span>
-            <input
+            <AuInput size="sm"
               v-model="form.name"
               class="field bf-metric"
-              :class="{ bad: nameError }"
+              :invalid="Boolean(nameError)"
               placeholder="paperless"
               spellcheck="false"
               autofocus
@@ -360,7 +360,7 @@ function lineCount(text: string): number {
           </label>
           <label class="lbl wide">
             <span>{{ t('scaffold.image') }}</span>
-            <input
+            <AuInput size="sm"
               v-model="form.image"
               class="field bf-metric"
               list="tag-list"
@@ -376,17 +376,17 @@ function lineCount(text: string): number {
           </label>
           <label class="lbl">
             <span>{{ t('scaffold.port') }}</span>
-            <input v-model="form.port" class="field bf-metric" inputmode="numeric" placeholder="8080" />
+            <AuInput size="sm" v-model="form.port" class="field bf-metric" inputmode="numeric" placeholder="8080" />
           </label>
           <template v-if="form.kind === 'k8s'">
             <label class="lbl">
               <span>{{ t('scaffold.replicas') }}</span>
-              <input v-model.number="form.replicas" class="field bf-metric" type="number" min="0" max="20" />
+              <AuInput size="sm" v-model.number="form.replicas" class="field bf-metric" type="number" min="0" max="20" />
             </label>
             <AuCheckbox v-model="form.ingress" class="lbl check">{{ t('scaffold.ingress') }}</AuCheckbox>
             <label v-if="form.ingress" class="lbl wide">
               <span>{{ t('scaffold.host') }}</span>
-              <input
+              <AuInput size="sm"
                 v-model="form.host"
                 class="field bf-metric"
                 :placeholder="domain ? `${form.name || 'name'}.${domain}` : 'app.example.net'"
@@ -424,14 +424,14 @@ function lineCount(text: string): number {
         <div class="grid">
           <label class="lbl">
             <span>{{ t('service.group') }}</span>
-            <input v-model="form.group" class="field" list="group-list" />
+            <AuInput size="sm" v-model="form.group" class="field" list="group-list" />
             <datalist id="group-list">
               <option v-for="g in groups" :key="g" :value="g" />
             </datalist>
           </label>
           <label class="lbl">
             <span>{{ t('service.icon') }}</span>
-            <input v-model="form.icon" class="field bf-metric" spellcheck="false" />
+            <AuInput size="sm" v-model="form.icon" class="field bf-metric" spellcheck="false" />
           </label>
           <AuCheckbox v-model="form.hide" class="lbl check">{{ t('service.hide') }}</AuCheckbox>
         </div>
@@ -441,20 +441,20 @@ function lineCount(text: string): number {
       <template v-else-if="step === 'storage'">
         <h3 class="sub first">{{ t('scaffold.volumes') }}</h3>
         <div v-for="(v, i) in form.volumes" :key="i" class="row">
-          <input
+          <AuInput size="sm"
             v-if="form.kind === 'k8s'"
             v-model="v.name"
             class="field bf-metric narrow"
             :placeholder="t('scaffold.volumeName')"
             spellcheck="false"
           />
-          <input
+          <AuInput size="sm"
             v-model="v.mount"
             class="field bf-metric"
             :placeholder="t('scaffold.volumeMount')"
             spellcheck="false"
           />
-          <input
+          <AuInput size="sm"
             v-model="v.path"
             class="field bf-metric"
             :placeholder="volumePlaceholder(i)"
@@ -471,8 +471,8 @@ function lineCount(text: string): number {
 
         <h3 class="sub">{{ t('scaffold.env') }}</h3>
         <div v-for="(row, i) in form.env" :key="i" class="row">
-          <input v-model="row.key" class="field bf-metric" :placeholder="t('scaffold.key')" spellcheck="false" />
-          <input v-model="row.value" class="field bf-metric" :placeholder="t('scaffold.value')" spellcheck="false" />
+          <AuInput size="sm" v-model="row.key" class="field bf-metric" :placeholder="t('scaffold.key')" spellcheck="false" />
+          <AuInput size="sm" v-model="row.value" class="field bf-metric" :placeholder="t('scaffold.value')" spellcheck="false" />
           <button type="button" class="x" :aria-label="t('scaffold.remove')" @click="form.env.splice(i, 1)">
             <BfIcon :icon="X" :size="13" />
           </button>
@@ -486,8 +486,8 @@ function lineCount(text: string): number {
           <h3 class="sub">{{ t('scaffold.secrets') }}</h3>
           <p class="help">{{ t('scaffold.secretsHint') }}</p>
           <div v-for="(row, i) in form.secrets" :key="i" class="row">
-            <input v-model="row.key" class="field bf-metric" :placeholder="t('scaffold.key')" spellcheck="false" />
-            <input
+            <AuInput size="sm" v-model="row.key" class="field bf-metric" :placeholder="t('scaffold.key')" spellcheck="false" />
+            <AuInput size="sm"
               v-model="row.value"
               class="field bf-metric"
               type="password"
@@ -727,24 +727,9 @@ function lineCount(text: string): number {
   padding-bottom: 0.35rem;
 }
 .field {
-  font: inherit;
-  font-size: 0.82rem;
-  padding: 0.38rem 0.6rem;
-  background: var(--bf-surface-sunken);
-  border: 1px solid var(--bf-line);
-  border-radius: var(--bf-radius-ctl);
-  color: var(--bf-ink);
   text-transform: none;
   letter-spacing: 0;
   min-width: 0;
-  transition: border-color var(--bf-dur-150);
-}
-.field:focus {
-  border-color: var(--bf-brand);
-  outline: none;
-}
-.field.bad {
-  border-color: var(--bf-status-down);
 }
 .field.narrow {
   max-width: 9rem;

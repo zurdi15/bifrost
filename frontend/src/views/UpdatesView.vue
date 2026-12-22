@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { WEB_TONE } from '@/tokens';
-import { AuButton, AuCard, AuCheckbox, AuChip, AuSelect } from 'audhumla';
+import { AuButton, AuCard, AuCheckbox, AuChip, AuInput, AuSelect } from 'audhumla';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
@@ -202,10 +202,10 @@ function kindTone(kind: UpdateKind): 'warn' | 'degraded' | 'brand' | 'neutral' {
         </label>
         <label class="lbl grow">
           <span>{{ t('updates.policyIgnore') }}</span>
-          <input
+          <AuInput size="sm"
             v-model="draftIgnore"
             class="field bf-metric"
-            :class="{ invalid: ignoreError }"
+            :invalid="Boolean(ignoreError)"
             spellcheck="false"
             :disabled="!control.enabled"
           />
@@ -224,9 +224,9 @@ function kindTone(kind: UpdateKind): 'warn' | 'degraded' | 'brand' | 'neutral' {
     </AuCard>
 
     <div class="toolbar">
-      <input
+      <AuInput size="sm"
         v-model="needle"
-        class="field search"
+        class="field search w-auto"
         type="search"
         :placeholder="t('updates.search')"
         :aria-label="t('updates.search')"
@@ -419,24 +419,6 @@ function kindTone(kind: UpdateKind): 'warn' | 'degraded' | 'brand' | 'neutral' {
 .lbl.grow {
   flex: 1;
   min-width: 14rem;
-}
-.field {
-  height: 30px;
-  padding: 0 0.6rem;
-  border: 1px solid var(--bf-line-strong);
-  border-radius: var(--bf-radius-ctl);
-  background: var(--bf-surface-sunken);
-  color: var(--bf-ink);
-  font: inherit;
-  font-size: 0.8rem;
-  transition: border-color var(--bf-dur-150);
-}
-.field:focus-visible {
-  outline: none;
-  box-shadow: var(--bf-focus);
-}
-.field.invalid {
-  border-color: var(--bf-status-down);
 }
 .error {
   margin: 0;

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { WEB_TONE } from '@/tokens';
-import { AuButton, AuCard, AuCheckbox, AuChip } from 'audhumla';
+import { AuButton, AuCard, AuCheckbox, AuChip, AuInput } from 'audhumla';
 import { computed, reactive, ref, watch, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
@@ -276,10 +276,10 @@ async function save(): Promise<void> {
       :style="rackStyle"
     >
       <form v-if="editing" class="edit-form" @submit.prevent="save" @click.stop>
-        <input v-model="form.name" class="field" :placeholder="placeholderFor('name')" />
-        <input v-model="form.icon" class="field bf-metric" :placeholder="placeholderFor('icon')" />
-        <input v-model="form.url" class="field bf-metric" :placeholder="placeholderFor('url')" />
-        <input v-model="form.group" class="field" :placeholder="placeholderFor('group')" />
+        <AuInput size="sm" v-model="form.name" class="field w-auto" :placeholder="placeholderFor('name')" />
+        <AuInput size="sm" v-model="form.icon" class="field bf-metric w-auto" :placeholder="placeholderFor('icon')" />
+        <AuInput size="sm" v-model="form.url" class="field bf-metric w-auto" :placeholder="placeholderFor('url')" />
+        <AuInput size="sm" v-model="form.group" class="field w-auto" :placeholder="placeholderFor('group')" />
         <AuCheckbox v-model="form.hide" class="hide-row">{{ t('service.hide') }}</AuCheckbox>
         <p v-if="inheritedKeys.length > 0" class="inherit-hint">
           {{ t('service.inheritHint', { keys: inheritedKeys.join(', ') }) }}
@@ -793,23 +793,6 @@ async function save(): Promise<void> {
   font-size: 0.7rem;
   line-height: 1.35;
   color: var(--bf-ink-muted);
-}
-.field {
-  font: inherit;
-  font-size: 0.78rem;
-  padding: 0.3rem 0.55rem;
-  background: var(--bf-surface-sunken);
-  border: 1px solid var(--bf-line);
-  border-radius: var(--bf-radius-ctl);
-  color: var(--bf-ink);
-  transition: border-color var(--bf-dur-150);
-}
-.field:focus {
-  border-color: var(--bf-brand);
-  outline: none;
-}
-.field::placeholder {
-  color: var(--bf-ink-faint);
 }
 .hide-row {
   display: flex;

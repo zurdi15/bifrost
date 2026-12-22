@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton } from 'audhumla';
+import { AuButton, AuInput } from 'audhumla';
 import { computed, onMounted, reactive, ref, watch, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Pencil } from '@lucide/vue';
@@ -205,15 +205,15 @@ async function remove(): Promise<void> {
       @submit.prevent="save"
       @keydown.esc="editing = null"
     >
-      <input v-model="form.name" class="field" :placeholder="t('bookmarks.name')" required />
-      <input
+      <AuInput size="sm" v-model="form.name" class="field w-auto" :placeholder="t('bookmarks.name')" required />
+      <AuInput size="sm"
         v-model="form.url"
-        class="field url bf-metric"
+        class="field url bf-metric w-auto"
         :placeholder="t('bookmarks.url')"
         required
       />
-      <input v-model="form.icon" class="field" :placeholder="t('bookmarks.icon')" />
-      <input v-model="form.group" class="field" :placeholder="t('bookmarks.group')" />
+      <AuInput size="sm" v-model="form.icon" class="field w-auto" :placeholder="t('bookmarks.icon')" />
+      <AuInput size="sm" v-model="form.group" class="field w-auto" :placeholder="t('bookmarks.group')" />
       <AuButton type="submit" size="sm" variant="primary" :disabled="busy">{{ t('bookmarks.save') }}</AuButton>
       <AuButton
         v-if="editing !== 0"
@@ -269,23 +269,6 @@ async function remove(): Promise<void> {
   display: flex;
   justify-content: flex-start;
   margin-top: 1.2rem;
-}
-.field {
-  font: inherit;
-  font-size: 0.8rem;
-  padding: 0.32rem 0.6rem;
-  background: var(--bf-surface-sunken);
-  border: 1px solid var(--bf-line);
-  border-radius: var(--bf-radius-ctl);
-  color: var(--bf-ink);
-  transition: border-color var(--bf-dur-150);
-}
-.field:focus {
-  border-color: var(--bf-brand);
-  outline: none;
-}
-.field::placeholder {
-  color: var(--bf-ink-faint);
 }
 .url {
   min-width: 14rem;

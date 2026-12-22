@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton, AuCard } from 'audhumla';
+import { AuButton, AuCard, AuInput } from 'audhumla';
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -49,9 +49,9 @@ async function remove(): Promise<void> {
       {{ source === 'k8s' ? t('drawer.remove.hintK8s') : t('drawer.remove.hintDocker') }}
     </p>
     <form class="row" @submit.prevent="remove">
-      <input
+      <AuInput size="sm"
         v-model="typed"
-        class="field bf-metric"
+        class="field bf-metric w-auto"
         :placeholder="t('drawer.remove.placeholder', { name })"
         spellcheck="false"
         autocomplete="off"
@@ -93,17 +93,5 @@ async function remove(): Promise<void> {
 .field {
   flex: 1;
   min-width: 10rem;
-  font: inherit;
-  font-size: 0.8rem;
-  padding: 0.3rem 0.55rem;
-  background: var(--bf-surface-sunken);
-  border: 1px solid var(--bf-line);
-  border-radius: var(--bf-radius-ctl);
-  color: var(--bf-ink);
-  transition: border-color var(--bf-dur-150);
-}
-.field:focus {
-  border-color: var(--bf-status-down);
-  outline: none;
 }
 </style>

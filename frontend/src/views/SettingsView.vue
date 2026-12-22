@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { WEB_TONE } from '@/tokens';
-import { AuButton, AuCard, AuChip, AuSelect } from 'audhumla';
+import { AuButton, AuCard, AuChip, AuInput, AuSelect } from 'audhumla';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -175,14 +175,14 @@ async function test(rule: AlertRule): Promise<void> {
     <!-- Adding rules is a layout-edit affordance, like every other "add". -->
     <AuCard v-if="ui.editing" class="add">
       <form class="form" @submit.prevent="addRule">
-        <input v-model="draft.name" class="field" :placeholder="t('alerts.name')" required />
+        <AuInput size="sm" v-model="draft.name" class="field w-auto" :placeholder="t('alerts.name')" required />
         <AuSelect v-model="draft.kind" size="sm" :items="kindOptions" :label="t('alerts.kind')" class="kind w-auto" />
         <AuSelect class="w-auto" v-model="draft.min_severity" size="sm" :items="[{ value: 'warning', label: 'warning' }, { value: 'info', label: 'info' }]" :label="t('alerts.severity')" />
         <AuSelect class="w-auto" v-model="draft.notifier" size="sm" :items="[{ value: 'inbox', label: t('alerts.inboxOnly') }, { value: 'push', label: t('alerts.push') }, { value: 'ntfy', label: 'ntfy' }, { value: 'webhook', label: 'webhook' }]" :label="t('alerts.notifier')" />
-        <input
+        <AuInput size="sm"
           v-if="draft.notifier !== 'inbox'"
           v-model="draft.target"
-          class="field target bf-metric"
+          class="field target bf-metric w-auto"
           :placeholder="
             draft.notifier === 'push'
               ? t('alerts.pushTarget')
@@ -192,9 +192,9 @@ async function test(rule: AlertRule): Promise<void> {
           "
           required
         />
-        <input
+        <AuInput size="sm"
           v-model="draft.match"
-          class="field match bf-metric"
+          class="field match bf-metric w-auto"
           :placeholder="t('alerts.matchPlaceholder')"
           :aria-label="t('alerts.match')"
         />
@@ -257,19 +257,6 @@ async function test(rule: AlertRule): Promise<void> {
   gap: 0.4rem;
   flex-wrap: wrap;
   align-items: center;
-}
-.field {
-  font: inherit;
-  font-size: 0.8rem;
-  padding: 0.32rem 0.6rem;
-  background: var(--bf-surface-sunken);
-  border: 1px solid var(--bf-line);
-  border-radius: var(--bf-radius-ctl);
-  color: var(--bf-ink);
-}
-.field:focus {
-  border-color: var(--bf-brand);
-  outline: none;
 }
 .target {
   min-width: 16rem;

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { WEB_TONE } from '@/tokens';
-import { AuButton, AuChip, AuSelect } from 'audhumla';
+import { AuButton, AuChip, AuInput, AuSelect } from 'audhumla';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { RefreshCw } from '@lucide/vue';
@@ -255,10 +255,10 @@ onBeforeUnmount(() => {
         <span class="ctl-label">{{ t('terminal.shell') }}</span>
         <AuSelect v-model="shell" size="sm" :items="[...SHELLS.map((s) => ({ value: s as string, label: s as string })), { value: 'custom', label: t('terminal.custom') }]" :label="t('terminal.shell')" class="bf-metric w-auto" :disabled="state === 'live' || state === 'connecting'" />
       </label>
-      <input
+      <AuInput size="sm"
         v-if="shell === 'custom'"
         v-model="customShell"
-        class="field bf-metric"
+        class="field bf-metric w-auto"
         :placeholder="t('terminal.customPlaceholder')"
         spellcheck="false"
         :disabled="state === 'live' || state === 'connecting'"
@@ -326,18 +326,7 @@ onBeforeUnmount(() => {
   font-size: 0.62rem;
 }
 .field {
-  font: inherit;
-  font-size: 0.75rem;
-  padding: 0.25rem 0.45rem;
-  background: var(--bf-surface-sunken);
-  border: 1px solid var(--bf-line);
-  border-radius: var(--bf-radius-ctl);
-  color: var(--bf-ink);
   max-width: 14rem;
-}
-.field:focus {
-  border-color: var(--bf-brand);
-  outline: none;
 }
 .spacer {
   flex: 1;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton } from 'audhumla';
+import { AuButton, AuInput, AuTextarea } from 'audhumla';
 import { reactive } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -30,17 +30,17 @@ function save(): void {
   <form class="config" @submit.prevent="save">
     <label class="field-label">
       url
-      <input v-model="draft.base_url" class="field bf-metric" placeholder="http://homeassistant:8123" />
+      <AuInput size="sm" v-model="draft.base_url" class="field bf-metric w-auto" placeholder="http://homeassistant:8123" />
     </label>
     <label class="field-label">
       token
-      <input v-model="draft.token" type="password" class="field bf-metric" autocomplete="off" />
+      <AuInput size="sm" v-model="draft.token" type="password" class="field bf-metric w-auto" autocomplete="off" />
     </label>
     <label class="field-label wide">
       {{ t('widgets.haEntities') }}
-      <textarea
+      <AuTextarea
         v-model="draft.entities"
-        class="field bf-metric"
+        class="bf-metric"
         rows="3"
         placeholder="sensor.processor_use&#10;sensor.memory_use_percent"
       />
@@ -67,19 +67,6 @@ function save(): void {
 }
 .wide {
   width: 100%;
-}
-.field {
-  font: inherit;
-  font-size: 0.78rem;
-  padding: 0.28rem 0.5rem;
-  background: var(--bf-surface-sunken);
-  border: 1px solid var(--bf-line);
-  border-radius: var(--bf-radius-ctl);
-  color: var(--bf-ink);
-}
-.field:focus {
-  border-color: var(--bf-brand);
-  outline: none;
 }
 textarea.field {
   resize: vertical;

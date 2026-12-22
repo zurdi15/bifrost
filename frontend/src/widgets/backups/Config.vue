@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton, AuCheckbox } from 'audhumla';
+import { AuButton, AuCheckbox, AuInput } from 'audhumla';
 import { onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -71,7 +71,7 @@ function save(): void {
     </fieldset>
     <label class="field-label">
       {{ t('widgets.backupsExpect') }}
-      <input v-model.number="draft.expect_every_h" type="number" min="1" step="1" class="field bf-metric" />
+      <AuInput size="sm" v-model.number="draft.expect_every_h" type="number" min="1" step="1" class="field bf-metric w-auto" />
     </label>
     <AuButton type="submit" size="sm" variant="primary">{{ t('widgets.save') }}</AuButton>
   </form>
@@ -127,17 +127,6 @@ function save(): void {
   color: var(--bf-ink-muted);
 }
 .field {
-  font: inherit;
-  font-size: 0.78rem;
   width: 5.5rem;
-  padding: 0.28rem 0.5rem;
-  background: var(--bf-surface-sunken);
-  border: 1px solid var(--bf-line);
-  border-radius: var(--bf-radius-ctl);
-  color: var(--bf-ink);
-}
-.field:focus {
-  border-color: var(--bf-brand);
-  outline: none;
 }
 </style>

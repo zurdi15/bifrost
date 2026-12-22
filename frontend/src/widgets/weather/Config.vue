@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton } from 'audhumla';
+import { AuButton, AuInput } from 'audhumla';
 import { reactive } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -18,11 +18,11 @@ const draft = reactive({
   <form class="config" @submit.prevent="emit('save', { ...config, ...draft })">
     <label class="field-label">
       lat
-      <input v-model.number="draft.lat" type="number" step="0.01" min="-90" max="90" class="field bf-metric" />
+      <AuInput size="sm" v-model.number="draft.lat" type="number" step="0.01" min="-90" max="90" class="field bf-metric w-auto" />
     </label>
     <label class="field-label">
       lon
-      <input v-model.number="draft.lon" type="number" step="0.01" min="-180" max="180" class="field bf-metric" />
+      <AuInput size="sm" v-model.number="draft.lon" type="number" step="0.01" min="-180" max="180" class="field bf-metric w-auto" />
     </label>
     <AuButton type="submit" size="sm" variant="primary">{{ t('widgets.save') }}</AuButton>
   </form>
@@ -45,17 +45,6 @@ const draft = reactive({
   color: var(--bf-ink-muted);
 }
 .field {
-  font: inherit;
-  font-size: 0.78rem;
   width: 6rem;
-  padding: 0.28rem 0.5rem;
-  background: var(--bf-surface-sunken);
-  border: 1px solid var(--bf-line);
-  border-radius: var(--bf-radius-ctl);
-  color: var(--bf-ink);
-}
-.field:focus {
-  border-color: var(--bf-brand);
-  outline: none;
 }
 </style>

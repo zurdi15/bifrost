@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton, AuSelect } from 'audhumla';
+import { AuButton, AuInput, AuSelect } from 'audhumla';
 import { nextTick, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -65,17 +65,17 @@ async function submit(): Promise<void> {
     </AuButton>
 
     <form v-if="open" class="form bf-rise-in" @submit.prevent="submit" @keydown.esc="close">
-      <input
+      <AuInput size="sm"
         ref="nameField"
         v-model="name"
-        class="field"
+        class="field w-auto"
         :placeholder="t('endpoint.name')"
         required
       />
       <AuSelect v-model="kind" size="sm" :items="[{ value: 'http', label: 'http' }, { value: 'ping', label: 'ping' }, { value: 'tcp', label: 'tcp' }]" :label="t('endpoint.kind')" class="kind w-auto" />
-      <input
+      <AuInput size="sm"
         v-model="target"
-        class="field target bf-metric"
+        class="field target bf-metric w-auto"
         :placeholder="
           kind === 'http' ? 'http://haos:8123/manifest.json' : kind === 'tcp' ? 'host:port' : 'host'
         "
@@ -99,23 +99,6 @@ async function submit(): Promise<void> {
   align-items: center;
   gap: 0.4rem;
   flex-wrap: wrap;
-}
-.field {
-  font: inherit;
-  font-size: 0.8rem;
-  padding: 0.32rem 0.6rem;
-  background: var(--bf-surface-sunken);
-  border: 1px solid var(--bf-line);
-  border-radius: var(--bf-radius-ctl);
-  color: var(--bf-ink);
-  transition: border-color var(--bf-dur-150);
-}
-.field:focus {
-  border-color: var(--bf-brand);
-  outline: none;
-}
-.field::placeholder {
-  color: var(--bf-ink-faint);
 }
 .kind {
   width: 5.2rem;

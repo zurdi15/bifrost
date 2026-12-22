@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton, AuCard } from 'audhumla';
+import { AuButton, AuCard, AuInput } from 'audhumla';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -72,9 +72,9 @@ async function fire(): Promise<void> {
       <p class="confirm-text">
         {{ t('host.confirm', { action: t(pending.labelKey), name: node.name }) }}
       </p>
-      <input
+      <AuInput size="sm"
         v-model="typed"
-        class="field bf-metric"
+        class="field bf-metric w-auto"
         :placeholder="node.name"
         autocomplete="off"
         spellcheck="false"
@@ -141,17 +141,6 @@ async function fire(): Promise<void> {
   color: var(--bf-ink-strong);
 }
 .field {
-  font: inherit;
-  font-size: 0.8rem;
   min-width: 12rem;
-  padding: 0.3rem 0.55rem;
-  background: var(--bf-surface-sunken);
-  border: 1px solid var(--bf-line);
-  border-radius: var(--bf-radius-ctl);
-  color: var(--bf-ink);
-}
-.field:focus {
-  border-color: var(--bf-brand);
-  outline: none;
 }
 </style>

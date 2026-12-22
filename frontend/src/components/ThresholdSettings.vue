@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { WEB_TONE } from '@/tokens';
-import { AuButton, AuChip, AuSelect } from 'audhumla';
+import { AuButton, AuChip, AuInput, AuSelect } from 'audhumla';
 import { onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -135,35 +135,35 @@ const forText = (s: number) => (s >= 60 ? `${Math.round(s / 60)} min` : `${s} s`
     <p v-else class="hint">{{ t('thresholds.empty') }}</p>
 
     <form class="form" @submit.prevent="add">
-      <input
+      <AuInput size="sm"
         v-model="draft.name"
-        class="field"
+        class="field w-auto"
         :placeholder="t('thresholds.namePlaceholder')"
         required
       />
       <AuSelect class="w-auto" v-model="draft.metric" size="sm" :items="METRICS.map((metric) => ({ value: metric, label: t(`thresholds.metric.${key(metric)}`) }))" :label="t('thresholds.metricLabel')" />
       <AuSelect v-model="draft.op" size="sm" :items="[{ value: '>', label: '>' }, { value: '<', label: '<' }]" :label="t('thresholds.opLabel')" class="op w-auto" />
-      <input
+      <AuInput size="sm"
         v-model.number="draft.value"
         type="number"
         step="any"
-        class="field num bf-metric"
+        class="field num bf-metric w-auto"
         :aria-label="t('thresholds.valueLabel')"
       />
       <label class="for">
-        <input
+        <AuInput size="sm"
           v-model.number="draft.minutes"
           type="number"
           min="0"
           step="1"
-          class="field num bf-metric"
+          class="field num bf-metric w-auto"
         />
         min
       </label>
-      <input
+      <AuInput size="sm"
         v-if="draft.metric === 'fs.used_pct' || draft.metric === 'disk.temp_c'"
         v-model="draft.subject"
-        class="field bf-metric"
+        class="field bf-metric w-auto"
         :placeholder="t(`thresholds.subject.${key(draft.metric)}`)"
       />
       <AuSelect class="w-auto" v-model="draft.severity" size="sm" :items="[{ value: 'warn', label: 'warn' }, { value: 'fail', label: 'fail' }]" :label="t('thresholds.severityLabel')" />
@@ -240,19 +240,6 @@ const forText = (s: number) => (s >= 60 ? `${Math.round(s / 60)} min` : `${s} s`
   gap: 0.4rem;
   flex-wrap: wrap;
   margin-top: 0.6rem;
-}
-.field {
-  font: inherit;
-  font-size: 0.8rem;
-  padding: 0.32rem 0.6rem;
-  background: var(--bf-surface-sunken);
-  border: 1px solid var(--bf-line);
-  border-radius: var(--bf-radius-ctl);
-  color: var(--bf-ink);
-}
-.field:focus {
-  border-color: var(--bf-brand);
-  outline: none;
 }
 .op {
   width: 3.4rem;

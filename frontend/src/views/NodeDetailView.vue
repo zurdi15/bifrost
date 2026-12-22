@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton, AuCard, AuChip, AuGauge, AuSparkline } from 'audhumla';
+import { AuButton, AuCard, AuChip, AuGauge, AuInput, AuSparkline } from 'audhumla';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
@@ -224,14 +224,14 @@ onMounted(async () => {
           </button>
         </template>
         <form v-else class="url-form" @submit.prevent="saveUrl" @keydown.esc="editingUrl = false">
-          <input
+          <AuInput size="sm"
             v-model="urlDraft"
-            class="url-field bf-metric"
+            class="url-field bf-metric w-auto"
             :placeholder="t('detail.urlPlaceholder')"
           />
-          <input
+          <AuInput size="sm"
             v-model="portDraft"
-            class="url-field port-field bf-metric"
+            class="url-field port-field bf-metric w-auto"
             inputmode="numeric"
             :placeholder="t('detail.uiPortPlaceholder')"
           />
@@ -616,22 +616,11 @@ onMounted(async () => {
   gap: 0.4rem;
 }
 .port-field {
+  min-width: 0;
   max-width: 7.5rem;
 }
 .url-field {
-  font: inherit;
-  font-size: 0.78rem;
   min-width: 16rem;
-  padding: 0.3rem 0.55rem;
-  background: var(--bf-surface-sunken);
-  border: 1px solid var(--bf-line);
-  border-radius: var(--bf-radius-ctl);
-  color: var(--bf-ink);
-  transition: border-color var(--bf-dur-150);
-}
-.url-field:focus {
-  border-color: var(--bf-brand);
-  outline: none;
 }
 .meta {
   color: var(--bf-ink-muted);
