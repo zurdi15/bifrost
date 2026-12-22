@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { WEB_TONE } from '@/tokens';
-import { AuButton, AuChip } from 'audhumla';
+import { AuButton, AuChip, AuSelect } from 'audhumla';
 import { onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -141,15 +141,8 @@ const forText = (s: number) => (s >= 60 ? `${Math.round(s / 60)} min` : `${s} s`
         :placeholder="t('thresholds.namePlaceholder')"
         required
       />
-      <select v-model="draft.metric" class="field" :aria-label="t('thresholds.metricLabel')">
-        <option v-for="metric in METRICS" :key="metric" :value="metric">
-          {{ t(`thresholds.metric.${key(metric)}`) }}
-        </option>
-      </select>
-      <select v-model="draft.op" class="field op" :aria-label="t('thresholds.opLabel')">
-        <option value=">">&gt;</option>
-        <option value="<">&lt;</option>
-      </select>
+      <AuSelect class="w-auto" v-model="draft.metric" size="sm" :items="METRICS.map((metric) => ({ value: metric, label: t(`thresholds.metric.${key(metric)}`) }))" :label="t('thresholds.metricLabel')" />
+      <AuSelect v-model="draft.op" size="sm" :items="[{ value: '>', label: '>' }, { value: '<', label: '<' }]" :label="t('thresholds.opLabel')" class="op w-auto" />
       <input
         v-model.number="draft.value"
         type="number"
@@ -173,10 +166,7 @@ const forText = (s: number) => (s >= 60 ? `${Math.round(s / 60)} min` : `${s} s`
         class="field bf-metric"
         :placeholder="t(`thresholds.subject.${key(draft.metric)}`)"
       />
-      <select v-model="draft.severity" class="field" :aria-label="t('thresholds.severityLabel')">
-        <option value="warn">warn</option>
-        <option value="fail">fail</option>
-      </select>
+      <AuSelect class="w-auto" v-model="draft.severity" size="sm" :items="[{ value: 'warn', label: 'warn' }, { value: 'fail', label: 'fail' }]" :label="t('thresholds.severityLabel')" />
       <AuButton type="submit" size="sm" variant="primary">{{ t('thresholds.add') }}</AuButton>
     </form>
   </section>

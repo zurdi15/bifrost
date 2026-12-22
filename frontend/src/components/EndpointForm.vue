@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton } from 'audhumla';
+import { AuButton, AuSelect } from 'audhumla';
 import { nextTick, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -72,11 +72,7 @@ async function submit(): Promise<void> {
         :placeholder="t('endpoint.name')"
         required
       />
-      <select v-model="kind" class="field kind">
-        <option value="http">http</option>
-        <option value="ping">ping</option>
-        <option value="tcp">tcp</option>
-      </select>
+      <AuSelect v-model="kind" size="sm" :items="[{ value: 'http', label: 'http' }, { value: 'ping', label: 'ping' }, { value: 'tcp', label: 'tcp' }]" :label="t('endpoint.kind')" class="kind w-auto" />
       <input
         v-model="target"
         class="field target bf-metric"

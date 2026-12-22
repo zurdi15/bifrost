@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { WEB_TONE } from '@/tokens';
-import { AuButton, AuChip } from 'audhumla';
+import { AuButton, AuChip, AuSelect } from 'audhumla';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Eraser, RefreshCw } from '@lucide/vue';
@@ -183,22 +183,16 @@ onBeforeUnmount(disconnect);
     <div class="bar">
       <label class="ctl">
         <span class="ctl-label">{{ t('logs.tail') }}</span>
-        <select v-model.number="tail" class="field bf-metric">
-          <option v-for="n in TAILS" :key="n" :value="n">{{ n }}</option>
-        </select>
+        <AuSelect v-model="tail" size="sm" :items="TAILS.map((n) => ({ value: n, label: String(n) }))" :label="t('logs.tail')" class="bf-metric w-auto" />
       </label>
       <template v-if="isK8s && pods && pods.length > 0">
         <label class="ctl">
           <span class="ctl-label">{{ t('logs.pod') }}</span>
-          <select v-model="pod" class="field bf-metric">
-            <option v-for="p in pods" :key="p.name" :value="p.name">{{ p.name }}</option>
-          </select>
+          <AuSelect v-model="pod" size="sm" :items="pods.map((p) => ({ value: p.name, label: p.name }))" :label="t('logs.pod')" class="bf-metric w-auto" />
         </label>
         <label v-if="containersOf.length > 1" class="ctl">
           <span class="ctl-label">{{ t('logs.container') }}</span>
-          <select v-model="container" class="field bf-metric">
-            <option v-for="c in containersOf" :key="c" :value="c">{{ c }}</option>
-          </select>
+          <AuSelect v-model="container" size="sm" :items="containersOf.map((c) => ({ value: c, label: c }))" :label="t('logs.container')" class="bf-metric w-auto" />
         </label>
         <label class="ctl check">
           <input v-model="previous" type="checkbox" />

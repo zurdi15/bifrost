@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { WEB_TONE } from '@/tokens';
-import { AuButton, AuCard, AuChip } from 'audhumla';
+import { AuButton, AuCard, AuChip, AuSelect } from 'audhumla';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Copy } from '@lucide/vue';
@@ -213,10 +213,7 @@ const tone = (kind: string) =>
       </ul>
 
       <form class="form" @submit.prevent="create">
-        <select v-model="draft.kind" class="field" :aria-label="t('access.kindLabel')">
-          <option value="service">{{ t('access.kind.service') }}</option>
-          <option value="producer">{{ t('access.kind.producer') }}</option>
-        </select>
+        <AuSelect class="w-auto" v-model="draft.kind" size="sm" :items="[{ value: 'service', label: t('access.kind.service') }, { value: 'producer', label: t('access.kind.producer') }]" :label="t('access.kindLabel')" />
         <input
           v-model="draft.name"
           class="field"

@@ -206,6 +206,7 @@
     "resumeLabel": "reanudar {name}"
   },
   "endpoint": {
+    "kind": "comprobación",
     "add": "endpoint",
     "name": "nombre (ej. haos)",
     "save": "añadir",
@@ -242,6 +243,9 @@
     "backupSuspended": "suspendido"
   },
   "alerts": {
+    "notifier": "entregar en",
+    "severity": "severidad mínima",
+    "kind": "evento",
     "title": "Reglas de alerta",
     "name": "nombre",
     "add": "añadir",

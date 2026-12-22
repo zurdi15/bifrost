@@ -206,6 +206,7 @@
     "resumeLabel": "resume {name}"
   },
   "endpoint": {
+    "kind": "check",
     "add": "endpoint",
     "name": "name (e.g. haos)",
     "save": "add",
@@ -242,6 +243,9 @@
     "backupSuspended": "suspended"
   },
   "alerts": {
+    "notifier": "deliver to",
+    "severity": "minimum severity",
+    "kind": "event",
     "title": "Alert rules",
     "name": "name",
     "add": "add",

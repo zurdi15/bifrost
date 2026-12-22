@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton, AuCard, AuChip } from 'audhumla';
+import { AuButton, AuCard, AuChip, AuSelect } from 'audhumla';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -305,10 +305,7 @@ function lineCount(text: string): number {
         <div v-if="form.kind === 'k8s'" class="grid">
           <label class="lbl">
             <span>{{ t('scaffold.cluster') }}</span>
-            <select v-model="form.clusterId" class="field">
-              <option :value="null" disabled>—</option>
-              <option v-for="c in clusters" :key="c.id" :value="c.id">{{ c.name }}</option>
-            </select>
+            <AuSelect v-model="form.clusterId" size="sm" :items="clusters.map((c) => ({ value: c.id, label: c.name }))" :label="t('scaffold.cluster')" placeholder="—" />
           </label>
           <label class="lbl">
             <span>{{ t('scaffold.namespace') }}</span>
@@ -321,10 +318,7 @@ function lineCount(text: string): number {
         <div v-else class="grid">
           <label class="lbl">
             <span>{{ t('scaffold.node') }}</span>
-            <select v-model="form.nodeUuid" class="field">
-              <option :value="null" disabled>—</option>
-              <option v-for="n in dockerNodes" :key="n.uuid" :value="n.uuid">{{ n.name }}</option>
-            </select>
+            <AuSelect v-model="form.nodeUuid" size="sm" :items="dockerNodes.map((n) => ({ value: n.uuid, label: n.name }))" :label="t('scaffold.node')" placeholder="—" />
             <span v-if="dockerNodes.length === 0" class="help">{{ t('scaffold.noDockerNodes') }}</span>
           </label>
           <label class="lbl">
@@ -425,12 +419,7 @@ function lineCount(text: string): number {
           </template>
           <label v-else class="lbl">
             <span>{{ t('scaffold.restart') }}</span>
-            <select v-model="form.restart" class="field">
-              <option value="unless-stopped">unless-stopped</option>
-              <option value="always">always</option>
-              <option value="on-failure">on-failure</option>
-              <option value="no">no</option>
-            </select>
+            <AuSelect v-model="form.restart" size="sm" :items="[{ value: 'unless-stopped', label: 'unless-stopped' }, { value: 'always', label: 'always' }, { value: 'on-failure', label: 'on-failure' }, { value: 'no', label: 'no' }]" :label="t('scaffold.restart')" />
           </label>
         </div>
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { WEB_TONE } from '@/tokens';
-import { AuButton, AuCard, AuChip } from 'audhumla';
+import { AuButton, AuCard, AuChip, AuSelect } from 'audhumla';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
@@ -198,11 +198,7 @@ function kindTone(kind: UpdateKind): 'warn' | 'degraded' | 'brand' | 'neutral' {
       <form class="policy-form" @submit.prevent="savePolicy">
         <label class="lbl">
           <span>{{ t('updates.policyTrack') }}</span>
-          <select v-model="draftTrack" class="field bf-metric" :disabled="!control.enabled">
-            <option v-for="track in UPDATE_TRACKS" :key="track" :value="track">
-              {{ t(`updates.track.${track}`) }}
-            </option>
-          </select>
+          <AuSelect class="w-auto" v-model="draftTrack" size="sm" :items="UPDATE_TRACKS.map((track) => ({ value: track, label: t(`updates.track.${track}`) }))" :label="t('updates.policyTrack')" :disabled="!control.enabled" />
         </label>
         <label class="lbl grow">
           <span>{{ t('updates.policyIgnore') }}</span>
@@ -235,10 +231,7 @@ function kindTone(kind: UpdateKind): 'warn' | 'degraded' | 'brand' | 'neutral' {
         :placeholder="t('updates.search')"
         :aria-label="t('updates.search')"
       />
-      <select v-model="nodeFilter" class="field bf-metric" :aria-label="t('updates.allNodes')">
-        <option value="">{{ t('updates.allNodes') }}</option>
-        <option v-for="name in nodeNames" :key="name" :value="name">{{ name }}</option>
-      </select>
+      <AuSelect class="w-auto" v-model="nodeFilter" size="sm" :items="[{ value: '', label: t('updates.allNodes') }, ...nodeNames.map((name) => ({ value: name, label: name }))]" :label="t('updates.allNodes')" />
       <button
         type="button"
         class="toggle"
