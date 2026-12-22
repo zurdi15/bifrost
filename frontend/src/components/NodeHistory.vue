@@ -1,131 +1,146 @@
 <script setup lang="ts">
-import { AuCard } from 'audhumla';
-import { computed, onMounted, ref, watch } from 'vue';
+import {
+  AuCard,
+  AuSegmented,
+  AuSkeleton,
+  AuTimeSeries,
+  type AuSeriesTone,
+  type AuTimeSeriesSeries,
+} from 'audhumla';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { api } from '@/api/client';
-import BfTimeSeries, { type TimeSeriesData } from '@/lib/charts/BfTimeSeries.vue';
+import { METRIC_TONE } from '@/tokens';
+import { formatBps } from '@/utils/format';
 
+/** The node's history, as the app draws it: cpu, memory, temperature, load and each interface. */
 const props = defineProps<{ uuid: string; interfaces: string[] }>();
 
 const { t } = useI18n();
 
-const RANGES = [
-  { key: '1h', seconds: 3600 },
-  { key: '6h', seconds: 6 * 3600 },
-  { key: '24h', seconds: 24 * 3600 },
-  { key: '7d', seconds: 7 * 86400 },
-] as const;
+const RANGES = { '1h': 3600, '6h': 6 * 3600, '24h': 24 * 3600, '7d': 7 * 86400 } as const;
+type Range = keyof typeof RANGES;
+const range = ref<Range>('24h');
+const rangeItems = (Object.keys(RANGES) as Range[]).map((value) => ({ value, label: value }));
 
-const range = ref<(typeof RANGES)[number]>(RANGES[2]);
-const loading = ref(false);
-const panels = ref<{ title: string; data: TimeSeriesData }[]>([]);
-
-interface PanelSpec {
+interface Spec {
   title: string;
-  series: { metric: string; label: string; color: string }[];
+  unit?: string;
+  max?: number;
+  format?: (v: number) => string;
+  series: { metric: string; label: string; tone: AuSeriesTone }[];
 }
 
-const specs = computed<PanelSpec[]>(() => [
+const specs = computed<Spec[]>(() => [
   {
-    title: `${t('metric.cpu')} %`,
-    series: [{ metric: 'cpu.pct', label: 'cpu', color: 'var(--bf-metric-cpu)' }],
+    title: t('metric.cpu'),
+    unit: '%',
+    max: 100,
+    series: [{ metric: 'cpu.pct', label: 'cpu', tone: METRIC_TONE.cpu }],
   },
   {
-    title: `${t('metric.mem')} %`,
-    series: [{ metric: 'mem.pct', label: 'mem', color: 'var(--bf-metric-mem)' }],
+    title: t('metric.mem'),
+    unit: '%',
+    max: 100,
+    series: [{ metric: 'mem.pct', label: 'mem', tone: METRIC_TONE.mem }],
   },
   {
-    title: `${t('metric.temp')} °C`,
-    series: [{ metric: 'temp.cpu', label: 'temp', color: 'var(--bf-metric-temp)' }],
+    title: t('metric.temp'),
+    unit: '°C',
+    series: [{ metric: 'temp.cpu', label: 'temp', tone: METRIC_TONE.temp }],
   },
-  {
-    title: t('metric.load'),
-    series: [{ metric: 'cpu.load1', label: 'load1', color: 'var(--bf-metric-cpu)' }],
-  },
+  { title: t('metric.load'), series: [{ metric: 'cpu.load1', label: 'load1', tone: METRIC_TONE.cpu }] },
   ...props.interfaces.map((iface) => ({
-    title: `${t('metric.net')} · ${iface} (B/s)`,
+    title: `${t('metric.net')} · ${iface}`,
+    format: formatBps,
     series: [
-      { metric: `net.${iface}.rx_bps`, label: 'rx', color: 'var(--bf-metric-net-rx)' },
-      { metric: `net.${iface}.tx_bps`, label: 'tx', color: 'var(--bf-metric-net-tx)' },
+      { metric: `net.${iface}.rx_bps`, label: 'rx', tone: METRIC_TONE.netRx },
+      { metric: `net.${iface}.tx_bps`, label: 'tx', tone: METRIC_TONE.netTx },
     ],
   })),
 ]);
+
+interface Panel {
+  spec: Spec;
+  times: number[];
+  series: AuTimeSeriesSeries[];
+}
+
+const panels = ref<Panel[]>([]);
+const loading = ref(false);
+const window_ = ref({ start: 0, end: 0 });
 
 async function load(): Promise<void> {
   loading.value = true;
   try {
     const to = Math.floor(Date.now() / 1000);
-    const from = to - range.value.seconds;
+    const from = to - RANGES[range.value];
+    window_.value = { start: from * 1000, end: to * 1000 };
     const names = specs.value.flatMap((p) => p.series.map((s) => s.metric));
     const response = await api.metrics(props.uuid, names, from, to);
     const aggregated = response.res !== 'raw';
-
     panels.value = specs.value
       .map((spec) => {
-        // Panels share one x axis per panel: union of their series' timestamps.
-        const tsSet = new Set<number>();
-        for (const s of spec.series) {
-          for (const row of response.series[s.metric] ?? []) tsSet.add(row[0]);
-        }
-        const ts = [...tsSet].sort((a, b) => a - b);
+        // One x axis per panel: the union of its series' timestamps.
+        const stamps = new Set<number>();
+        for (const s of spec.series)
+          for (const row of response.series[s.metric] ?? []) stamps.add(row[0]);
+        const ts = [...stamps].sort((a, b) => a - b);
         const index = new Map(ts.map((v, i) => [v, i]));
-        const data: TimeSeriesData = {
-          ts,
-          series: spec.series.map((s) => {
-            const values = new Array<number | null>(ts.length).fill(null);
-            const min = aggregated ? new Array<number | null>(ts.length).fill(null) : undefined;
-            const max = aggregated ? new Array<number | null>(ts.length).fill(null) : undefined;
-            for (const row of response.series[s.metric] ?? []) {
-              const i = index.get(row[0])!;
-              values[i] = row[1];
-              if (aggregated && min && max) {
-                min[i] = row[2];
-                max[i] = row[3];
-              }
+        const series = spec.series.map((s) => {
+          const values = new Array<number | null>(ts.length).fill(null);
+          const min = aggregated ? new Array<number | null>(ts.length).fill(null) : undefined;
+          const max = aggregated ? new Array<number | null>(ts.length).fill(null) : undefined;
+          for (const row of response.series[s.metric] ?? []) {
+            const i = index.get(row[0]) ?? 0;
+            values[i] = row[1];
+            if (min && max) {
+              min[i] = row[2] ?? null;
+              max[i] = row[3] ?? null;
             }
-            return { label: s.label, color: s.color, values, min, max };
-          }),
-        };
-        return { title: spec.title, data };
+          }
+          return { label: s.label, tone: s.tone, values, min, max };
+        });
+        return { spec, times: ts.map((x) => x * 1000), series };
       })
-      .filter((panel) => panel.data.ts.length > 1);
+      .filter((panel) => panel.times.length > 1);
+  } catch {
+    panels.value = [];
   } finally {
     loading.value = false;
   }
 }
 
-onMounted(load);
-watch(range, load);
-watch(() => props.interfaces.length, load);
+watch([range, () => props.interfaces.join(',')], load, { immediate: true });
 </script>
 
 <template>
   <section class="history">
     <header class="head">
       <h2 class="title">{{ t('detail.history') }}</h2>
-      <div class="ranges" role="group">
-        <button
-          v-for="r in RANGES"
-          :key="r.key"
-          type="button"
-          class="range bf-metric"
-          :class="{ active: range.key === r.key }"
-          @click="range = r"
-        >
-          {{ r.key }}
-        </button>
-      </div>
+      <AuSegmented v-model="range" size="sm" :label="t('detail.range')" :items="rangeItems" />
     </header>
 
-    <div class="grid" :class="{ dimmed: loading }">
-      <AuCard v-for="panel in panels" :key="panel.title" class="panel">
-        <span class="panel-title">{{ panel.title }}</span>
-        <BfTimeSeries :data="panel.data" :height="170" />
+    <div class="grid" :class="{ dimmed: loading && panels.length }">
+      <template v-if="loading && !panels.length">
+        <AuSkeleton v-for="n in 3" :key="n" class="h-44" />
+      </template>
+      <p v-else-if="!panels.length" class="empty">{{ t('detail.noHistory') }}</p>
+      <AuCard v-for="panel in panels" :key="panel.spec.title">
+        <AuTimeSeries
+          :times="panel.times"
+          :series="panel.series"
+          :label="panel.spec.title"
+          :unit="panel.spec.unit"
+          :format="panel.spec.format"
+          :min="0"
+          :max="panel.spec.max"
+          :start="window_.start"
+          :end="window_.end"
+          plot-class="h-40"
+        />
       </AuCard>
-      <p v-if="!loading && panels.length === 0" class="empty">
-        {{ t('detail.noHistory') }}
-      </p>
     </div>
   </section>
 </template>
@@ -137,6 +152,7 @@ watch(() => props.interfaces.length, load);
 .head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 1rem;
   margin-bottom: 1rem;
 }
@@ -148,50 +164,14 @@ watch(() => props.interfaces.length, load);
   letter-spacing: 0.14em;
   color: var(--bf-ink-secondary);
 }
-.ranges {
-  display: flex;
-  gap: 0.25rem;
-  margin-left: auto;
-}
-.range {
-  font-size: 0.75rem;
-  padding: 0.2rem 0.6rem;
-  border-radius: var(--bf-radius-ctl);
-  border: 1px solid var(--bf-line);
-  background: transparent;
-  color: var(--bf-ink-muted);
-  cursor: pointer;
-  transition:
-    color var(--bf-dur-150),
-    border-color var(--bf-dur-150),
-    background-color var(--bf-dur-150);
-}
-.range:hover {
-  border-color: var(--bf-line-hover);
-  color: var(--bf-ink);
-}
-.range.active {
-  color: var(--bf-brand);
-  border-color: var(--bf-brand);
-  background: var(--bf-brand-tint);
-}
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
   gap: 1rem;
   transition: opacity var(--bf-dur-150);
 }
 .grid.dimmed {
   opacity: 0.6;
-}
-.panel-title {
-  display: block;
-  margin-bottom: 0.6rem;
-  font-size: 0.7rem;
-  font-weight: 650;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: var(--bf-ink-muted);
 }
 .empty {
   color: var(--bf-ink-muted);

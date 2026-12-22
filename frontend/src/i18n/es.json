@@ -26,7 +26,8 @@
     "load": "carga",
     "net": "red",
     "rx": "rx",
-    "tx": "tx"
+    "tx": "tx",
+    "latency": "latencia"
   },
   "connection": {
     "live": "en vivo",
@@ -35,6 +36,7 @@
     "offline": "desconectado"
   },
   "detail": {
+    "range": "intervalo",
     "back": "nodos",
     "notFound": "Nodo no encontrado.",
     "history": "Histórico",

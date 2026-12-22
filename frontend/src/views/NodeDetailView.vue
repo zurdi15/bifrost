@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton, AuCard, AuChip } from 'audhumla';
+import { AuButton, AuCard, AuChip, AuGauge, AuSparkline } from 'audhumla';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
@@ -11,10 +11,9 @@ import NodeCompose from '@/components/NodeCompose.vue';
 import NodeFilesystems from '@/components/NodeFilesystems.vue';
 import NodeHistory from '@/components/NodeHistory.vue';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
-import BfGauge from '@/lib/data/BfGauge.vue';
-import BfSparkline from '@/lib/data/BfSparkline.vue';
 import StatusDot from '@/components/StatusDot.vue';
 import { useLiveStore } from '@/stores/live';
+import { GAUGE_LIMITS, METRIC_TONE } from '@/tokens';
 import { useMetricsStore } from '@/stores/metrics';
 import { formatBps, formatClock, formatUptime } from '@/utils/format';
 
@@ -45,9 +44,9 @@ const interfaces = computed(() => {
 });
 
 const panels = computed(() => [
-  { metric: 'cpu.pct', label: t('metric.cpu'), color: 'var(--bf-metric-cpu)', max: 100 },
-  { metric: 'mem.pct', label: t('metric.mem'), color: 'var(--bf-metric-mem)', max: 100 },
-  { metric: 'temp.cpu', label: t('metric.temp'), color: 'var(--bf-metric-temp)', max: undefined },
+  { metric: 'cpu.pct', label: t('metric.cpu'), tone: METRIC_TONE.cpu, max: 100 },
+  { metric: 'mem.pct', label: t('metric.mem'), tone: METRIC_TONE.mem, max: 100 },
+  { metric: 'temp.cpu', label: t('metric.temp'), tone: METRIC_TONE.temp, max: undefined },
 ]);
 
 // Node URL (a NAS dashboard, HAOS…) editable right from the hero.
@@ -255,36 +254,40 @@ onMounted(async () => {
           <span class="panel-label">{{ panel.label }}</span>
         </header>
         <div class="panel-body">
-          <BfGauge
+          <AuGauge
             v-if="panel.metric === 'cpu.pct' && cpu !== null"
             :value="cpu"
-            :size="92"
-            :color="panel.color"
+            :label="panel.label"
+            hide-label
+            unit="%"
+            :warn-at="GAUGE_LIMITS.cpu.warn"
+            :danger-at="GAUGE_LIMITS.cpu.danger"
           />
-          <BfGauge
+          <AuGauge
             v-else-if="panel.metric === 'mem.pct' && mem !== null"
             :value="mem"
-            :size="92"
-            :color="panel.color"
+            :label="panel.label"
+            hide-label
+            unit="%"
+            :warn-at="GAUGE_LIMITS.mem.warn"
+            :danger-at="GAUGE_LIMITS.mem.danger"
           />
-          <BfGauge
+          <AuGauge
             v-else-if="panel.metric === 'temp.cpu' && temp !== null"
             :value="temp"
+            :label="panel.label"
+            hide-label
             unit="°"
-            :size="92"
-            :color="panel.color"
-            :warn-at="70"
-            :danger-at="85"
+            :warn-at="GAUGE_LIMITS.temp.warn"
+            :danger-at="GAUGE_LIMITS.temp.danger"
           />
-          <BfSparkline
-            :points="metrics.series(node.uuid, panel.metric)"
-            :width="260"
-            :height="64"
+          <AuSparkline
+            :values="metrics.series(node.uuid, panel.metric)"
             :min="panel.max ? 0 : undefined"
             :max="panel.max"
-            :color="panel.color"
-            :flatline="isDown"
-            class="panel-spark"
+            :tone="isDown ? 'danger' : panel.tone"
+            :label="panel.label"
+            class="panel-spark h-16"
           />
         </div>
       </AuCard>
@@ -295,13 +298,11 @@ onMounted(async () => {
         </header>
         <div class="panel-body">
           <span class="big bf-metric">{{ load1.toFixed(2) }}</span>
-          <BfSparkline
-            :points="metrics.series(node.uuid, 'cpu.load1')"
-            :width="260"
-            :height="64"
-            color="var(--bf-metric-cpu)"
-            :flatline="isDown"
-            class="panel-spark"
+          <AuSparkline
+            :values="metrics.series(node.uuid, 'cpu.load1')"
+            :tone="isDown ? 'danger' : METRIC_TONE.cpu"
+            :label="t('metric.load')"
+            class="panel-spark h-16"
           />
         </div>
       </AuCard>
@@ -320,21 +321,19 @@ onMounted(async () => {
           </span>
         </header>
         <div class="net-sparks">
-          <BfSparkline
-            :points="metrics.series(node.uuid, `net.${iface}.rx_bps`)"
-            :width="260"
-            :height="36"
-            color="var(--bf-metric-net-rx)"
-            :flatline="isDown"
-            class="panel-spark"
+          <AuSparkline
+            :values="metrics.series(node.uuid, `net.${iface}.rx_bps`)"
+            :min="0"
+            :tone="isDown ? 'danger' : METRIC_TONE.netRx"
+            :label="t('metric.rx')"
+            class="h-9 w-full"
           />
-          <BfSparkline
-            :points="metrics.series(node.uuid, `net.${iface}.tx_bps`)"
-            :width="260"
-            :height="36"
-            color="var(--bf-metric-net-tx)"
-            :flatline="isDown"
-            class="panel-spark"
+          <AuSparkline
+            :values="metrics.series(node.uuid, `net.${iface}.tx_bps`)"
+            :min="0"
+            :tone="isDown ? 'danger' : METRIC_TONE.netTx"
+            :label="t('metric.tx')"
+            class="h-9 w-full"
           />
         </div>
       </AuCard>

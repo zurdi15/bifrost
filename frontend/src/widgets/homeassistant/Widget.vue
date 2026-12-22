@@ -1,9 +1,7 @@
 <script setup lang="ts">
-import { AuSkeleton } from 'audhumla';
+import { AuAnimatedNumber, AuSkeleton } from 'audhumla';
 import { onMounted, onScopeDispose, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-
-import BfNumberRoll from '@/lib/data/BfNumberRoll.vue';
 
 interface HAEntity {
   entity_id: string;
@@ -60,7 +58,7 @@ function numeric(state: string | null): number | null {
           <span class="value bf-metric">
             <template v-if="entity.state === null">—</template>
             <template v-else-if="numeric(entity.state) !== null">
-              <BfNumberRoll :value="numeric(entity.state)!" :decimals="entity.state.includes('.') ? 1 : 0" />
+              <AuAnimatedNumber :value="numeric(entity.state)" :decimals="entity.state.includes('.') ? 1 : 0" />
               <span v-if="entity.unit" class="unit">{{ entity.unit }}</span>
             </template>
             <template v-else>

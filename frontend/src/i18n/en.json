@@ -26,7 +26,8 @@
     "load": "load",
     "net": "network",
     "rx": "rx",
-    "tx": "tx"
+    "tx": "tx",
+    "latency": "latency"
   },
   "connection": {
     "live": "live",
@@ -35,6 +36,7 @@
     "offline": "offline"
   },
   "detail": {
+    "range": "time range",
     "back": "nodes",
     "notFound": "Node not found.",
     "history": "History",

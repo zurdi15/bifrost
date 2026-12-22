@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuButton, AuCard, AuChip } from 'audhumla';
+import { AuAnimatedNumber, AuButton, AuCard, AuChip, AuGauge, AuSparkline } from 'audhumla';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ExternalLink, Trash2 } from '@lucide/vue';
@@ -7,14 +7,12 @@ import { ExternalLink, Trash2 } from '@lucide/vue';
 import { api } from '@/api/client';
 import type { NodeInfo } from '@/api/types';
 import BfIcon from '@/lib/primitives/BfIcon.vue';
-import BfGauge from '@/lib/data/BfGauge.vue';
-import BfNumberRoll from '@/lib/data/BfNumberRoll.vue';
-import BfSparkline from '@/lib/data/BfSparkline.vue';
 import StatusDot from '@/components/StatusDot.vue';
 import BfSweep from '@/lib/data/BfSweep.vue';
 import { useLiveStore } from '@/stores/live';
 import { useMetricsStore } from '@/stores/metrics';
 import { useUiStore } from '@/stores/ui';
+import { GAUGE_LIMITS, METRIC_TONE } from '@/tokens';
 import { formatClock, formatUptime } from '@/utils/format';
 
 const props = defineProps<{ node: NodeInfo }>();
@@ -178,47 +176,49 @@ watch(
     </ul>
 
     <div v-if="node.kind === 'endpoint'" class="spark">
-      <BfSparkline
-        :points="metrics.series(node.uuid, 'check.latency_ms')"
-        :width="200"
-        :height="34"
+      <AuSparkline
+        :values="metrics.series(node.uuid, 'check.latency_ms')"
         :min="0"
-        color="var(--bf-metric-cpu)"
-        :flatline="node.status === 'offline'"
+        :tone="node.status === 'offline' ? 'danger' : METRIC_TONE.cpu"
+        :label="t('metric.latency')"
+        class="h-[34px] w-full"
       />
     </div>
 
     <div v-if="node.kind !== 'endpoint'" class="spark">
-      <BfSparkline
-        :points="cpuSeries"
-        :width="200"
-        :height="34"
+      <AuSparkline
+        :values="cpuSeries"
         :min="0"
         :max="100"
-        color="var(--bf-metric-cpu)"
-        :flatline="isDown"
+        :tone="isDown ? 'danger' : METRIC_TONE.cpu"
+        :label="t('metric.cpu')"
+        class="h-[34px] w-full"
       />
     </div>
 
     <div v-if="node.kind !== 'endpoint'" class="dim">
       <div class="gauges">
-        <BfGauge
+        <AuGauge
           v-if="cpu !== null"
           :value="cpu"
-          :size="64"
-          label="cpu"
-          color="var(--bf-metric-cpu)"
+          :label="t('metric.cpu')"
+          unit="%"
+          :warn-at="GAUGE_LIMITS.cpu.warn"
+          :danger-at="GAUGE_LIMITS.cpu.danger"
+          class="size-16"
         />
-        <BfGauge
+        <AuGauge
           v-if="mem !== null"
           :value="mem"
-          :size="64"
-          label="mem"
-          color="var(--bf-metric-mem)"
+          :label="t('metric.mem')"
+          unit="%"
+          :warn-at="GAUGE_LIMITS.mem.warn"
+          :danger-at="GAUGE_LIMITS.mem.danger"
+          class="size-16"
         />
         <div class="stats">
           <p v-if="temp !== null" class="stat">
-            <BfNumberRoll :value="temp" :decimals="0" suffix="°" />
+            <span class="bf-metric"><AuAnimatedNumber :value="temp" :decimals="0" />°</span>
             <span class="stat-label">{{ t('metric.temp') }}</span>
           </p>
           <p class="stat">

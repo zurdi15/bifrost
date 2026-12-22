@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { AuCard, AuChip } from 'audhumla';
+import { AuCard, AuChip, AuProgress } from 'audhumla';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { api } from '@/api/client';
 import type { FsMount } from '@/api/types';
-import BfCapacityBar from '@/lib/data/BfCapacityBar.vue';
 import { useLiveStore } from '@/stores/live';
 import { formatBytes } from '@/utils/format';
 
@@ -26,6 +25,10 @@ onMounted(async () => {
   }
 });
 
+// As the app's disks: accent, warning from 75 %, danger from 90 %.
+const fsTone = (used: number | null) =>
+  used === null ? 'accent' : used >= 90 ? 'danger' : used >= 75 ? 'warning' : 'accent';
+
 const liveMounts = computed(() => live.fs.get(props.uuid));
 watch(liveMounts, (next) => {
   if (next) mounts.value = next;
@@ -36,7 +39,7 @@ watch(liveMounts, (next) => {
   <section v-if="mounts.length > 0" class="filesystems">
     <h2 v-if="props.heading" class="title">{{ t('detail.filesystems') }}</h2>
     <AuCard class="list" padding="none">
-      <div v-for="(mount, i) in mounts" :key="mount.mountpoint" class="row">
+      <div v-for="mount in mounts" :key="mount.mountpoint" class="row">
         <div class="line">
           <span class="mountpoint bf-metric">{{ mount.mountpoint }}</span>
           <AuChip size="sm" v-if="mount.fstype" tone="neutral">{{ mount.fstype }}</AuChip>
@@ -46,7 +49,13 @@ watch(liveMounts, (next) => {
             <strong>{{ mount.used_pct?.toFixed(0) }}%</strong>
           </span>
         </div>
-        <BfCapacityBar v-if="!mount.stale" :value="mount.used_pct ?? 0" :index="i" />
+        <AuProgress
+          v-if="!mount.stale"
+          :value="mount.used_pct ?? 0"
+          :tone="fsTone(mount.used_pct)"
+          size="sm"
+          :label="mount.mountpoint"
+        />
       </div>
     </AuCard>
   </section>

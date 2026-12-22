@@ -108,6 +108,23 @@ export const tokens = { ...palette, ...motion, ...shape } as const;
 
 export type TokenName = keyof typeof tokens;
 
+/** Each metric's own hue (the --bf-metric-* aliases) as an Audhumla series tone, for AuSparkline/AuTimeSeries. */
+export const METRIC_TONE = {
+  cpu: 'chart-1',
+  mem: 'chart-7',
+  temp: 'chart-8',
+  netRx: 'chart-3',
+  netTx: 'chart-2',
+  disk: 'chart-4',
+} as const;
+
+/** Where a node's gauges turn warning and danger: the app's thresholds (mobile NodeView). */
+export const GAUGE_LIMITS = {
+  cpu: { warn: 75, danger: 90 },
+  mem: { warn: 80, danger: 92 },
+  temp: { warn: 70, danger: 85 },
+} as const;
+
 /** The web's status vocabulary in Audhumla's tones: the app's WEB_TONE (mobile/src/lib/tones.ts). */
 export const WEB_TONE = {
   up: 'success',
