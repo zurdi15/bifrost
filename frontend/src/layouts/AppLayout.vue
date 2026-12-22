@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, onScopeDispose, ref, type Component } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
+import { AuBottomNav, type AuBottomNavItem } from 'audhumla';
 import {
   Activity,
   Bell,
   CircleArrowUp,
   Clock,
+  Ellipsis,
   HardDrive,
   LayoutGrid,
   Network,
@@ -42,6 +44,7 @@ function nextLocale(): void {
 }
 const ui = useUiStore();
 const route = useRoute();
+const router = useRouter();
 
 // Saved drag orders are needed by every view — load once here; so is the
 // registry's verdict, which the nav wears as a badge.
@@ -89,24 +92,52 @@ const badgeFor = (item: NavItem): number => {
 const isActive = (item: NavItem): boolean =>
   item.exact ? route.path === item.to : route.path.startsWith(item.to);
 
-function split(where: 'desk' | 'dock') {
-  return computed(() => {
-    const bar = NAV.filter((item) => item[where] === 'bar');
-    const more: NavEntry[] = NAV.filter((item) => item[where] === 'more').map((item) => ({
+// The topbar: what fits in the bar, the rest behind ⋯.
+const desk = computed(() => {
+  const bar = NAV.filter((item) => item.desk === 'bar');
+  const more: NavEntry[] = NAV.filter((item) => item.desk === 'more').map((item) => ({
+    to: item.to,
+    key: item.key,
+    icon: item.icon,
+    badge: badgeFor(item),
+  }));
+  const moreActive = NAV.some((item) => item.desk === 'more' && isActive(item));
+  // Drives the sliding pill (items are fixed-width); the ⋯ slot is last.
+  const index = bar.findIndex(isActive);
+  const active = moreActive ? bar.length : Math.max(index, 0);
+  return { bar, more, moreActive, active };
+});
+
+const dockItems = computed<AuBottomNavItem[]>(() => {
+  const rest = NAV.filter((item) => item.dock === 'more');
+  return [
+    ...NAV.filter((item) => item.dock === 'bar').map((item) => ({
+      value: item.to,
       to: item.to,
-      key: item.key,
+      label: t(item.key),
       icon: item.icon,
-      badge: badgeFor(item),
-    }));
-    const moreActive = NAV.some((item) => item[where] === 'more' && isActive(item));
-    // Drives the sliding pill (items are fixed-width); the ⋯ slot is last.
-    const index = bar.findIndex(isActive);
-    const active = moreActive ? bar.length : Math.max(index, 0);
-    return { bar, more, moreActive, active, slots: bar.length + 1 };
-  });
-}
-const desk = split('desk');
-const dock = split('dock');
+      badge: badgeFor(item) || undefined,
+      badgeLabel: String(badgeFor(item)),
+    })),
+    {
+      value: 'more',
+      label: t('nav.more'),
+      icon: Ellipsis,
+      badge: rest.reduce((sum, item) => sum + badgeFor(item), 0) || undefined,
+      menu: rest.map((item) => ({
+        label: t(item.key),
+        icon: item.icon,
+        tone: isActive(item) ? ('accent' as const) : ('default' as const),
+        count: badgeFor(item) || undefined,
+        onSelect: () => void router.push(item.to),
+      })),
+    },
+  ];
+});
+const dockActive = computed(() => {
+  const current = NAV.find(isActive);
+  return current?.dock === 'more' ? 'more' : current?.to;
+});
 
 const now = ref(Math.floor(Date.now() / 1000));
 const timer = setInterval(() => (now.value = Math.floor(Date.now() / 1000)), 1000);
@@ -143,7 +174,7 @@ const hubDown = computed(() => live.connection !== 'live');
           <BfIcon :icon="item.icon" :size="19" />
           <span v-if="badgeFor(item) > 0" class="badge bf-metric bf-pop-in">{{ badgeFor(item) }}</span>
         </RouterLink>
-        <NavMore :items="desk.more" :active="desk.moreActive" placement="down" :size="19" class="nav-more" />
+        <NavMore :items="desk.more" :active="desk.moreActive" :size="19" class="nav-more" />
       </nav>
       <div class="right">
         <button
@@ -180,29 +211,16 @@ const hubDown = computed(() => live.connection !== 'live');
          view can start an action. -->
     <ActionTray />
 
-    <!-- Mobile: the topbar nav collapses into a floating glass dock.
-         Icons only; the label lives in aria/title. -->
-    <nav
+    <!-- Mobile: the topbar nav collapses into a floating dock, icons only. -->
+    <AuBottomNav
       class="dock"
-      :style="{ '--i': dock.active, '--n': dock.slots }"
-      :aria-label="t('nav.dashboard')"
-    >
-      <span class="dock-pill" aria-hidden="true" />
-      <RouterLink
-        v-for="item in dock.bar"
-        :key="item.to"
-        :to="item.to"
-        class="dock-link"
-        :exact-active-class="item.exact ? 'active' : ''"
-        :active-class="item.exact ? '' : 'active'"
-        :aria-label="t(item.key)"
-        :title="t(item.key)"
-      >
-        <BfIcon :icon="item.icon" :size="21" />
-        <span v-if="badgeFor(item) > 0" class="badge bf-metric">{{ badgeFor(item) }}</span>
-      </RouterLink>
-      <NavMore :items="dock.more" :active="dock.moreActive" placement="up" :size="21" class="dock-more" />
-    </nav>
+      floating
+      :labels="false"
+      :items="dockItems"
+      :active="dockActive"
+      :as="RouterLink"
+      :label="t('nav.label')"
+    />
   </div>
 </template>
 
@@ -383,7 +401,7 @@ const hubDown = computed(() => live.connection !== 'live');
   box-sizing: border-box;
 }
 
-/* ── mobile: floating glass dock ─────────────────────────────────────────── */
+/* ── mobile: floating dock ────────────────────────────────────────────────── */
 .dock {
   display: none;
 }
@@ -396,61 +414,14 @@ const hubDown = computed(() => live.connection !== 'live');
     display: none;
   }
   .content {
-    padding: 0.5rem 1rem calc(5.5rem + env(safe-area-inset-bottom));
+    /* The dock publishes its measured height. */
+    padding: 0.5rem 1rem calc(var(--au-dock-bottom, 0px) + 1.1rem);
   }
   .dock {
     /* Own view-transition group: hero morphs crossfade the page root, and
        without a name the dock would visibly repaint on every navigation. */
     view-transition-name: bf-dock;
-    /* Items shrink so any count of tabs fits the narrowest phones; the pill
-       shares the same vars so its slide always lands on the active icon. */
-    --dock-item: min(2.9rem, calc((100vw - 3.5rem) / var(--n, 6)));
-    --dock-gap: 0.15rem;
-    position: fixed;
-    bottom: calc(0.8rem + env(safe-area-inset-bottom));
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 20;
-    display: flex;
-    gap: var(--dock-gap);
-    padding: 0.3rem;
-    border: 1px solid var(--bf-line);
-    border-radius: var(--bf-radius-pill);
-    background: color-mix(in srgb, var(--bf-surface) 72%, transparent);
-    -webkit-backdrop-filter: blur(18px) saturate(1.4);
-    backdrop-filter: blur(18px) saturate(1.4);
-    box-shadow: var(--bf-shadow-lift);
-  }
-  .dock-pill {
-    position: absolute;
-    top: 0.3rem;
-    left: 0.3rem;
-    width: var(--dock-item);
-    height: var(--dock-item);
-    border-radius: var(--bf-radius-pill);
-    background: var(--bf-brand-tint);
-    transform: translateX(calc(var(--i) * (var(--dock-item) + var(--dock-gap))));
-    transition: transform var(--bf-dur-300) var(--bf-ease-spring);
-  }
-  .dock-link {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: var(--dock-item);
-    height: var(--dock-item);
-    border-radius: var(--bf-radius-pill);
-    text-decoration: none;
-    color: var(--bf-ink-muted);
-    transition: color var(--bf-dur-150);
-  }
-  .dock-link.active {
-    color: var(--bf-brand);
-  }
-  .dock-more {
-    --more-w: var(--dock-item);
-    --more-h: var(--dock-item);
+    display: block;
   }
 }
 </style>

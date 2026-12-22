@@ -7,9 +7,9 @@ import { Ellipsis } from '@lucide/vue';
 
 import BfIcon from '@/components/BfIcon.vue';
 
-// The nav's overflow: sections visited less often, behind one ⋯ slot, in an
+// The topbar's overflow: sections visited less often, behind one ⋯ slot, in an
 // AuMenu (floats, closes on Escape or a click elsewhere, a sheet on touch).
-// Desktop opens it downward, the dock upward.
+// The mobile dock has its own, in AuBottomNav.
 export interface NavEntry {
   to: string;
   key: string;
@@ -21,7 +21,6 @@ const props = defineProps<{
   items: NavEntry[];
   /** One of these is the current page: the slot wears the active colour. */
   active: boolean;
-  placement: 'down' | 'up';
   size: number;
 }>();
 
@@ -48,21 +47,19 @@ const entries = computed<AuMenuEntry[]>(() =>
 </script>
 
 <template>
-  <div class="more" :class="placement">
+  <div class="more">
     <AuMenu
       :items="entries"
       :title="t('nav.more')"
-      :side="placement === 'down' ? 'bottom' : 'top'"
       align="center"
     >
       <template #trigger>
         <button
           type="button"
-          class="more-btn"
-          :class="{ active, 'bf-tip-bottom': placement === 'down' }"
+          class="more-btn bf-tip-bottom"
+          :class="{ active }"
           :aria-label="t('nav.more')"
-          :title="placement === 'up' ? t('nav.more') : undefined"
-          :data-bf-tip="placement === 'down' ? t('nav.more') : undefined"
+          :data-bf-tip="t('nav.more')"
         >
           <BfIcon :icon="Ellipsis" :size="size" />
           <span v-if="badge > 0" class="badge bf-metric">{{ badge }}</span>

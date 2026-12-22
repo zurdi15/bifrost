@@ -103,6 +103,7 @@
     "driftedTip": "El objeto en vivo difiere del manifiesto en Git de una forma que ArgoCD no reporta — mira la pestaña Diff"
   },
   "nav": {
+    "label": "Secciones",
     "dashboard": "Dashboard",
     "nodes": "Nodos",
     "storage": "Almacenamiento",

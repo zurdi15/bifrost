@@ -409,7 +409,7 @@ watch([loaded, () => state.value?.configured], () => void nextTick(measure), {
 @media (max-width: 720px) {
   /* The floating dock reserves the bottom on mobile — stop just above it. */
   .body {
-    height: calc(100dvh - var(--body-top, 0px) - 4.8rem - env(safe-area-inset-bottom, 0px));
+    height: calc(100dvh - var(--body-top, 0px) - var(--au-dock-bottom, 0px) - 0.4rem);
     margin-bottom: -0.7rem;
   }
 }

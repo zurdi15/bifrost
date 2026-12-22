@@ -103,6 +103,7 @@
     "driftedTip": "The live object differs from the manifest in Git in a way ArgoCD does not report — see the Diff tab"
   },
   "nav": {
+    "label": "Sections",
     "dashboard": "Dashboard",
     "nodes": "Nodes",
     "storage": "Storage",
