@@ -19,6 +19,12 @@
     "new": "new",
     "disabled": "disabled"
   },
+  "scheme": {
+    "title": "theme",
+    "dark": "dark",
+    "light": "light",
+    "system": "system"
+  },
   "metric": {
     "cpu": "cpu",
     "mem": "mem",

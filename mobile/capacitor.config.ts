@@ -9,7 +9,7 @@ const config: CapacitorConfig = {
   android: { allowMixedContent: true },
   plugins: {
     CapacitorHttp: { enabled: true },
-    // The app is dark (the bifrost theme has one scheme): light bar icons, drawn edge to edge.
+    // Drawn edge to edge. Dark is the default scheme; useScheme() changes the bars with it.
     SystemBars: { style: 'DARK', initialViewportFitValueHint: 'cover' },
   },
 };

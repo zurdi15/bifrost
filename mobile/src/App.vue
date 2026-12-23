@@ -14,6 +14,7 @@ import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 
 import AppHeader from './components/AppHeader.vue';
 import LogSheet from './components/LogSheet.vue';
+import { useScheme } from './composables/useScheme';
 import { locale } from './i18n';
 import { isAndroid, native, type PushPayload } from './native';
 import { onDeepLink, type DeepLink } from './native/links';
@@ -28,6 +29,7 @@ import OnboardingView from './views/OnboardingView.vue';
 
 const { t } = useI18n();
 provideAudhumlaLocale(locale);
+useScheme();
 
 const session = useSession();
 const inbox = useInbox();

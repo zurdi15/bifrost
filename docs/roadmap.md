@@ -94,7 +94,6 @@ plus per-machine tokens.
 
 - HAOS add-on wrapping the agent image ([haos.md](haos.md)).
 - Dashboard widgets for storage/backup summaries.
-- Light theme (`html.bf-light` redefinition — tokens are ready).
 
 Without OIDC reading stays open (protection belongs to the network layer). With it, reading
 and writing need an identity: an OIDC login or a machine token (F17).

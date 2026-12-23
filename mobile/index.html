@@ -3,7 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="dark light" />
+    <script>
+      /* The chosen scheme before the first paint (src/composables/useScheme.ts). */
+      (function () {
+        var p = 'dark';
+        try {
+          p = localStorage.getItem('bf-scheme') || 'dark';
+        } catch (e) {}
+        if (p === 'system') delete document.documentElement.dataset.scheme;
+        else document.documentElement.dataset.scheme = p;
+      })();
+    </script>
     <link rel="icon" href="/icon.svg" />
     <title>Bifrost</title>
   </head>

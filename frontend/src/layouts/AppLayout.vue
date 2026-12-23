@@ -21,6 +21,7 @@ import {
 import ActionTray from '@/components/ActionTray.vue';
 import ConnectionPill from '@/components/ConnectionPill.vue';
 import TopbarWeather from '@/components/TopbarWeather.vue';
+import SchemeMenu from '@/layouts/SchemeMenu.vue';
 import IdentityMenu from '@/layouts/IdentityMenu.vue';
 import { LOCALES, persistLocale } from '@/i18n';
 import BfIcon from '@/components/BfIcon.vue';
@@ -181,6 +182,7 @@ const hubDown = computed(() => live.connection !== 'live');
         >
           <BfIcon :icon="Pencil" :size="14" />
         </button>
+        <SchemeMenu />
         <IdentityMenu />
         <ConnectionPill />
         <span class="clock bf-metric">{{ clock }}</span>

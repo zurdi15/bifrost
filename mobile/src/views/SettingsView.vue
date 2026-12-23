@@ -11,17 +11,21 @@ import {
   confirm,
   toast,
   type AuSelectItem,
+  type ColorSchemePreference,
 } from 'audhumla';
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
+import { useScheme } from '../composables/useScheme';
 import { locale, setLocale, type Locale } from '../i18n';
+import { useWebT } from '../lib/webI18n';
 import { usePush } from '../stores/push';
 import { useSession } from '../stores/session';
 
 const emit = defineEmits<{ signedOut: [] }>();
 const { t } = useI18n();
+const { tw } = useWebT();
 const session = useSession();
 const push = usePush();
 const router = useRouter();
@@ -36,6 +40,11 @@ const testing = ref(false);
 const chosen = ref<string | undefined>(undefined);
 
 const language = computed<Locale>({ get: () => locale.value, set: (value) => setLocale(value) });
+const { preference, setPreference } = useScheme();
+const theme = computed<ColorSchemePreference>({ get: () => preference.value, set: setPreference });
+const themes = computed(() =>
+  (['dark', 'light', 'system'] as const).map((value) => ({ value, label: tw(`scheme.${value}`) })),
+);
 const distributorItems = computed<AuSelectItem<string>[]>(() =>
   push.distributors.map((d) => ({ value: d.id, label: d.name })),
 );
@@ -162,6 +171,9 @@ async function logout() {
         /></template>
       </AuListRow>
     </div>
+    <AuCard :title="tw('scheme.title')">
+      <AuSegmented v-model="theme" :items="themes" :label="tw('scheme.title')" block />
+    </AuCard>
     <AuCard :title="t('settings.language')">
       <AuSegmented
         v-model="language"

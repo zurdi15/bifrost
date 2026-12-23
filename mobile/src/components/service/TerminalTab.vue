@@ -4,7 +4,7 @@ import '@xterm/xterm/css/xterm.css';
 import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
 import { Plug, Unplug } from '@lucide/vue';
-import { AuAlert, AuButton, AuChip, AuInput, AuSelect } from 'audhumla';
+import { AuAlert, AuButton, AuChip, AuInput, AuSelect, COLOR_SCHEME_CHANGE } from 'audhumla';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -43,6 +43,29 @@ function color(token: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(token).trim() || 'inherit';
 }
 
+function theme() {
+  return {
+    background: color('--au-surface-sunken'),
+    foreground: color('--au-ink'),
+    cursor: color('--au-accent'),
+    selectionBackground: color('--au-accent-subtle'),
+    red: color('--au-danger'),
+    green: color('--au-success'),
+    yellow: color('--au-warning'),
+    blue: color('--au-chart-1'),
+    magenta: color('--au-chart-5'),
+    cyan: color('--au-chart-3'),
+    white: color('--au-ink-muted'),
+    brightBlack: color('--au-ink-faint'),
+    brightWhite: color('--au-ink-strong'),
+  };
+}
+/** xterm paints its own colours: it has to be told when the scheme changes. */
+function repaint() {
+  if (term) term.options.theme = theme();
+}
+window.addEventListener(COLOR_SCHEME_CHANGE, repaint);
+
 function mount() {
   if (term || !host.value) return;
   term = new Terminal({
@@ -50,21 +73,7 @@ function mount() {
     fontFamily: color('--au-font-mono') || 'monospace',
     fontSize: 12,
     scrollback: 5000,
-    theme: {
-      background: color('--au-surface-sunken'),
-      foreground: color('--au-ink'),
-      cursor: color('--au-accent'),
-      selectionBackground: color('--au-accent-subtle'),
-      red: color('--au-danger'),
-      green: color('--au-success'),
-      yellow: color('--au-warning'),
-      blue: color('--au-chart-1'),
-      magenta: color('--au-chart-5'),
-      cyan: color('--au-chart-3'),
-      white: color('--au-ink-muted'),
-      brightBlack: color('--au-ink-faint'),
-      brightWhite: color('--au-ink-strong'),
-    },
+    theme: theme(),
   });
   fit = new FitAddon();
   term.loadAddon(fit);
@@ -151,6 +160,7 @@ function key(data: string) {
 }
 
 onBeforeUnmount(() => {
+  window.removeEventListener(COLOR_SCHEME_CHANGE, repaint);
   session?.close();
   observer?.disconnect();
   term?.dispose();

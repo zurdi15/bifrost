@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { WEB_TONE } from '@/tokens';
-import { AuButton, AuChip, AuInput, AuSelect } from 'audhumla';
+import { AuButton, AuChip, AuInput, AuSelect, COLOR_SCHEME_CHANGE } from 'audhumla';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { RefreshCw } from '@lucide/vue';
@@ -72,7 +72,7 @@ function theme(): Record<string, string> {
     cursor: tokenColor('--bf-brand'),
     cursorAccent: tokenColor('--bf-surface-sunken'),
     selectionBackground: tokenColor('--bf-brand-tint'),
-    black: tokenColor('--bf-bg-deep'),
+    black: tokenColor('--bf-ansi-black'),
     red: tokenColor('--bf-status-down'),
     green: tokenColor('--bf-status-up'),
     yellow: tokenColor('--bf-status-warn'),
@@ -89,6 +89,11 @@ function theme(): Record<string, string> {
     brightCyan: tokenColor('--bf-chart-3'),
     brightWhite: tokenColor('--bf-ink-strong'),
   };
+}
+
+/** xterm paints its own colours: it has to be told when the scheme changes. */
+function repaint(): void {
+  if (term) term.options.theme = theme();
 }
 
 function mountTerminal(): void {
@@ -238,8 +243,12 @@ watch(
   (on) => on && state.value === 'off' && void connect(),
 );
 
-onMounted(() => void connect());
+onMounted(() => {
+  window.addEventListener(COLOR_SCHEME_CHANGE, repaint);
+  void connect();
+});
 onBeforeUnmount(() => {
+  window.removeEventListener(COLOR_SCHEME_CHANGE, repaint);
   disconnect();
   observer?.disconnect();
   term?.dispose();

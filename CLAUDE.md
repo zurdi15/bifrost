@@ -48,7 +48,9 @@ protocol: [docs/protocol.md](docs/protocol.md), roadmap: [docs/roadmap.md](docs/
 - Animations: CSS only (no GSAP/framer-motion/auto-animate). Only `transform`/`opacity`
   (+ SVG stroke). Animate entrances, never exits. The single `prefers-reduced-motion` guard
   lives in `src/styles/animations.css`.
-- Dark mode by variable redefinition, never Tailwind `dark:` variants.
+- Two schemes, dark by default (`useScheme`, web and app), switched by variable redefinition
+  under `<html data-scheme>`, never Tailwind `dark:` variants. A new literal colour in
+  `tokens/index.ts` needs its value in `light` too; an `--au-*` alias follows by itself.
 - Every metric value renders in mono with `tabular-nums`.
 - **The Android app (`mobile/`) has every web feature.** A section, action or setting added to
   the web goes into the app in the same change, natively with Audhumla. Logic both need lives

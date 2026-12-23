@@ -2,8 +2,10 @@
  * Bifrost design tokens — the single source of truth.
  *
  * `npm run build:tokens` renders this into src/styles/tokens.css (generated,
- * never hand-edited). Dark is the default theme on :root; a future light theme
- * redefines variables under `html.bf-light` — never Tailwind `dark:` variants.
+ * never hand-edited). Dark is the default, on :root; light redefines the variables
+ * under `<html data-scheme="light">`, the attribute Audhumla's themes switch on —
+ * never Tailwind `dark:` variants. An alias of an --au-* variable follows the theme by
+ * itself: `light` below only holds the literals.
  *
  * Concept: "the bridge at night". Near-black blue sky, translucent hairlines,
  * and the aurora as a single thin line of light. The aurora gradient is
@@ -80,7 +82,31 @@ export const palette = {
   '--bf-metric-net-tx': 'var(--bf-chart-2)',
   '--bf-metric-disk': 'var(--bf-chart-4)',
   '--bf-metric-temp': 'var(--bf-chart-8)',
+
+  // The terminal's black: a colour programs also write with, so it must show on its background
+  '--bf-ansi-black': 'var(--bf-bg-deep)',
 } as const;
+
+/** The bridge by day: what the literals above become in light. */
+export const light: Partial<Record<keyof typeof palette | '--bf-shimmer', string>> = {
+  '--bf-bg-deep': '#e6ebf5',
+  '--bf-line-hover': 'rgb(30 41 70 / 0.32)',
+  '--bf-ink-secondary': 'rgb(27 34 54 / 0.82)',
+
+  // The same five stops, deep enough to read as lines and labels on white
+  '--bf-aurora-1': '#0c8f64',
+  '--bf-aurora-2': '#0a7f97',
+  '--bf-aurora-3': '#2563c9',
+  '--bf-aurora-4': '#7048d6',
+  '--bf-aurora-5': '#c22f7d',
+
+  '--bf-status-degraded': '#b4521f',
+  '--bf-status-unknown': 'rgb(27 34 54 / 0.55)',
+  '--bf-status-degraded-tint': 'color-mix(in srgb, #b4521f 10%, transparent)',
+
+  '--bf-ansi-black': 'var(--bf-ink-strong)',
+  '--bf-shimmer': 'rgb(112 72 214 / 0.06)',
+};
 
 export const motion = {
   '--bf-ease-spring': 'var(--au-ease-spring)',
