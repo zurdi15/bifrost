@@ -572,15 +572,16 @@ def test_sync_loop_survives_a_cycle_that_raises(client, monkeypatch):
     cluster_id = _seed_cluster_with_workload(None)
     calls = {"n": 0}
 
-    async def flaky(cid, cli, bus, trackers=None):  # noqa: ANN001
+    async def flaky(self, cid, cli, access):  # noqa: ANN001
         calls["n"] += 1
         if calls["n"] <= 2:
             raise RuntimeError("boom")  # the sync itself failed
+        return False
 
     def exploding_mark(self, cid, exc):  # noqa: ANN001 — the bookkeeping fails too
         raise RuntimeError("pool exhausted")
 
-    monkeypatch.setattr(watcher, "sync_cluster_once", flaky)
+    monkeypatch.setattr(K8sManager, "_follow", flaky)
     monkeypatch.setattr(watcher, "SYNC_INTERVAL_S", 0.01)
     monkeypatch.setattr(K8sManager, "_mark_stale", exploding_mark)
 

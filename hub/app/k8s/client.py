@@ -192,6 +192,14 @@ class K8sClient:
             async for line in response.aiter_lines():
                 yield line
 
+    async def watch(self, path: str, version: str) -> AsyncIterator[dict]:
+        """Changes to a resource since `version`, as {type, object}. Ends when
+        the API server closes the watch; reopen it from the last version seen."""
+        params = {"watch": "true", "allowWatchBookmarks": "true", "resourceVersion": version}
+        async for line in self.stream(path, params):
+            if line.strip():
+                yield json.loads(line)
+
     async def version(self) -> str:
         data = await self.get("/version")
         return data.get("gitVersion", "")

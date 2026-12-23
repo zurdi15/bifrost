@@ -92,7 +92,6 @@ plus per-machine tokens.
 
 ## Future ideas
 
-- Streaming Kubernetes watches (resourceVersion resume) instead of the 30s poll.
 - HAOS add-on wrapping the agent image ([haos.md](haos.md)).
 - Dashboard widgets for storage/backup summaries.
 - Light theme (`html.bf-light` redefinition — tokens are ready).

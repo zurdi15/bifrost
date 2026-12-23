@@ -30,12 +30,18 @@ offers a per-cluster `insecure_skip_verify` toggle.
 ## Watching
 
 The hub — never the agents — watches each cluster: a thin httpx client using streaming
-`?watch=true` with `resourceVersion` resume and a full relist every 5min. One watcher per
-cluster; clusters with no agent can be added manually (mounted kubeconfig or
-url + token + ca).
+`?watch=true` with `resourceVersion` resume and a full relist every 5min
+(`hub/app/k8s/informer.py`), so a card moves about a second after its workload. One watcher
+per cluster; clusters with no agent can be added manually (mounted kubeconfig or
+url + token + ca). A token that may list but not watch is polled every 30 s instead.
 
-Watched resources: nodes, namespaces, pods, services, events; apps/: deployments,
-daemonsets, statefulsets; batch/: **cronjobs, jobs** (Job completions are recorded as
+Deploys and failing workloads are still judged every 30 s, not on every change: those
+rules count syncs to tell a hiccup from a failure (docs/notifications.md). The same tick
+asks for `/version`, which is how a watch over a dead connection is noticed, and for the
+cpu and memory of each pod (metrics-server cannot be watched).
+
+Watched resources: pods, services; apps/: deployments,
+daemonsets, statefulsets; argoproj.io/: applications; batch/: **cronjobs, jobs** (Job completions are recorded as
 `k8s_job_runs` — success, duration, failure reason — which is exactly the backup-cronjob
 monitoring case); networking.k8s.io/: ingresses.
 

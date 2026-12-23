@@ -1,9 +1,14 @@
 """Per-cluster inventory sync.
 
-One asyncio task per enabled cluster polls the API every SYNC_INTERVAL_S and
-reconciles the inventory tables. Polling (instead of streaming watches) keeps
-the client trivial and is plenty for a homelab; a resourceVersion-resuming
-watch is a documented roadmap optimization.
+One asyncio task per enabled cluster lists everything, reconciles the
+inventory tables and then follows the changes with watches (informer.py), so
+a card moves about a second after its workload does. A full relist every
+RELIST_INTERVAL_S bounds any drift. A token that may not watch is polled
+every SYNC_INTERVAL_S instead.
+
+The deploy and health trackers (deploys.py) count syncs to tell a hiccup from
+a failure, so they keep a fixed pace: they are only fed on the
+SYNC_INTERVAL_S tick, whatever the watches bring in between.
 """
 
 import asyncio
@@ -11,6 +16,7 @@ import contextlib
 import dataclasses
 import json
 import logging
+import time
 from dataclasses import dataclass
 from urllib.parse import urlsplit, urlunsplit
 
@@ -23,6 +29,14 @@ from app.db import session_scope
 from app.k8s import deploys, mapper
 from app.k8s.client import K8sClient
 from app.k8s.discovery import resolve_node_name
+from app.k8s.informer import (
+    WORKLOAD_KINDS,
+    Informer,
+    Inventory,
+    WatchDenied,
+    WatchExpired,
+    pull,
+)
 from app.models import (
     K8sArgoApp,
     K8sCluster,
@@ -39,6 +53,9 @@ from app.models import (
 logger = logging.getLogger("bifrost.k8s")
 
 SYNC_INTERVAL_S = 30
+RELIST_INTERVAL_S = 300
+# Changes come in bursts (a rollout is a dozen): one reconcile for all of them.
+SETTLE_S = 1.0
 JOB_RUNS_KEPT_PER_CRONJOB = 50
 # No successful sync for this long and the inventory is a snapshot from
 # before the outage: cards degrade to "unknown" instead of reporting the last
@@ -102,13 +119,6 @@ async def heal_api_url(cluster_id: int) -> str | None:
     return None
 
 
-WORKLOAD_PATHS = {
-    "deployment": "/apis/apps/v1/deployments",
-    "daemonset": "/apis/apps/v1/daemonsets",
-    "statefulset": "/apis/apps/v1/statefulsets",
-}
-
-
 def _sync_table(
     session,
     model,
@@ -154,64 +164,71 @@ class Trackers:
     health: deploys.WorkloadHealthTracker = dataclasses.field(
         default_factory=deploys.WorkloadHealthTracker
     )
+    # cluster → the state at the last tick, when a watch has moved the tables
+    # since: what the next tick compares against.
+    baseline: dict[int, tuple[dict[str, deploys.ArgoState], deploys.Images]] = dataclasses.field(
+        default_factory=dict
+    )
+
+
+PodUsage = dict[tuple[str, str], tuple[int, int]]  # (namespace, pod) → (cpu, memory)
+
+
+async def pod_usage(client: K8sClient) -> PodUsage:
+    """Live usage via metrics-server; clusters without it just skip stats."""
+    usage: PodUsage = {}
+    try:
+        for obj in await client.list_items("/apis/metrics.k8s.io/v1beta1/pods"):
+            namespace, name, cpu, mem = mapper.map_pod_metrics(obj)
+            usage[(namespace, name)] = (cpu, mem)
+    except Exception:  # noqa: BLE001 — 404/403 without metrics-server
+        return {}
+    return usage
 
 
 async def sync_cluster_once(
     cluster_id: int, client: K8sClient, bus: EventBus, trackers: Trackers | None = None
 ) -> None:
     """One full inventory pull + reconcile. Raises on API errors."""
-    workloads = []
-    for kind, path in WORKLOAD_PATHS.items():
-        for obj in await client.list_items(path):
-            workloads.append(mapper.map_workload(kind, obj))
-    pods = [mapper.map_pod(o) for o in await client.list_items("/api/v1/pods")]
+    await reconcile(cluster_id, await pull(client), await pod_usage(client), bus, trackers)
+
+
+async def reconcile(
+    cluster_id: int,
+    inventory: Inventory,
+    usage: PodUsage,
+    bus: EventBus,
+    trackers: Trackers | None = None,
+    *,
+    tick: bool = True,
+) -> None:
+    """Bring the tables to `inventory` and publish what changed. `tick` is
+    False for what a watch brought between two ticks: the trackers wait."""
+    # Copies: the rows belong to the informer, and are completed below.
+    workloads = [dict(w) for kind in WORKLOAD_KINDS for w in inventory[kind] or []]
+    pods = [dict(p) for p in inventory["pods"] or []]
     for pod in pods:
         pod["container_states_json"] = json.dumps(pod.pop("container_states", []))
+    services = inventory["services"] or []
+    ingresses = inventory["ingresses"] or []
+    cronjobs = inventory["cronjobs"] or []
+    job_runs = inventory["jobs"] or []
+    # None: no ArgoCD here, or the token may not read it.
+    argo_apps = inventory["argo"]
 
-    # Live usage via metrics-server; clusters without it just skip stats.
-    pod_usage: dict[tuple[str, str], tuple[int, int]] = {}
-    try:
-        for obj in await client.list_items("/apis/metrics.k8s.io/v1beta1/pods"):
-            namespace, name, cpu, mem = mapper.map_pod_metrics(obj)
-            pod_usage[(namespace, name)] = (cpu, mem)
-    except Exception:  # noqa: BLE001 — 404/403 without metrics-server
-        pod_usage = {}
     workload_usage: dict[tuple[str, str, str], list[int]] = {}
     for pod in pods:
         target = mapper.workload_of_pod(pod)
-        usage = pod_usage.get((pod["namespace"], pod["name"]))
-        if target is None or usage is None:
+        used = usage.get((pod["namespace"], pod["name"]))
+        if target is None or used is None:
             continue
         totals = workload_usage.setdefault(target, [0, 0])
-        totals[0] += usage[0]
-        totals[1] += usage[1]
+        totals[0] += used[0]
+        totals[1] += used[1]
     for workload in workloads:
         totals = workload_usage.get((workload["kind"], workload["namespace"], workload["name"]))
         workload["cpu_millis"] = totals[0] if totals else None
         workload["mem_bytes"] = totals[1] if totals else None
-    services = [mapper.map_service(o) for o in await client.list_items("/api/v1/services")]
-    ingresses = [
-        mapper.map_ingress(o)
-        for o in await client.list_items("/apis/networking.k8s.io/v1/ingresses")
-    ]
-    cronjobs = [mapper.map_cronjob(o) for o in await client.list_items("/apis/batch/v1/cronjobs")]
-    job_runs = [
-        run
-        for o in await client.list_items("/apis/batch/v1/jobs")
-        if (run := mapper.map_job_run(o)) is not None
-    ]
-    # ArgoCD Applications, when the cluster has ArgoCD (and the token may
-    # read them); anything else is "no GitOps view", not an error.
-    argo_apps: list[dict] | None
-    try:
-        argo_apps = [
-            mapper.map_argo_app(o)
-            for o in await client.list_items("/apis/argoproj.io/v1alpha1/applications")
-        ]
-    except httpx.HTTPStatusError as exc:
-        if exc.response.status_code not in (403, 404):
-            raise
-        argo_apps = None
 
     new_runs: list[dict] = []
     inventory_changed = False
@@ -328,7 +345,10 @@ async def sync_cluster_once(
             cluster.last_sync = now_ts()
 
     tracked: list[tuple[str, dict]] = []
-    if trackers is not None:
+    if trackers is not None and not tick:
+        trackers.baseline.setdefault(cluster_id, (argo_before, images_before))
+    elif trackers is not None:
+        argo_before, images_before = trackers.baseline.pop(cluster_id, (argo_before, images_before))
         reasons = deploys.workload_reasons(pods)
         try:
             if argo_apps is not None:
@@ -357,6 +377,18 @@ async def sync_cluster_once(
         bus.publish(topic, data)
 
 
+def _access(cluster: K8sCluster) -> tuple:
+    """How a cluster is reached: a change means the open client is out of date."""
+    return (
+        cluster.api_url,
+        cluster.token,
+        cluster.ca_pem,
+        cluster.kubeconfig_content,
+        cluster.kubeconfig_path,
+        cluster.insecure_skip_verify,
+    )
+
+
 class K8sManager:
     """Owns one sync loop per enabled cluster; refresh() reconciles tasks
     after cluster CRUD or discovery."""
@@ -366,6 +398,10 @@ class K8sManager:
         self._tasks: dict[int, asyncio.Task] = {}
         # Clusters already announced as stale: one k8s.stale per outage.
         self._stale: set[int] = set()
+        # Clusters whose token may list but not watch.
+        self._poll_only: set[int] = set()
+        # cluster → when the trackers were last fed (monotonic).
+        self._ticked: dict[int, float] = {}
         self.trackers = Trackers()
         # The loop the manager runs on; request_refresh() hops onto it from
         # request-handler threads. (Not `_loop`: that is the per-cluster task.)
@@ -432,22 +468,23 @@ class K8sManager:
             await asyncio.sleep(SYNC_INTERVAL_S)
 
     async def _sync_cycle(self, cluster_id: int) -> bool:
-        """One inventory pull. Returns True when the API address self-healed
-        and the next attempt should run immediately."""
+        """List, then follow the changes until it is time to list again.
+        Returns True when the next cycle should start immediately."""
         client: K8sClient | None = None
         try:
             with session_scope() as session:
                 cluster = session.get(K8sCluster, cluster_id)
                 if cluster is None:
                     return False
+                access = _access(cluster)
                 client = K8sClient.from_cluster(
                     cluster, cert_dir=settings.data_dir / "k8s" / str(cluster_id)
                 )
-            await sync_cluster_once(cluster_id, client, self._bus, self.trackers)
-            if cluster_id in self._stale:
-                self._stale.discard(cluster_id)
-                self._bus.publish("k8s.recovered", {"cluster_id": cluster_id})
-            return False
+            if cluster_id in self._poll_only:
+                await sync_cluster_once(cluster_id, client, self._bus, self.trackers)
+                self._mark_fresh(cluster_id)
+                return False
+            return await self._follow(cluster_id, client, access)
         except asyncio.CancelledError:
             raise
         except Exception as exc:
@@ -459,6 +496,83 @@ class K8sManager:
         finally:
             if client is not None:
                 await client.close()
+
+    async def _follow(self, cluster_id: int, client: K8sClient, access: tuple) -> bool:
+        informer = Informer(client)
+        await informer.relist()
+        usage = await pod_usage(client)
+        # A relist can land right after a tick: that is not another sync to count.
+        last = self._ticked.get(cluster_id)
+        tick = last is None or time.monotonic() - last >= SYNC_INTERVAL_S * 0.9
+        if tick:
+            self._ticked[cluster_id] = time.monotonic()
+        await reconcile(
+            cluster_id, informer.inventory(), usage, self._bus, self.trackers, tick=tick
+        )
+        self._mark_fresh(cluster_id)
+
+        relist_at = time.monotonic() + RELIST_INTERVAL_S
+        tick_at = time.monotonic() + SYNC_INTERVAL_S
+        watches = asyncio.create_task(informer.run(), name=f"k8s-watches-{cluster_id}")
+        try:
+            while time.monotonic() < relist_at:
+                changed = asyncio.create_task(informer.changed.wait())
+                try:
+                    await asyncio.wait(
+                        {changed, watches},
+                        timeout=max(tick_at - time.monotonic(), 0),
+                        return_when=asyncio.FIRST_COMPLETED,
+                    )
+                finally:
+                    changed.cancel()
+                if watches.done():
+                    return self._watches_ended(cluster_id, watches)
+                tick = time.monotonic() >= tick_at
+                if tick:
+                    tick_at = time.monotonic() + SYNC_INTERVAL_S
+                    self._ticked[cluster_id] = time.monotonic()
+                    # A watch over a dead connection just goes quiet: ask.
+                    with contextlib.suppress(httpx.HTTPStatusError):
+                        await client.version()
+                    if self._access_changed(cluster_id, access):
+                        return True
+                    usage = await pod_usage(client)
+                else:
+                    await asyncio.sleep(SETTLE_S)
+                informer.changed.clear()
+                await reconcile(
+                    cluster_id, informer.inventory(), usage, self._bus, self.trackers, tick=tick
+                )
+            return True
+        finally:
+            watches.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await watches
+
+    def _watches_ended(self, cluster_id: int, watches: asyncio.Task) -> bool:
+        """The list worked, so the cluster is fine: only the watches are not.
+        Anything but an expired version waits for the next interval, which at
+        worst makes this a poll."""
+        exc = watches.exception()
+        if isinstance(exc, WatchDenied):
+            logger.info("cluster %s: the token may not watch, polling instead", cluster_id)
+            self._poll_only.add(cluster_id)
+        elif not isinstance(exc, WatchExpired):
+            logger.info("cluster %s: watches ended: %r", cluster_id, exc)
+        return isinstance(exc, WatchExpired)
+
+    def _access_changed(self, cluster_id: int, access: tuple) -> bool:
+        with session_scope() as session:
+            cluster = session.get(K8sCluster, cluster_id)
+            changed = cluster is None or _access(cluster) != access
+        if changed:
+            self._poll_only.discard(cluster_id)
+        return changed
+
+    def _mark_fresh(self, cluster_id: int) -> None:
+        if cluster_id in self._stale:
+            self._stale.discard(cluster_id)
+            self._bus.publish("k8s.recovered", {"cluster_id": cluster_id})
 
     def _mark_stale(self, cluster_id: int, exc: Exception) -> None:
         """Record the failure and announce the cluster stale — best effort:
