@@ -362,6 +362,16 @@ export interface MetricsResponse {
   series: Record<string, number[][]>;
 }
 
+/** What the hub's probes of a routed service left: the rows of MetricsResponse. */
+export interface GatewayHistory {
+  host: string;
+  from: number;
+  to: number;
+  res: Exclude<Resolution, 'auto'>;
+  /** `up` is 1 or 0 per probe; `latency_ms` has no row for a failed one. */
+  series: { latency_ms: number[][]; up: number[][] };
+}
+
 export type ConnectionState = 'connecting' | 'live' | 'reconnecting' | 'offline';
 
 // ── control plane (docs/control-plane.md) ──────────────────────────────────

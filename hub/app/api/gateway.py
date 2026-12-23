@@ -7,16 +7,18 @@ that gap — /gateway/routes is the machine feed a reverse proxy polls to
 render vhosts, and /gateway/report is the same analysis with the excluded
 containers and their reasons, for the dashboard's Gateway view."""
 
+import asyncio
 import json
 from urllib.parse import urlparse
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db import SessionDep
 from app.ingest.handlers import derive_url, merge_override, routable_tcp_ports
+from app.metrics.store import HUB_NODE_ID, MetricsStore
 from app.models import Container, EndpointCheck, K8sIngress, Node, ServiceOverride, now_ts
 
 router = APIRouter()
@@ -230,4 +232,32 @@ def gateway_report(session: SessionDep, domain: str | None = None) -> dict:
         "routes": routes,
         "excluded": excluded,
         "ingresses": ingresses,
+    }
+
+
+@router.get("/gateway/history")
+async def gateway_history(
+    request: Request,
+    host: str,
+    from_ts: int | None = Query(default=None, alias="from"),
+    to_ts: int | None = Query(default=None, alias="to"),
+    res: str = Query(default="auto", pattern="^(auto|raw|1m|1h)$"),
+) -> dict:
+    """How a routed service has answered: the rows of /metrics, for a hostname.
+    `up` is 1 or 0 per probe; `latency_ms` has no row for a failed one."""
+    from app.checks.services import metric_name
+
+    store: MetricsStore = request.app.state.metrics
+    to_ts = to_ts or now_ts()
+    from_ts = from_ts or to_ts - 86400
+    names = {what: metric_name(host, what) for what in ("latency_ms", "up")}
+    used_res, series = await asyncio.to_thread(
+        store.query_sync, HUB_NODE_ID, list(names.values()), from_ts, to_ts, res
+    )
+    return {
+        "host": host,
+        "from": from_ts,
+        "to": to_ts,
+        "res": used_res,
+        "series": {what: series[name] for what, name in names.items()},
     }

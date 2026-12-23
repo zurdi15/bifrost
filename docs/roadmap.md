@@ -94,8 +94,6 @@ plus per-machine tokens.
 
 - Streaming Kubernetes watches (resourceVersion resume) instead of the 30s poll.
 - HAOS add-on wrapping the agent image ([haos.md](haos.md)).
-- Per-container CPU/memory stats from the Docker stats API.
-- Endpoint latency history (checks already record it — chart it like node metrics).
 - Dashboard widgets for storage/backup summaries.
 - Light theme (`html.bf-light` redefinition — tokens are ready).
 

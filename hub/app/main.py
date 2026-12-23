@@ -167,7 +167,9 @@ def create_app() -> FastAPI:
             asyncio.create_task(
                 threshold_watch(app.state.bus, thresholds_queue), name="thresholds"
             ),
-            asyncio.create_task(service_checks(app.state.bus), name="service-checks"),
+            asyncio.create_task(
+                service_checks(app.state.bus, app.state.metrics), name="service-checks"
+            ),
             asyncio.create_task(registry_watch(app.state.bus), name="registry-watch"),
             asyncio.create_task(tailnet_poll(app.state.bus), name="tailnet-poll"),
             asyncio.create_task(bookmarks_file_watcher(app.state.bus), name="bookmarks-file"),

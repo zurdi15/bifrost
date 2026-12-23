@@ -1,12 +1,18 @@
 <script setup lang="ts">
-import { AuConfirmHost } from 'audhumla';
+import { AuConfirmHost, provideAudhumlaLocale } from 'audhumla';
 import { onMounted, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
+import type { Locale } from '@/i18n';
 import AppLayout from '@/layouts/AppLayout.vue';
 import LoginView from '@/views/LoginView.vue';
 import { useControlStore } from '@/stores/control';
 import { useLiveStore } from '@/stores/live';
+
+// Audhumla's own words and dates (a dialog's close, a chart's hours) in the web's language.
+const { locale } = useI18n<unknown, Locale>();
+provideAudhumlaLocale(locale);
 
 const live = useLiveStore();
 const control = useControlStore();

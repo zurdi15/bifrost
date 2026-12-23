@@ -66,3 +66,38 @@ def test_gateway_404_is_down_but_auth_walls_are_up():
     assert services._reachable(403) is True
     assert services._reachable(404) is False
     assert services._reachable(502) is False
+
+
+def test_sweep_keeps_a_history_per_host(client, monkeypatch):
+    monkeypatch.setattr("app.api.gateway._diagnose", lambda s, d: ([ROUTE_OK, ROUTE_DOWN], []))
+    monkeypatch.setattr(
+        services,
+        "transport",
+        httpx.MockTransport(
+            lambda request: httpx.Response(502 if request.url.host == "down.lab" else 200)
+        ),
+    )
+    services.results.clear()
+    metrics = client.app.state.metrics
+
+    async def sweep():
+        await services.sweep_once(EventBus(), metrics)
+        await metrics.flush_now()
+
+    client.portal.call(sweep)
+
+    history = client.get("/api/v1/gateway/history", params={"host": "ok.lab"}).json()
+    assert history["res"] == "1m"  # a day by default: aggregated rows
+    raw = client.get("/api/v1/gateway/history", params={"host": "ok.lab", "res": "raw"}).json()
+    assert [row[1] for row in raw["series"]["up"]] == [1.0]
+    assert len(raw["series"]["latency_ms"]) == 1
+
+    # Down: the failure is recorded, and no made-up latency with it.
+    down = client.get("/api/v1/gateway/history", params={"host": "down.lab", "res": "raw"}).json()
+    assert [row[1] for row in down["series"]["up"]] == [0.0]
+    assert down["series"]["latency_ms"] == []
+
+    unknown = client.get("/api/v1/gateway/history", params={"host": "nope.lab"}).json()
+    assert unknown["series"] == {"latency_ms": [], "up": []}
+
+    services.results.clear()

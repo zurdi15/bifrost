@@ -27,7 +27,8 @@
     "net": "red",
     "rx": "rx",
     "tx": "tx",
-    "latency": "latencia"
+    "latency": "latencia",
+    "uptime": "{pct} disponible"
   },
   "connection": {
     "live": "en vivo",
@@ -287,7 +288,9 @@
       "duplicate_host": "hostname ya ocupado por otro contenedor",
       "bad_url": "bifrost.url no es una URL válida"
     },
-    "down": "CAÍDO"
+    "down": "CAÍDO",
+    "history": "Historial de respuesta",
+    "noHistory": "Aún no hay comprobaciones guardadas: entra una por minuto."
   },
   "control": {
     "off": "control plane apagado",

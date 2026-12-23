@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { WEB_TONE } from '@/tokens';
+import { ChartLine } from '@lucide/vue';
 import { AuCard, AuChip } from 'audhumla';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import BfIcon from '@/components/BfIcon.vue';
+import ServiceHistory from '@/components/ServiceHistory.vue';
 import StatusDot from '@/components/StatusDot.vue';
 import { useLiveStore } from '@/stores/live';
 
@@ -60,6 +63,8 @@ const live = useLiveStore();
 
 const report = ref<GatewayReport | null>(null);
 const loaded = ref(false);
+/** The host whose response history is open. */
+const historyOf = ref<string | null>(null);
 
 async function load(): Promise<void> {
   try {
@@ -135,19 +140,20 @@ watch(() => live.k8sVersion, load);
               <span class="port bf-metric">:{{ route.port }}</span>
             </span>
             <span class="l-check">
-              <span
+              <button
                 v-if="route.check"
-                class="bf-tip-bottom check-dot"
+                type="button"
+                class="bf-tip-bottom check"
                 :data-bf-tip="checkTip(route.check)"
+                :aria-label="`${t('gateway.history')}: ${route.host}`"
+                @click="historyOf = route.host"
               >
                 <StatusDot :status="route.check.ok ? 'online' : 'offline'" />
-              </span>
-              <span
-                v-if="route.check?.ok && route.check.latency_ms != null"
-                class="latency bf-metric"
-              >
-                {{ Math.round(route.check.latency_ms) }} ms
-              </span>
+                <span v-if="route.check.ok && route.check.latency_ms != null" class="bf-metric">
+                  {{ Math.round(route.check.latency_ms) }} ms
+                </span>
+                <BfIcon :icon="ChartLine" :size="14" />
+              </button>
               <AuChip size="sm" class="bf-metric"
                 v-if="route.check?.cert_days != null && route.check.cert_days <= 14"
                 tone="warning"
@@ -221,6 +227,7 @@ watch(() => live.k8sVersion, load);
         </AuCard>
       </div>
     </template>
+    <ServiceHistory :host="historyOf" @close="historyOf = null" />
   </section>
 </template>
 
@@ -315,13 +322,25 @@ watch(() => live.k8sVersion, load);
   font-size: 0.72rem;
   color: var(--bf-ink-muted);
 }
-.check-dot {
+.check {
   display: inline-flex;
   align-items: center;
-}
-.latency {
+  gap: 0.45rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: var(--bf-radius-ctl);
+  background: none;
   font-size: 0.72rem;
   color: var(--bf-ink-muted);
+  cursor: pointer;
+}
+.check:hover {
+  border-color: var(--bf-line-strong);
+  color: var(--bf-ink);
+}
+.check:focus-visible {
+  outline: none;
+  box-shadow: var(--bf-focus);
 }
 /* Desktop: the l-* groups dissolve — children join the row's single flex
    line exactly as before. */

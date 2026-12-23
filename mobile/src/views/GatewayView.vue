@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { Lock, Route } from '@lucide/vue';
+import { ChartLine, Lock, Route } from '@lucide/vue';
 import {
   AuAlert,
   AuCard,
   AuChip,
   AuEmptyState,
+  AuIconButton,
   AuPullToRefresh,
   AuSkeleton,
   AuStatusDot,
@@ -13,6 +14,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 
 import type { GatewayReport, GatewayRoute, RouteCheck } from '../api/extra';
 import { hub } from '../api/hub';
+import ServiceHistory from '../components/ServiceHistory.vue';
 import { openExternal } from '../lib/open';
 import { useWebT } from '../lib/webI18n';
 import { useSnapshot } from '../stores/snapshot';
@@ -23,6 +25,8 @@ const snapshot = useSnapshot();
 const report = ref<GatewayReport | null>(null);
 const loaded = ref(false);
 const error = ref('');
+/** The host whose response history is open. */
+const historyOf = ref<string | null>(null);
 async function load() {
   try {
     report.value = await hub.gateway();
@@ -93,14 +97,23 @@ const reason = (key: string) =>
             class="grid gap-1"
             :class="r.hide ? 'opacity-70' : undefined"
           >
-            <button
-              type="button"
-              class="au-metric flex items-center gap-2 text-start text-sm text-accent"
-              @click="openExternal(url(r))"
-            >
-              <AuStatusDot :tone="checkTone(r.check)" :label="checkText(r.check) || r.host" />
-              <span class="min-w-0 break-all">{{ r.host }}{{ r.path ?? '' }}</span>
-            </button>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                class="au-metric flex min-w-0 flex-1 items-center gap-2 text-start text-sm text-accent"
+                @click="openExternal(url(r))"
+              >
+                <AuStatusDot :tone="checkTone(r.check)" :label="checkText(r.check) || r.host" />
+                <span class="min-w-0 break-all">{{ r.host }}{{ r.path ?? '' }}</span>
+              </button>
+              <AuIconButton
+                v-if="r.check"
+                :icon="ChartLine"
+                :label="`${tw('gateway.history')}: ${r.host}`"
+                size="sm"
+                @click="historyOf = r.host"
+              />
+            </div>
             <span class="au-metric text-xs text-ink-muted"
               >{{ r.container }} · {{ r.node }} · :{{ r.port }}</span
             >
@@ -167,5 +180,6 @@ const reason = (key: string) =>
         </section>
       </template>
     </div>
+    <ServiceHistory :host="historyOf" @close="historyOf = null" />
   </AuPullToRefresh>
 </template>

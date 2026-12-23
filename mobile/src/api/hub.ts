@@ -31,6 +31,7 @@ import type {
   DeviceMe,
   DeviceSession,
   FsMount,
+  GatewayHistory,
   Health,
   InspectInfo,
   MeInfo,
@@ -189,6 +190,8 @@ export const hub = {
   cronjobRuns: (id: number) => request<JobRun[]>(`/k8s/cronjobs/${id}/runs`),
   k8sYaml: (target: string) => request<K8sYaml>('/k8s/yaml', { query: { target } }),
   gateway: () => request<GatewayReport>('/gateway/report'),
+  gatewayHistory: (host: string, from: number, to: number) =>
+    request<GatewayHistory>('/gateway/history', { query: { host, from, to }, timeoutMs: 20_000 }),
 
   // ── GitOps ──
   gitops: () => request<GitopsInfo>('/gitops'),

@@ -15,6 +15,7 @@ import type {
   TokenKind,
   EventInfo,
   FsMount,
+  GatewayHistory,
   GitopsCommit,
   GitopsHistoryEntry,
   GitopsInfo,
@@ -133,6 +134,10 @@ export const api = {
     if (toTs) params.set("to", String(toTs));
     return request<MetricsResponse>(`/metrics?${params}`);
   },
+  gatewayHistory: (host: string, fromTs: number, toTs: number) =>
+    request<GatewayHistory>(
+      `/gateway/history${query({ host, from: fromTs, to: toTs })}`,
+    ),
   nodeFs: (uuid: string) => request<FsMount[]>(`/nodes/${uuid}/fs`),
   bookmarks: () => request<BookmarkInfo[]>("/bookmarks"),
   createBookmark: (body: {

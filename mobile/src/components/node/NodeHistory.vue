@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   AuCard,
+  AuChip,
   AuSegmented,
   AuSkeleton,
   AuTimeSeries,
@@ -13,14 +14,20 @@ import { useI18n } from 'vue-i18n';
 import { hub } from '../../api/hub';
 import { useWebT } from '../../lib/webI18n';
 import { formatBps } from '../../utils/format';
+import {
+  alignSeries,
+  formatUptime,
+  RANGE_ITEMS,
+  RANGES,
+  uptimePct,
+  type Range,
+} from '../../utils/history';
 
-/** The node's history as the web draws it: cpu, memory, temperature, load and each interface. */
+/** The node's history as the web draws it: latency when it is probed; cpu, memory, temperature, load and each interface when it reports. */
 const props = defineProps<{ uuid: string; interfaces: string[] }>();
 const { t } = useI18n();
 const { tw } = useWebT();
 
-const RANGES = { '1h': 3600, '6h': 6 * 3600, '24h': 24 * 3600, '7d': 7 * 86400 } as const;
-type Range = keyof typeof RANGES;
 const range = ref<Range>('24h');
 
 interface Spec {
@@ -29,8 +36,16 @@ interface Spec {
   max?: number;
   format?: (v: number) => string;
   series: { metric: string; label: string; tone: AuSeriesTone }[];
+  /** A series that marks when there should have been a value: an outage is a gap. */
+  ruler?: string;
 }
 const specs = computed<Spec[]>(() => [
+  {
+    title: tw('metric.latency'),
+    unit: ' ms',
+    series: [{ metric: 'check.latency_ms', label: tw('metric.latency'), tone: 'chart-4' }],
+    ruler: 'check.up',
+  },
   {
     title: tw('metric.cpu'),
     unit: '%',
@@ -66,6 +81,8 @@ interface Panel {
 }
 const panels = ref<Panel[]>([]);
 const loading = ref(false);
+/** Only what is checked from outside has one: agents report, they are not probed. */
+const uptime = ref<number | null>(null);
 const window_ = ref({ start: 0, end: 0 });
 
 async function load() {
@@ -74,36 +91,31 @@ async function load() {
     const to = Math.floor(Date.now() / 1000);
     const from = to - RANGES[range.value];
     window_.value = { start: from * 1000, end: to * 1000 };
-    const names = specs.value.flatMap((p) => p.series.map((s) => s.metric));
+    const names = [...specs.value.flatMap((p) => p.series.map((s) => s.metric)), 'check.up'];
     const response = await hub.metrics(props.uuid, names, from, to);
     const aggregated = response.res !== 'raw';
+    uptime.value = uptimePct(response.series['check.up'] ?? []);
     panels.value = specs.value
       .map((spec) => {
-        // One x axis per panel: the union of its series' timestamps.
-        const stamps = new Set<number>();
-        for (const s of spec.series)
-          for (const row of response.series[s.metric] ?? []) stamps.add(row[0] ?? 0);
-        const ts = [...stamps].sort((a, b) => a - b);
-        const index = new Map(ts.map((v, i) => [v, i]));
-        const series = spec.series.map((s) => {
-          const values = new Array<number | null>(ts.length).fill(null);
-          const min = aggregated ? new Array<number | null>(ts.length).fill(null) : undefined;
-          const max = aggregated ? new Array<number | null>(ts.length).fill(null) : undefined;
-          for (const row of response.series[s.metric] ?? []) {
-            const i = index.get(row[0] ?? 0) ?? 0;
-            values[i] = row[1] ?? null;
-            if (min && max) {
-              min[i] = row[2] ?? null;
-              max[i] = row[3] ?? null;
-            }
-          }
-          return { label: s.label, tone: s.tone, values, min, max };
-        });
-        return { spec, times: ts.map((x) => x * 1000), series };
+        const { times, lines } = alignSeries(
+          spec.series.map((x) => response.series[x.metric] ?? []),
+          aggregated,
+          spec.ruler ? response.series[spec.ruler] : undefined,
+        );
+        const series = spec.series.map((x, i) => ({
+          label: x.label,
+          tone: x.tone,
+          ...lines[i]!,
+        }));
+        return { spec, times, series };
       })
-      .filter((panel) => panel.times.length > 1);
+      .filter(
+        (panel) =>
+          panel.times.length > 1 && panel.series.some((x) => x.values.some((v) => v !== null)),
+      );
   } catch {
     panels.value = [];
+    uptime.value = null;
   } finally {
     loading.value = false;
   }
@@ -113,13 +125,16 @@ watch([range, () => props.interfaces.join(',')], load, { immediate: true });
 
 <template>
   <section class="grid grid-cols-[minmax(0,1fr)] gap-3">
-    <div class="flex items-center gap-3">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
       <h2 class="flex-1 font-display text-lg">{{ tw('detail.history') }}</h2>
+      <AuChip v-if="uptime !== null" size="sm" class="au-metric shrink-0">{{
+        tw('metric.uptime', { pct: formatUptime(uptime) })
+      }}</AuChip>
       <AuSegmented
         v-model="range"
         size="sm"
         :label="t('nodes.range')"
-        :items="Object.keys(RANGES).map((value) => ({ value: value as Range, label: value }))"
+        :items="RANGE_ITEMS"
       />
     </div>
     <template v-if="loading && !panels.length">

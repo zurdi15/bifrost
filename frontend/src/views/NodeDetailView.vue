@@ -24,6 +24,7 @@ const metrics = useMetricsStore();
 
 const uuid = computed(() => String(route.params.uuid));
 const node = computed(() => live.nodes.get(uuid.value) ?? null);
+const isEndpoint = computed(() => node.value?.kind === 'endpoint');
 const isDown = computed(
   () => node.value?.status === 'offline' || node.value?.status === 'degraded',
 );
@@ -243,7 +244,8 @@ onMounted(async () => {
 
     </header>
 
-    <div class="panels bf-stagger">
+    <!-- Probed from outside: no agent, so no gauges, disks or speedtest to show. -->
+    <div v-if="!isEndpoint" class="panels bf-stagger">
       <AuCard
         v-for="(panel, i) in panels"
         :key="panel.metric"
@@ -339,7 +341,7 @@ onMounted(async () => {
       </AuCard>
     </div>
 
-    <AuCard class="speedtest">
+    <AuCard v-if="!isEndpoint" class="speedtest">
       <header class="panel-head">
         <span class="panel-label">{{ t('detail.speedtest') }}</span>
         <span v-if="!speedRunning && lastRunTs" class="speed-when bf-metric">
@@ -393,9 +395,11 @@ onMounted(async () => {
       <AuChip size="sm" v-if="speedError" tone="danger">{{ speedError }}</AuChip>
     </AuCard>
 
-    <NodeFilesystems :uuid="node.uuid" />
-    <NodeCompose :uuid="node.uuid" />
-    <HostActions :node="node" />
+    <template v-if="!isEndpoint">
+      <NodeFilesystems :uuid="node.uuid" />
+      <NodeCompose :uuid="node.uuid" />
+      <HostActions :node="node" />
+    </template>
     <NodeHistory :uuid="node.uuid" :interfaces="interfaces" />
   </section>
 

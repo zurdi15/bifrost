@@ -27,7 +27,8 @@
     "net": "network",
     "rx": "rx",
     "tx": "tx",
-    "latency": "latency"
+    "latency": "latency",
+    "uptime": "{pct} up"
   },
   "connection": {
     "live": "live",
@@ -287,7 +288,9 @@
       "duplicate_host": "hostname already taken by another container",
       "bad_url": "bifrost.url is not a valid URL"
     },
-    "down": "DOWN"
+    "down": "DOWN",
+    "history": "Response history",
+    "noHistory": "No probes stored yet: one lands every minute."
   },
   "control": {
     "off": "control plane off",

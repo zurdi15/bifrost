@@ -1,8 +1,8 @@
 """Agentless endpoint checks (ping/http/tcp) run from the hub.
 
 This is how boxes that can't run containers (Home Assistant OS, routers) get
-up/down + latency monitoring. Check latency also lands in metrics history as
-check.latency_ms per node.
+up/down + latency monitoring. Both also land in metrics history per node:
+check.latency_ms (only while it answers) and check.up.
 """
 
 import asyncio
@@ -154,8 +154,8 @@ async def _execute_due_checks(bus: EventBus, metrics: MetricsStore) -> None:
         status = "online" if any_ok else "offline"
         set_node_status(bus, uuid, status)
         latency = min(latencies) if latencies else None
-        if latencies:
-            metrics.enqueue(node_id, now, [("check.latency_ms", latency)])
+        samples = [("check.latency_ms", latency)] if latency is not None else []
+        metrics.enqueue(node_id, now, [*samples, ("check.up", float(any_ok))])
         payload = {"uuid": uuid, "ok": any_ok, "latency_ms": latency}
         # Every cycle refreshes the dashboard; only a change is an event
         # (timeline, alert rules) — "still down" every 30 s says nothing.

@@ -322,7 +322,7 @@ async function runHost() {
         </AuCard>
       </section>
 
-      <NodeHistory v-if="node.kind !== 'endpoint'" :uuid="uuid" :interfaces="interfaces" />
+      <NodeHistory :uuid="uuid" :interfaces="interfaces" />
 
       <section v-if="node.kind !== 'endpoint'" class="grid grid-cols-[minmax(0,1fr)] gap-3">
         <h2 class="font-display text-lg">{{ tw('detail.filesystems') }}</h2>

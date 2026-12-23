@@ -19,6 +19,10 @@ from pathlib import Path
 
 SCHEMA_VERSION = 2
 
+# What the hub measures about no node in particular (the gateway's services).
+# SQLite rowids start at 1, so no node ever has it.
+HUB_NODE_ID = 0
+
 FLUSH_INTERVAL_S = 5.0
 FLUSH_MAX_ROWS = 500
 

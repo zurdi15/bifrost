@@ -108,7 +108,8 @@ def test_execute_due_checks_drives_node_status(client):
         assert node["status"] == "online"
         assert node["checks"][0]["last_ok"] is True
         assert node["checks"][0]["last_latency_ms"] is not None
-        assert metrics.samples and metrics.samples[0][1][0][0] == "check.latency_ms"
+        assert [name for name, _ in metrics.samples[0][1]] == ["check.latency_ms", "check.up"]
+        assert metrics.samples[0][1][1][1] == 1.0
         topics = {events.get_nowait().topic for _ in range(events.qsize())}
         assert {"node.status", "endpoint.status"} <= topics
 
@@ -121,6 +122,7 @@ def test_execute_due_checks_drives_node_status(client):
         assert node["status"] == "offline"
         topics = [events.get_nowait().topic for _ in range(events.qsize())]
         assert topics.count("endpoint.status") == 1
+        assert metrics.samples[-1][1] == [("check.up", 0.0)]
 
         # Still down: the dashboard hears the check, the timeline does not.
         await asyncio.sleep(1.1)

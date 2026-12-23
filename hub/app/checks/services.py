@@ -1,10 +1,11 @@
 """Reachability of every gateway-routed URL, probed the way a user reaches
 it: through the gateway, TLS included.
 
-Results live in memory and are re-probed every sweep — nothing to migrate or
-persist. ok/fail transitions publish endpoint.status events (the alert engine
-forwards them like any other event), and certificate expiry rides along with
-a one-shot warning when it crosses the threshold."""
+The latest results live in memory and are re-probed every sweep; each one also
+lands in metrics history (http.<host>.up, http.<host>.latency_ms). ok/fail
+transitions publish endpoint.status events (the alert engine forwards them
+like any other event), and certificate expiry rides along with a one-shot
+warning when it crosses the threshold."""
 
 import asyncio
 import logging
@@ -16,6 +17,7 @@ import httpx
 
 from app.bus import EventBus
 from app.db import session_scope
+from app.metrics.store import HUB_NODE_ID, MetricsStore
 
 logger = logging.getLogger("bifrost.checks")
 
@@ -27,6 +29,10 @@ results: dict[str, dict] = {}
 
 # Injectable for tests; also disables the real-socket cert probe.
 transport: httpx.AsyncBaseTransport | None = None
+
+
+def metric_name(host: str, what: str) -> str:
+    return f"http.{host}.{what}"
 
 
 def _reachable(status: int) -> bool:
@@ -63,7 +69,7 @@ def cert_days_left(host: str, port: int = 443) -> int | None:
         return None
 
 
-async def sweep_once(bus: EventBus) -> None:
+async def sweep_once(bus: EventBus, metrics: MetricsStore | None = None) -> None:
     from app.api.gateway import _diagnose  # runtime import — avoids a cycle
 
     with session_scope() as session:
@@ -80,6 +86,12 @@ async def sweep_once(bus: EventBus) -> None:
             "cert_days": cert,
             "checked_at": int(time.time()),
         }
+        if metrics is not None:
+            samples = [(metric_name(host, "up"), float(ok))]
+            # A failing service has no latency worth charting: a gap says it.
+            if ok and latency is not None:
+                samples.append((metric_name(host, "latency_ms"), latency))
+            metrics.enqueue(HUB_NODE_ID, results[host]["checked_at"], samples)
         if previous is not None and previous["ok"] != ok:
             bus.publish(
                 "endpoint.status", {"host": host, "ok": ok, "status": status, "kind": "service"}
@@ -93,10 +105,10 @@ async def sweep_once(bus: EventBus) -> None:
         results.pop(gone, None)
 
 
-async def service_checks(bus: EventBus) -> None:
+async def service_checks(bus: EventBus, metrics: MetricsStore) -> None:
     while True:
         try:
-            await sweep_once(bus)
+            await sweep_once(bus, metrics)
         except asyncio.CancelledError:
             raise
         except Exception:

@@ -13,6 +13,7 @@ const SHARED: [app: string, web: string][] = [
   ['./targets.ts', 'utils/targets.ts'],
   ['./updates.ts', 'utils/updates.ts'],
   ['./events.ts', 'utils/events.ts'],
+  ['./history.ts', 'utils/history.ts'],
   ['../composables/useTailnetLayout.ts', 'composables/useTailnetLayout.ts'],
 ];
 
