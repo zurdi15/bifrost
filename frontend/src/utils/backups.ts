@@ -1,30 +1,26 @@
 import type { BackupRow } from '@/api/types';
 import { formatDelta } from '@/utils/format';
 
-/** The one state a backup tile is in — encoded in form and color both. */
-export type BackupState = 'ok' | 'failed' | 'overdue' | 'suspended' | 'never';
+/** The one state a backup is in — encoded in form and color both. */
+export type BackupState = 'ok' | 'running' | 'failed' | 'overdue' | 'suspended' | 'never';
 
 export function backupState(row: BackupRow): BackupState {
   if (row.suspended) return 'suspended';
+  if (row.running) return 'running';
   if (row.overdue) return 'overdue';
-  if (!row.last || row.last.ts === null) return 'never';
-  return row.last.succeeded === false ? 'failed' : 'ok';
+  if (row.last?.succeeded === false) return 'failed';
+  return row.last_success_ts === null ? 'never' : 'ok';
 }
 
-export type BackupTone = 'up' | 'warn' | 'down' | 'unknown';
-
-export function backupTone(state: BackupState): BackupTone {
-  switch (state) {
-    case 'ok':
-      return 'up';
-    case 'overdue':
-      return 'warn';
-    case 'failed':
-      return 'down';
-    default:
-      return 'unknown';
-  }
-}
+/** In Audhumla's tones, as the chips take them. */
+export const BACKUP_TONE = {
+  ok: 'success',
+  running: 'info',
+  overdue: 'warning',
+  failed: 'danger',
+  suspended: 'neutral',
+  never: 'neutral',
+} as const satisfies Record<BackupState, string>;
 
 /** "in 2d 3h" / "in 5m" / "now" for a future timestamp; null when unknown or past. */
 export function formatNext(nextTs: number | null | undefined, now = Date.now() / 1000): string | null {
@@ -45,16 +41,4 @@ export function formatAt(ts: number, timeZone: string | null | undefined): strin
   } catch {
     return new Date(ts * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
   }
-}
-
-/** Lenient reader for the widget payload: an array, or an object holding one. */
-export function backupRows(data: unknown): BackupRow[] {
-  if (Array.isArray(data)) return data as BackupRow[];
-  if (data && typeof data === 'object') {
-    const obj = data as Record<string, unknown>;
-    for (const key of ['cronjobs', 'items', 'rows', 'backups']) {
-      if (Array.isArray(obj[key])) return obj[key] as BackupRow[];
-    }
-  }
-  return [];
 }

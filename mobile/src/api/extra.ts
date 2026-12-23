@@ -3,6 +3,8 @@
  * (Jobs, Gateway, Settings, the weather): the same shapes, the hub's answers.
  */
 
+import type { RouteCheck } from './hub-types';
+
 export interface CronJob {
   id: number;
   cluster_id: number;
@@ -21,14 +23,6 @@ export interface JobRun {
   succeeded: boolean | null;
   duration_s: number | null;
   failure_reason: string | null;
-}
-
-export interface RouteCheck {
-  ok: boolean;
-  status: number | null;
-  latency_ms: number | null;
-  cert_days: number | null;
-  checked_at: number;
 }
 
 export interface GatewayRoute {
@@ -54,6 +48,9 @@ export interface GatewayIngress {
   namespace: string;
   name: string;
   tls: boolean;
+  check?: RouteCheck | null;
+  /** Scaled to zero: not probed, not down. */
+  paused?: boolean;
 }
 
 export interface GatewayReport {

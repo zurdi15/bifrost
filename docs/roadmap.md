@@ -67,7 +67,7 @@ additive — without them the hub behaves exactly as before.
   any client of the hub API shows up in the timeline.
 - **F14 — Terminal and host**: web terminal (`docker exec`, `pods/exec`),
   config editor in Git, host reboot/shutdown through the agent.
-- **F15 — Beyond**: backups widget (last run, size, next run, overdue),
+- **F15 — Beyond**: backups summary (last run, size, next run, overdue),
   live-vs-Git diff and live YAML viewer for any k8s workload, "drifted" chip
   for drift ArgoCD ignores.
 
@@ -93,7 +93,6 @@ plus per-machine tokens.
 ## Future ideas
 
 - HAOS add-on wrapping the agent image ([haos.md](haos.md)).
-- Dashboard widgets for storage/backup summaries.
 
 Without OIDC reading stays open (protection belongs to the network layer). With it, reading
 and writing need an identity: an OIDC login or a machine token (F17).

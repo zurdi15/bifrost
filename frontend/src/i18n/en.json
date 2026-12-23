@@ -196,7 +196,27 @@
     "prefail": "pre-fail",
     "powerOn": "power on",
     "wear": "wear",
-    "noSmart": "no SMART data — the agent needs smartctl device access"
+    "noSmart": "no SMART data — the agent needs smartctl device access",
+    "backups": {
+      "title": "Backups",
+      "error": "backups unavailable",
+      "last": "last good one",
+      "never": "never",
+      "took": "took",
+      "size": "size",
+      "next": "next",
+      "in": "in {t}",
+      "ago": "{t} ago",
+      "ok": "on schedule",
+      "overdue": "overdue",
+      "failed": "failed",
+      "suspended": "suspended",
+      "running": "running",
+      "neverRan": "no runs",
+      "overdueNote": "It was due on {at} and has not succeeded.",
+      "failedNote": "The last run failed {ago}: {reason}",
+      "jobs": "see runs"
+    }
   },
   "jobs": {
     "title": "Jobs",
@@ -235,20 +255,7 @@
     "haEntities": "entity ids (one per line)",
     "save": "save",
     "left": "move left",
-    "right": "move right",
-    "backups": "backups",
-    "backupsEmpty": "pick the backup CronJobs in the widget config (edit mode → cog)",
-    "backupsNone": "no data yet for the configured CronJobs",
-    "backupsError": "backups unavailable",
-    "backupsCronjobs": "backup CronJobs",
-    "backupsExpect": "expect one every (hours)",
-    "backupLast": "last",
-    "backupNext": "next",
-    "backupNever": "never ran",
-    "backupIn": "in {t}",
-    "backupOverdue": "overdue",
-    "backupFailed": "failed",
-    "backupSuspended": "suspended"
+    "right": "move right"
   },
   "alerts": {
     "notifier": "deliver to",
@@ -296,7 +303,9 @@
     },
     "down": "DOWN",
     "history": "Response history",
-    "noHistory": "No probes stored yet: one lands every minute."
+    "noHistory": "No probes stored yet: one lands every minute.",
+    "paused": "paused",
+    "pausedTip": "Scaled to zero: not probed"
   },
   "control": {
     "off": "control plane off",
@@ -590,8 +599,10 @@
     "cloneDirty": "{node}/{project}: {n} local change(s) on the host clone",
     "cloneBehind": "{node}/{project}: clone behind by {n}",
     "cloneClean": "{node}/{project}: clone back in sync",
-    "backupOverdue": "backup {name} overdue (no success in {h}h)",
-    "backupRecovered": "backup {name} ran again"
+    "backupOverdue": "backup {name} overdue",
+    "backupRecovered": "backup {name} ran again",
+    "clusterDown": "none of the {n} cluster services answers",
+    "clusterUp": "the cluster services answer again"
   },
   "compose": {
     "title": "Docker · compose projects",

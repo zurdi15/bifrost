@@ -3,6 +3,7 @@ import type {
   ActionInfo,
   AlertKind,
   ArgoApp,
+  BackupRow,
   BookmarkInfo,
   ContainerInfo,
   CloneRow,
@@ -138,6 +139,7 @@ export const api = {
     request<GatewayHistory>(
       `/gateway/history${query({ host, from: fromTs, to: toTs })}`,
     ),
+  backups: () => request<BackupRow[]>("/k8s/backups"),
   nodeFs: (uuid: string) => request<FsMount[]>(`/nodes/${uuid}/fs`),
   bookmarks: () => request<BookmarkInfo[]>("/bookmarks"),
   createBookmark: (body: {

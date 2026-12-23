@@ -469,28 +469,45 @@ export interface ActionInfo {
   requested_by?: string | null;
 }
 
-// ── backups widget (docs/control-plane.md, F15) ────────────────────────────
+/** The last probe of a hostname the gateway serves. */
+export interface RouteCheck {
+  ok: boolean;
+  status: number | null;
+  latency_ms: number | null;
+  cert_days: number | null;
+  checked_at: number;
+}
 
-export interface BackupLastRun {
+// ── backups (docs/control-plane.md, F15) ───────────────────────────────────
+
+export interface BackupRun {
   ts: number | null;
   duration_s: number | null;
   succeeded: boolean | null;
-  /** From the Job log's `bifrost.size=<bytes>` trailer, when present. */
+  /** From the Job log's `bifrost.size=<bytes>` line, when present. */
   size_bytes: number | null;
   job_name: string | null;
+  failure_reason: string | null;
 }
 
 export interface BackupRow {
   target: string;
+  cluster_id: number;
   name: string;
   namespace: string;
   schedule: string | null;
   timezone: string | null;
   suspended: boolean;
-  last: BackupLastRun | null;
+  running: boolean;
+  last: BackupRun | null;
+  last_success: BackupRun | null;
+  /** Also known when the Job of that run is gone. */
+  last_success_ts: number | null;
   next_ts: number | null;
-  /** No success within the widget's expect_every_h. */
+  /** A scheduled run went by, with its grace, and none has succeeded since. */
   overdue: boolean;
+  /** The run it missed, when overdue. */
+  due_ts: number | null;
 }
 
 export interface InspectEnv {

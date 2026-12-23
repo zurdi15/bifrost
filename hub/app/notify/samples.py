@@ -79,6 +79,11 @@ SAMPLES: list[tuple[str, dict]] = [
     ("endpoint.status", {"host": "immich.example", "ok": False, "status": None, "kind": "service"}),
     ("endpoint.status", {"host": "immich.example", "ok": True, "status": 200, "kind": "service"}),
     ("endpoint.status", {"host": "immich.example", "ok": True, "kind": "cert", "cert_days": 6}),
+    (
+        "endpoint.status",
+        {"kind": "ingress", "cluster_id": 1, "cluster": "k3s@node", "ok": False, "count": 32},
+    ),
+    ("endpoint.status", {"kind": "ingress", "cluster_id": 1, "cluster": "k3s@node", "ok": True}),
     ("endpoint.status", {**_NODE, "ok": False, "latency_ms": None}),
     ("endpoint.status", {**_NODE, "ok": True, "latency_ms": 12.5}),
     (
@@ -132,8 +137,19 @@ SAMPLES: list[tuple[str, dict]] = [
             "result": {"rollback": {"commit": "e4f5a6b", "revert_kind": "gitops.revert"}},
         },
     ),
-    ("backup.overdue", {"name": "volume-backup", "subject": "t", "expect_every_h": 26}),
-    ("backup.recovered", {"name": "volume-backup", "subject": "t"}),
+    (
+        "backup.overdue",
+        {
+            "name": "volume-backup",
+            "namespace": "backup",
+            "cluster_id": 1,
+            "cluster": "k3s@node",
+            "subject": "t",
+            "late_s": 46_800,
+            "success_age_s": 950_400,
+        },
+    ),
+    ("backup.recovered", {"name": "volume-backup", "namespace": "backup", "subject": "t"}),
     ("tailnet.device.offline", {"subject": "phone", "device": "abc"}),
     ("tailnet.device.offline", {"subject": "nas", "device": "def", "tagged": True}),
     ("tailnet.device.online", {"subject": "phone", "device": "abc"}),

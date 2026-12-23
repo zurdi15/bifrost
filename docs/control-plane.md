@@ -460,14 +460,15 @@ a type-the-node-name confirmation.
 
 ## F15 — Beyond (contract)
 
-- **Backups widget**: widget type `backups` (`config: {cronjobs: [target…], expect_every_h}`):
-  per CronJob the last run (ts, duration, size when the Job's last log line
-  matches `bifrost.size=<bytes>` — the reference backup script prints it),
-  the next scheduled run (cron expression evaluated hub-side, timezone from
-  the CronJob), and an `overdue` flag when the last success is older than
-  `expect_every_h`. `backup.overdue` event (warning) on transition, so a rule
-  can forward it. The reference CronJob in the GitOps repo prints the size
-  line; nothing else is required.
+- **Backups** (Storage page, web and app): `GET /k8s/backups` lists the CronJobs that
+  take them (`bifrost.backup: "true"` as annotation or label; without it, a name that
+  contains "backup"; `"false"` opts out), each with its last run, its last good one
+  (duration, and size when the Job's log has a `bifrost.size=<bytes>` line, which is kept
+  with the run), the next one (cron expression evaluated hub-side, timezone from the
+  CronJob) and `overdue`. Late is read off the schedule, with nothing to configure: a fire
+  time and its grace (a quarter of the interval, 1 h to 12 h) went by and no run has
+  succeeded since. `backup.overdue` (warning) and `backup.recovered` on transition,
+  compared with what was last told, so a hub restart loses none.
 - **Live vs Git**: `GET /gitops/diff?target=` → `{file, doc, live_yaml, git_yaml, diff}`:
   the live object fetched from the API server, normalized the way
   `kubectl neat` does (drop `status`, `metadata.managedFields`,

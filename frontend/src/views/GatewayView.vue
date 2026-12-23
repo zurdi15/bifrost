@@ -1,22 +1,13 @@
 <script setup lang="ts">
 import { WEB_TONE } from '@/tokens';
-import { ChartLine } from '@lucide/vue';
 import { AuCard, AuChip } from 'audhumla';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import BfIcon from '@/components/BfIcon.vue';
+import type { RouteCheck } from '@/api/types';
+import ServiceCheck from '@/components/ServiceCheck.vue';
 import ServiceHistory from '@/components/ServiceHistory.vue';
-import StatusDot from '@/components/StatusDot.vue';
 import { useLiveStore } from '@/stores/live';
-
-interface RouteCheck {
-  ok: boolean;
-  status: number | null;
-  latency_ms: number | null;
-  cert_days: number | null;
-  checked_at: number;
-}
 
 interface GatewayRoute {
   host: string;
@@ -41,6 +32,9 @@ interface GatewayIngress {
   namespace: string;
   name: string;
   tls: boolean;
+  check?: RouteCheck | null;
+  /** Scaled to zero: not probed, not down. */
+  paused?: boolean;
 }
 
 interface GatewayReport {
@@ -52,13 +46,6 @@ interface GatewayReport {
 
 const { t } = useI18n();
 
-function checkTip(check: RouteCheck): string {
-  if (!check.ok) return t('gateway.down');
-  const parts = [`HTTP ${check.status}`];
-  if (check.latency_ms != null) parts.push(`${Math.round(check.latency_ms)} ms`);
-  if (check.cert_days != null) parts.push(`cert ${check.cert_days}d`);
-  return parts.join(' · ');
-}
 const live = useLiveStore();
 
 const report = ref<GatewayReport | null>(null);
@@ -140,27 +127,11 @@ watch(() => live.k8sVersion, load);
               <span class="port bf-metric">:{{ route.port }}</span>
             </span>
             <span class="l-check">
-              <button
-                v-if="route.check"
-                type="button"
-                class="bf-tip-bottom check"
-                :data-bf-tip="checkTip(route.check)"
-                :aria-label="`${t('gateway.history')}: ${route.host}`"
-                @click="historyOf = route.host"
-              >
-                <StatusDot :status="route.check.ok ? 'online' : 'offline'" />
-                <span v-if="route.check.ok && route.check.latency_ms != null" class="bf-metric">
-                  {{ Math.round(route.check.latency_ms) }} ms
-                </span>
-                <BfIcon :icon="ChartLine" :size="14" />
-              </button>
-              <AuChip size="sm" class="bf-metric"
-                v-if="route.check?.cert_days != null && route.check.cert_days <= 14"
-                tone="warning"
-               
-              >
-                cert {{ route.check.cert_days }}d
-              </AuChip>
+              <ServiceCheck
+                :host="route.host"
+                :check="route.check"
+                @history="historyOf = route.host"
+              />
             </span>
           </div>
         </AuCard>
@@ -192,6 +163,14 @@ watch(() => live.k8sVersion, load);
             <span class="spacer" />
             <span class="l-where">
               <span class="where">{{ ingress.namespace }}/{{ ingress.name }}</span>
+            </span>
+            <span class="l-check">
+              <ServiceCheck
+                :host="ingress.host"
+                :check="ingress.check"
+                :paused="ingress.paused"
+                @history="historyOf = ingress.host"
+              />
             </span>
           </div>
         </AuCard>
@@ -321,26 +300,6 @@ watch(() => live.k8sVersion, load);
 .detail {
   font-size: 0.72rem;
   color: var(--bf-ink-muted);
-}
-.check {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.25rem 0.5rem;
-  border: 1px solid transparent;
-  border-radius: var(--bf-radius-ctl);
-  background: none;
-  font-size: 0.72rem;
-  color: var(--bf-ink-muted);
-  cursor: pointer;
-}
-.check:hover {
-  border-color: var(--bf-line-strong);
-  color: var(--bf-ink);
-}
-.check:focus-visible {
-  outline: none;
-  box-shadow: var(--bf-focus);
 }
 /* Desktop: the l-* groups dissolve — children join the row's single flex
    line exactly as before. */

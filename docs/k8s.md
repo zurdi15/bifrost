@@ -45,6 +45,22 @@ daemonsets, statefulsets; argoproj.io/: applications; batch/: **cronjobs, jobs**
 `k8s_job_runs` — success, duration, failure reason — which is exactly the backup-cronjob
 monitoring case); networking.k8s.io/: ingresses.
 
+## Ingress checks
+
+The hub probes every hostname the clusters' Ingresses serve once a minute, through the
+gateway like a user, next to the Docker routes: latency and uptime history, both in the
+Gateway view. A cluster's services come and go for good reasons, so one is announced as
+down (`endpoint.status`) only when nothing else explains it:
+
+- three failed probes in a row, of a host that had answered before;
+- its workload is ready. One that is not is `k8s.workload.failing`'s to tell; one scaled
+  to zero is *paused*: not probed, not down, a gap in its history (a backup that stops
+  everything while it copies is silent);
+- the cluster is in sync. When it is not, that is `k8s.stale`;
+- every service of a cluster at once is a single notification.
+
+Certificates are read off the same connection, and one that serves many hosts warns once.
+
 ## RBAC
 
 Two roles, pick per cluster. The viewer is enough for everything the dashboard

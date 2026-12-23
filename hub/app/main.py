@@ -52,6 +52,7 @@ from app.control import router as control_router
 from app.db import init_engine
 from app.events import events_recorder
 from app.gitops.worker import Gitops
+from app.k8s.backups import backups_watch
 from app.k8s.live import drift_watch
 from app.k8s.watcher import K8sManager
 from app.metrics.store import MetricsStore
@@ -62,7 +63,6 @@ from app.notify.heartbeat import heartbeat_loop
 from app.notify.version import check_upgrade
 from app.registry.sweep import registry_watch
 from app.tailnet.poller import tailnet_poll
-from app.widgets.backups import backups_watch
 from app.ws import action_ws, agent_ws, exec_ws, logs_ws, ui_ws
 from app.ws.registry import AgentRegistry
 

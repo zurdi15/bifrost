@@ -196,7 +196,27 @@
     "prefail": "pre-fail",
     "powerOn": "encendido",
     "wear": "desgaste",
-    "noSmart": "sin datos SMART: el agente necesita acceso a los discos vía smartctl"
+    "noSmart": "sin datos SMART: el agente necesita acceso a los discos vía smartctl",
+    "backups": {
+      "title": "Backups",
+      "error": "backups no disponibles",
+      "last": "último correcto",
+      "never": "nunca",
+      "took": "duración",
+      "size": "tamaño",
+      "next": "próximo",
+      "in": "en {t}",
+      "ago": "hace {t}",
+      "ok": "al día",
+      "overdue": "atrasado",
+      "failed": "fallido",
+      "suspended": "suspendido",
+      "running": "en curso",
+      "neverRan": "sin ejecuciones",
+      "overdueNote": "Tocaba el {at} y no ha salido bien.",
+      "failedNote": "La última ejecución falló {ago}: {reason}",
+      "jobs": "ver ejecuciones"
+    }
   },
   "jobs": {
     "title": "Jobs",
@@ -235,20 +255,7 @@
     "haEntities": "entity ids (uno por línea)",
     "save": "guardar",
     "left": "mover izquierda",
-    "right": "mover derecha",
-    "backups": "backups",
-    "backupsEmpty": "elige los CronJobs de backup en la config del widget (modo edición → engranaje)",
-    "backupsNone": "aún no hay datos de los CronJobs configurados",
-    "backupsError": "backups no disponibles",
-    "backupsCronjobs": "CronJobs de backup",
-    "backupsExpect": "esperar uno cada (horas)",
-    "backupLast": "última",
-    "backupNext": "próxima",
-    "backupNever": "nunca ejecutado",
-    "backupIn": "en {t}",
-    "backupOverdue": "atrasado",
-    "backupFailed": "fallido",
-    "backupSuspended": "suspendido"
+    "right": "mover derecha"
   },
   "alerts": {
     "notifier": "entregar en",
@@ -296,7 +303,9 @@
     },
     "down": "CAÍDO",
     "history": "Historial de respuesta",
-    "noHistory": "Aún no hay comprobaciones guardadas: entra una por minuto."
+    "noHistory": "Aún no hay comprobaciones guardadas: entra una por minuto.",
+    "paused": "en pausa",
+    "pausedTip": "Escalado a cero: no se comprueba"
   },
   "control": {
     "off": "control plane apagado",
@@ -590,8 +599,10 @@
     "cloneDirty": "{node}/{project}: {n} cambio(s) locales en el clon del host",
     "cloneBehind": "{node}/{project}: clon {n} commit(s) por detrás",
     "cloneClean": "{node}/{project}: clon de nuevo al día",
-    "backupOverdue": "backup {name} atrasado (sin éxito en {h}h)",
-    "backupRecovered": "backup {name} volvió a ejecutarse"
+    "backupOverdue": "backup {name} atrasado",
+    "backupRecovered": "backup {name} volvió a ejecutarse",
+    "clusterDown": "los {n} servicios del clúster no responden",
+    "clusterUp": "los servicios del clúster responden de nuevo"
   },
   "compose": {
     "title": "Docker · proyectos compose",

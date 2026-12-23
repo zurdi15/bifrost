@@ -338,7 +338,14 @@ def test_gateway_report_lists_cluster_ingresses(client, monkeypatch):
 
         report = client.get("/api/v1/gateway/report").json()
         assert report["ingresses"] == [
-            {"host": "media.lab.example", "namespace": "apps", "name": "media", "tls": True}
+            {
+                "host": "media.lab.example",
+                "namespace": "apps",
+                "name": "media",
+                "tls": True,
+                "check": None,
+                "paused": False,
+            }
         ]
 
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChartLine, Lock, Route } from '@lucide/vue';
+import { ChartLine, Route } from '@lucide/vue';
 import {
   AuAlert,
   AuCard,
@@ -12,8 +12,9 @@ import {
 } from 'audhumla';
 import { computed, onMounted, ref, watch } from 'vue';
 
-import type { GatewayReport, GatewayRoute, RouteCheck } from '../api/extra';
+import type { GatewayReport, GatewayRoute } from '../api/extra';
 import { hub } from '../api/hub';
+import type { RouteCheck } from '../api/types';
 import ServiceHistory from '../components/ServiceHistory.vue';
 import { openExternal } from '../lib/open';
 import { useWebT } from '../lib/webI18n';
@@ -140,17 +141,35 @@ const reason = (key: string) =>
           <AuCard
             v-for="i in report.ingresses"
             :key="`${i.namespace}/${i.name}/${i.host}`"
-            class="grid gap-0.5"
+            class="grid gap-1"
           >
-            <button
-              type="button"
-              class="au-metric flex items-center gap-1.5 text-start text-sm text-accent"
-              @click="openExternal(`${i.tls ? 'https' : 'http'}://${i.host}`)"
-            >
-              <Lock v-if="i.tls" class="size-3.5 shrink-0" aria-hidden="true" />
-              <span class="break-all">{{ i.host }}</span>
-            </button>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                class="au-metric flex min-w-0 flex-1 items-center gap-2 text-start text-sm text-accent"
+                @click="openExternal(`${i.tls ? 'https' : 'http'}://${i.host}`)"
+              >
+                <AuStatusDot
+                  :tone="checkTone(i.check)"
+                  :label="i.paused ? tw('gateway.paused') : checkText(i.check) || i.host"
+                />
+                <span class="min-w-0 break-all">{{ i.host }}</span>
+              </button>
+              <AuIconButton
+                v-if="i.check"
+                :icon="ChartLine"
+                :label="`${tw('gateway.history')}: ${i.host}`"
+                size="sm"
+                @click="historyOf = i.host"
+              />
+            </div>
             <span class="au-metric text-xs text-ink-muted">{{ i.namespace }} · {{ i.name }}</span>
+            <div v-if="i.paused || i.check" class="flex flex-wrap gap-1.5">
+              <AuChip v-if="i.paused" size="sm">{{ tw('gateway.paused') }}</AuChip>
+              <AuChip v-else size="sm" :tone="checkTone(i.check)" class="au-metric">{{
+                checkText(i.check)
+              }}</AuChip>
+            </div>
           </AuCard>
         </section>
 

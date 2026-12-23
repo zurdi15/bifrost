@@ -137,6 +137,8 @@ def _endpoint_variant(d: Data) -> str | None:
     if d.get("kind") == "cert":
         return "cert"
     ok = bool(d.get("ok"))
+    if d.get("kind") == "ingress":  # a cluster's services, all at once
+        return "cluster_up" if ok else "cluster_down"
     if d.get("host"):
         return "up" if ok else "down"
     return "node_up" if ok else "node_down"
@@ -144,10 +146,17 @@ def _endpoint_variant(d: Data) -> str | None:
 
 def _endpoint_tag(d: Data) -> str | None:
     if d.get("kind") == "cert":
-        return f"cert:{d.get('host')}"
+        # By certificate: a renewed one is a new subject, free to warn again.
+        return f"cert:{d.get('serial') or d.get('host')}"
+    if d.get("kind") == "ingress":
+        return f"ingress:{d.get('cluster_id')}"
     if d.get("host"):
         return f"endpoint:{d.get('host')}"
     return f"node:{d.get('uuid')}"
+
+
+def backup_tag(d: Data) -> str:
+    return f"backup:{d.get('cluster_id')}:{d.get('namespace')}/{d.get('name')}"
 
 
 def _deploy_tag(d: Data) -> str:
@@ -307,15 +316,25 @@ _add(
     TopicSpec(
         "endpoint.status",
         "system",
-        {"down": "fail", "up": "ok", "cert": "warn", "node_down": "fail", "node_up": "ok"},
+        {
+            "down": "fail",
+            "up": "ok",
+            "cert": "warn",
+            "cluster_down": "fail",
+            "cluster_up": "ok",
+            "node_down": "fail",
+            "node_up": "ok",
+        },
         _endpoint_variant,
         ("Servicio o endpoint", "Service or endpoint"),
         tag=_endpoint_tag,
         project=lambda d: d.get("host"),
-        host=lambda d: None if d.get("host") else node_of(d),
-        route=lambda d: (
-            None if d.get("host") else (f"/nodes/{d['uuid']}" if d.get("uuid") else None)
+        host=lambda d: (
+            cluster_host(d)
+            if d.get("kind") == "ingress"
+            else (None if d.get("host") else node_of(d))
         ),
+        route=lambda d: f"/nodes/{d['uuid']}" if d.get("uuid") else "/gateway",
         state=True,
     )
 )
@@ -383,8 +402,24 @@ _add(
         {"overdue": "warn"},
         lambda d: "overdue",
         ("Backup atrasado", "Backup overdue"),
-        tag=lambda d: f"backup:{d.get('name')}",
+        tag=backup_tag,
         project=lambda d: d.get("name"),
+        host=cluster_host,
+        route=lambda d: "/storage",
+        actions=lambda d, w: (
+            [
+                _action(
+                    "run",
+                    w["action.run"],
+                    "k8s.cronjob.run",
+                    _k8s_target(d, "cronjob", "name"),
+                    {},
+                    False,
+                )
+            ]
+            if d.get("cluster_id") is not None
+            else []
+        ),
         state=True,
     )
 )
@@ -395,8 +430,10 @@ _add(
         {"recovered": "ok"},
         lambda d: "recovered",
         ("Backup al día", "Backup back on schedule"),
-        tag=lambda d: f"backup:{d.get('name')}",
+        tag=backup_tag,
         project=lambda d: d.get("name"),
+        host=cluster_host,
+        route=lambda d: "/storage",
         state=True,
     )
 )

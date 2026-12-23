@@ -9,12 +9,13 @@ import {
   AuSkeleton,
   type AuChipTone,
 } from 'audhumla';
-import { computed, onMounted, watch } from 'vue';
+import { computed, onMounted, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { RouterLink } from 'vue-router';
 
 import { hub } from '../api/hub';
 import type { DiskInfo } from '../api/types';
+import BackupsSummary from '../components/BackupsSummary.vue';
 import { locale } from '../i18n';
 import { bytes } from '../lib/format';
 import { useWebT } from '../lib/webI18n';
@@ -30,6 +31,9 @@ const nodes = computed(() =>
 );
 const all = computed(() => Object.values(snapshot.disks).flat());
 const healthy = computed(() => all.value.filter((d) => d.smart_status === 'passed').length);
+
+const backups = useTemplateRef('backups');
+const refresh = () => Promise.all([snapshot.load(), backups.value?.load()]);
 
 async function loadFs() {
   await Promise.all(
@@ -69,9 +73,10 @@ function facts(d: DiskInfo): string[] {
 <template>
   <AuPullToRefresh
     class="app-fill"
-    @refresh="snapshot.load"
+    @refresh="refresh"
   >
     <div class="grid grid-cols-[minmax(0,1fr)] gap-4 p-4 pb-8">
+      <BackupsSummary ref="backups" />
       <p v-if="all.length" class="au-metric text-sm text-ink-muted">
         {{ tw('storage.count', { ok: healthy, total: all.length }) }}
       </p>

@@ -66,6 +66,16 @@ def format_duration(seconds: object) -> str | None:
     return f"{h} h {m} min" if m else f"{h} h"
 
 
+def format_age(seconds: object) -> str | None:
+    """Coarser than a duration: hours up to two days, then days."""
+    if not isinstance(seconds, int | float) or isinstance(seconds, bool) or seconds < 0:
+        return None
+    hours = int(seconds) // 3600
+    if hours >= 48:
+        return f"{hours // 24} d"
+    return f"{hours} h" if hours else format_duration(seconds)
+
+
 def _hhmm(ts: object) -> str | None:
     if not isinstance(ts, int | float) or isinstance(ts, bool) or ts <= 0:
         return None
@@ -124,6 +134,9 @@ def fields(topic: str, data: dict, fixed: dict[str, str]) -> dict[str, str]:
     elif topic == "endpoint.status":
         if data.get("status") is None:
             put("no_answer", fixed["no_answer"])
+    elif topic.startswith("backup."):
+        put("late", format_age(data.get("late_s")))
+        put("success_age", format_age(data.get("success_age_s")))
     elif topic.startswith("action."):
         put("label", data.get("label") or data.get("kind"))
     elif topic.startswith("deploy."):

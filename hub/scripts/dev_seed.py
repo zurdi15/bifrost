@@ -258,6 +258,7 @@ def seed_k8s(data_dir: Path) -> None:
                 cluster_id=cluster.id, namespace="apps", name=name, schedule=schedule,
                 last_run_ts=now - runs[0][0], last_result="ok" if runs[0][2] else "failed",
                 last_duration_s=runs[0][1],
+                backup="backup" in name, created_ts=now - 90 * 86400,
             )
             session.add(cronjob)
             session.flush()

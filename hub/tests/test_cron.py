@@ -54,3 +54,17 @@ def test_utc_default_and_bad_expressions():
     with pytest.raises(ValueError):
         parse("61 * * * *")
     assert next_run("0 0 31 2 *", at("2026-01-01T00:00"), MADRID) is None
+
+
+def test_prev_run_mirrors_next_run():
+    from app.k8s.cron import prev_run
+
+    now = datetime(2026, 12, 23, 12, 0, tzinfo=UTC)
+    for expr in ("0 3 5,15,25 * *", "*/7 4 * * 1-5", "30 2 1 1 *", "@hourly", "0 0 13 * 5"):
+        last = prev_run(expr, now, "Europe/Madrid")
+        assert last <= now
+        # Nothing fires between the last one and now…
+        assert next_run(expr, last, "Europe/Madrid") > now
+        # …and a fire time is its own last run.
+        assert prev_run(expr, last, "Europe/Madrid") == last
+    assert prev_run("0 0 30 2 *", now) is None

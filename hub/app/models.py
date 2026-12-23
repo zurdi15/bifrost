@@ -1,7 +1,7 @@
 import time
 import uuid as uuidlib
 
-from sqlalchemy import ForeignKey, Index, UniqueConstraint
+from sqlalchemy import BigInteger, ForeignKey, Index, UniqueConstraint, false
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -266,6 +266,13 @@ class K8sCronJob(Base):
     last_run_ts: Mapped[int | None]
     last_result: Mapped[str | None]
     last_duration_s: Mapped[int | None]
+    timezone: Mapped[str | None]
+    # Backups (k8s/backups.py): bifrost.backup, or a name that says so.
+    backup: Mapped[bool] = mapped_column(default=False, server_default=false())
+    running: Mapped[bool] = mapped_column(default=False, server_default=false())
+    created_ts: Mapped[int | None]
+    # As the cluster remembers it: outlives the Jobs it keeps.
+    last_success_ts: Mapped[int | None]
     updated_at: Mapped[int] = mapped_column(default=now_ts)
 
 
@@ -281,6 +288,8 @@ class K8sJobRun(Base):
     succeeded: Mapped[bool | None]
     duration_s: Mapped[int | None]
     failure_reason: Mapped[str | None]
+    # From the Job log's `bifrost.size=<bytes>` line, for backups.
+    size_bytes: Mapped[int | None] = mapped_column(BigInteger)
 
 
 class EndpointCheck(Base):

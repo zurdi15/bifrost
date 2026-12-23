@@ -119,6 +119,8 @@ export function describe(row: EventRow, tr: Translate): string {
       return failed.length > 0 ? `SMART failed: ${failed.join(', ')}` : `${disks.length} disks`;
     }
     case 'endpoint.status':
+      if (p.kind === 'ingress')
+        return p.ok ? t('events.clusterUp') : t('events.clusterDown', { n: str(p.count) || '?' });
       return p.kind === 'cert'
         ? `${str(p.host)} · cert expires in ${str(p.cert_days)}d`
         : `${str(p.host) || str(p.uuid).slice(0, 8)} ${p.ok ? 'up' : 'DOWN'}${p.status ? ` · HTTP ${str(p.status)}` : ''}`;
@@ -145,7 +147,7 @@ export function describe(row: EventRow, tr: Translate): string {
     case 'gitops.clone.clean':
       return t('events.cloneClean', { node: str(p.node_name), project: str(p.project) });
     case 'backup.overdue':
-      return t('events.backupOverdue', { name: str(p.name), h: str(p.expect_every_h) || '?' });
+      return t('events.backupOverdue', { name: str(p.name) });
     case 'backup.recovered':
       return t('events.backupRecovered', { name: str(p.name) });
     default:

@@ -180,7 +180,7 @@ Labels are the escape hatch, not the requirement:
 | `bifrost.hide` | hide the card from the dashboard |
 | `bifrost.name` / `bifrost.icon` / `bifrost.group` | card cosmetics |
 
-On Kubernetes the routing half is the Ingress's job; the cosmetic ones (`bifrost.name/icon/group/hide`) work as annotations on the workload.
+On Kubernetes the routing half is the Ingress's job; the cosmetic ones (`bifrost.name/icon/group/hide`) work as annotations on the workload. On a CronJob, `bifrost.backup: "true"` says that it takes backups (by default, a name containing "backup" does): the Storage page follows it and warns when one is late.
 
 The hub publishes the result at `GET /api/v1/gateway/routes?domain=<domain>` — a stable, minimal feed (host/node/port/path) meant for reverse-proxy sync. [examples/gateway](examples/gateway/README.md) ships a Caddy setup with a `caddy-sync` sidecar: wildcard DNS record, DNS-01 wildcard certs, generated handle blocks hot-reloaded through Caddy's admin API, and a catch-all fallthrough (e.g. to a k8s ingress controller).
 

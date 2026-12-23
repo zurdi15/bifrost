@@ -11,6 +11,7 @@ WORDS = {
     "unknown": "desconocido",
     "action.restart": "Reiniciar",
     "action.rerun": "Relanzar",
+    "action.run": "Lanzar ahora",
     "action.rollback": "Revertir",
 }
 
@@ -60,6 +61,11 @@ MESSAGES: dict[tuple[str, str], tuple[str, list[str]]] = {
         "Certificado de {host} caduca en {cert_days} días",
         ["La renovación ya debería haber ocurrido."],
     ),
+    ("endpoint.status", "cluster_down"): (
+        "Los servicios de {cluster} no responden",
+        ["Ninguno de los {count} contesta a través del gateway, aunque sus pods están listos."],
+    ),
+    ("endpoint.status", "cluster_up"): ("Los servicios de {cluster} responden de nuevo", []),
     ("endpoint.status", "node_down"): ("{node} sin respuesta", ["Ninguna comprobación contesta."]),
     ("endpoint.status", "node_up"): ("{node} responde de nuevo", ["Latencia {latency_ms} ms."]),
     ("image.update", "available"): (
@@ -87,7 +93,7 @@ MESSAGES: dict[tuple[str, str], tuple[str, list[str]]] = {
     ),
     ("backup.overdue", "overdue"): (
         "Backup {name} atrasado",
-        ["Sin una ejecución correcta en {expect_every_h} h."],
+        ["Tocaba hace {late} y no ha salido bien.", "El último correcto es de hace {success_age}."],
     ),
     ("backup.recovered", "recovered"): ("Backup {name} al día", []),
     ("tailnet.device.offline", "offline"): (

@@ -1,4 +1,4 @@
-"""Next fire time of a Kubernetes CronJob schedule.
+"""Next and last fire times of a Kubernetes CronJob schedule.
 
 Five-field Vixie cron (minute hour day-of-month month day-of-week) with `*`,
 lists, ranges, steps, month/weekday names and the `@hourly`-style macros,
@@ -137,4 +137,28 @@ def next_run(expr: str, after: datetime, tz: str | None = None) -> datetime | No
         if _exists(local, zone):
             return local.replace(tzinfo=zone)
         local += timedelta(minutes=1)
+    return None
+
+
+def prev_run(expr: str, at: datetime, tz: str | None = None) -> datetime | None:
+    """Last fire time at or before `at` (aware), in the schedule's zone; None
+    when nothing fired within a year."""
+    minute, hour, dom, month, dow = parse(expr)
+    zone = _zone(tz)
+    local = at.astimezone(zone).replace(second=0, microsecond=0, tzinfo=None)
+    limit = local - HORIZON
+    a_minute = timedelta(minutes=1)
+    while local >= limit:
+        if month is not None and local.month not in month:
+            local = local.replace(day=1, hour=0, minute=0) - a_minute
+            continue
+        if not _day_matches(local, dom, dow):
+            local = local.replace(hour=0, minute=0) - a_minute
+            continue
+        if hour is not None and local.hour not in hour:
+            local = local.replace(minute=0) - a_minute
+            continue
+        if (minute is None or local.minute in minute) and _exists(local, zone):
+            return local.replace(tzinfo=zone)
+        local -= a_minute
     return None

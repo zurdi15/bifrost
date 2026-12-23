@@ -203,7 +203,8 @@ a field still send it (`node.status` online now carries `name`, `k8s.stale` the 
 | `endpoint.status` down | fail | system | `{host} caído` | `HTTP {status} a través del gateway.` / `Sin respuesta a través del gateway.` | `endpoint:{host}` | — |
 | `endpoint.status` up | ok | system | `{host} responde de nuevo` | | `endpoint:{host}` | — |
 | `endpoint.status` agentless down / up (payload has `uuid`, no `host`) | fail / ok | system | `{node} sin respuesta` / `{node} responde de nuevo` | `Ninguna comprobación contesta.` / `Latencia {latency_ms} ms.` | `node:{uuid}` | — |
-| `endpoint.status` cert | warn | system | `Certificado de {host} caduca en {cert_days} días` | `La renovación ya debería haber ocurrido.` | `cert:{host}` | — |
+| `endpoint.status` cert | warn | system | `Certificado de {host} caduca en {cert_days} días` | `La renovación ya debería haber ocurrido.` | `cert:{serial}` | — |
+| `endpoint.status` a whole cluster down / up (`kind: ingress`) | fail / ok | system | `Los servicios de {cluster} no responden` / `… responden de nuevo` | `Ninguno de los {count} contesta a través del gateway, aunque sus pods están listos.` | `ingress:{cluster_id}` | — |
 | `image.update` | info | system | `Actualización disponible: {image}` | `Última versión: {latest}.` | `update:{image}` | — (url → `/updates`) |
 | `gitops.commit` | info | action | `Commit en GitOps: {message}` | `{sha7}` | | — |
 | `gitops.clone.dirty` | warn | system | `{node}: cambios locales sin commitear` | `{working_dir}: {changes} fichero(s) fuera de Git.` | `clone:{uuid}:{working_dir}` | — |
@@ -212,8 +213,8 @@ a field still send it (`node.status` online now carries `name`, `k8s.stale` the 
 | `action.started` | info | action | `{label} en curso` | `{target}` | `action:{id}` | — |
 | `action.finished` | ok | action | `{label} hecho` | `{target} en {duration_s} s.\nPedido por {requested_by}.` | `action:{id}` | — |
 | `action.failed` | fail | action | `{label} ha fallado` | `{error}\nPedido por {requested_by}.` | `action:{id}` | `rollback` → `gitops.revert` when `result.rollback` |
-| `backup.overdue` | warn | system | `Backup {name} atrasado` | `Sin una ejecución correcta en {expect_every_h} h.` | `backup:{name}` | — |
-| `backup.recovered` | ok | system | `Backup {name} al día` | | `backup:{name}` | — |
+| `backup.overdue` | warn | system | `Backup {name} atrasado` | `Tocaba hace {late} y no ha salido bien.\nEl último correcto es de hace {success_age}.` | `backup:{cluster_id}:{namespace}/{name}` | `run` → `k8s.cronjob.run` |
+| `backup.recovered` | ok | system | `Backup {name} al día` | | `backup:{cluster_id}:{namespace}/{name}` | — |
 | `tailnet.device.offline` (tagged device: a machine) | warn | system | `{subject} fuera de la tailnet` | `Dejó de responder al servidor de coordinación.` | `tailnet:{subject}` | — |
 | `tailnet.device.offline` away (untagged: a person's phone, laptop, console) | info | system | `{subject} fuera de la tailnet` | | `tailnet:{subject}` | — |
 | `tailnet.device.online` | ok | system | `{subject} de vuelta en la tailnet` | | `tailnet:{subject}` | — |

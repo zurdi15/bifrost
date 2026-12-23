@@ -213,6 +213,7 @@ def gateway_report(session: SessionDep, domain: str | None = None) -> dict:
     routes, excluded = _diagnose(session, domain)
     for route in routes:
         route["check"] = service_checks.results.get(route["host"])
+    paused = {t.host for t in service_checks.cluster_hosts(session) if t.paused}
     ingresses = []
     for ingress in session.scalars(select(K8sIngress).order_by(K8sIngress.name)):
         for host in json.loads(ingress.hosts_json or "[]"):
@@ -224,6 +225,9 @@ def gateway_report(session: SessionDep, domain: str | None = None) -> dict:
                     "namespace": ingress.namespace,
                     "name": ingress.name,
                     "tls": ingress.tls,
+                    "check": service_checks.results.get(host),
+                    # Scaled to zero on purpose: not probed, not down.
+                    "paused": host in paused,
                 }
             )
     ingresses.sort(key=lambda i: i["host"])

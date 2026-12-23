@@ -237,6 +237,16 @@ def workload_of_pod(pod: dict) -> tuple[str, str, str] | None:
     return None
 
 
+def is_backup(meta: dict) -> bool:
+    """`bifrost.backup` (annotation or label) says it; without one, the name does."""
+    explicit = (meta.get("annotations") or {}).get("bifrost.backup") or (
+        meta.get("labels") or {}
+    ).get("bifrost.backup")
+    if explicit is not None:
+        return str(explicit).lower() in ("true", "1", "yes")
+    return "backup" in meta.get("name", "").lower()
+
+
 def map_cronjob(obj: dict) -> dict:
     meta = obj.get("metadata", {})
     spec = obj.get("spec", {})
@@ -247,6 +257,11 @@ def map_cronjob(obj: dict) -> dict:
         "schedule": spec.get("schedule"),
         "suspended": bool(spec.get("suspend")),
         "last_run_ts": _parse_time(status.get("lastScheduleTime")),
+        "timezone": spec.get("timeZone"),
+        "backup": is_backup(meta),
+        "running": bool(status.get("active")),
+        "created_ts": _parse_time(meta.get("creationTimestamp")),
+        "last_success_ts": _parse_time(status.get("lastSuccessfulTime")),
     }
 
 

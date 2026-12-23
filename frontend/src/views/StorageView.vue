@@ -5,6 +5,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import type { DiskInfo, NodeInfo } from '@/api/types';
+import BackupsSummary from '@/components/BackupsSummary.vue';
 import NodeFilesystems from '@/components/NodeFilesystems.vue';
 import SortableList from '@/components/SortableList.vue';
 import { useLayoutStore } from '@/stores/layout';
@@ -62,6 +63,8 @@ function smartLabel(disk: DiskInfo): string {
       <h2 class="title">{{ t('storage.title') }}</h2>
       <AuChip size="sm" class="bf-metric">{{ t('storage.count', { ok: healthyDisks, total: totalDisks }) }}</AuChip>
     </header>
+
+    <BackupsSummary />
 
     <p v-if="nodesWithStorage.length === 0" class="empty">{{ t('storage.empty') }}</p>
 

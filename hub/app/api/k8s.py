@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import SessionDep
+from app.k8s.backups import list_backups
 from app.k8s.watcher import is_stale
 from app.models import (
     K8sArgoApp,
@@ -403,6 +404,12 @@ def list_cronjobs(session: SessionDep) -> list[dict]:
         }
         for c in session.scalars(select(K8sCronJob).order_by(K8sCronJob.namespace, K8sCronJob.name))
     ]
+
+
+@router.get("/backups")
+async def backups() -> list[dict]:
+    """The CronJobs that take backups: last run, last good one, next, late or not."""
+    return await list_backups()
 
 
 @router.get("/cronjobs/{cronjob_id}/runs")

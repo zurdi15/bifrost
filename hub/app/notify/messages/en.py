@@ -6,6 +6,7 @@ WORDS = {
     "unknown": "unknown",
     "action.restart": "Restart",
     "action.rerun": "Run again",
+    "action.run": "Run now",
     "action.rollback": "Roll back",
 }
 
@@ -52,6 +53,11 @@ MESSAGES: dict[tuple[str, str], tuple[str, list[str]]] = {
         "Certificate for {host} expires in {cert_days} days",
         ["Renewal should have happened already."],
     ),
+    ("endpoint.status", "cluster_down"): (
+        "The services of {cluster} do not answer",
+        ["All {count} fail through the gateway, though their pods are ready."],
+    ),
+    ("endpoint.status", "cluster_up"): ("The services of {cluster} answer again", []),
     ("endpoint.status", "node_down"): ("{node} not answering", ["No check answers."]),
     ("endpoint.status", "node_up"): ("{node} answers again", ["Latency {latency_ms} ms."]),
     ("image.update", "available"): ("Update available: {image}", ["Latest: {latest}."]),
@@ -73,7 +79,7 @@ MESSAGES: dict[tuple[str, str], tuple[str, list[str]]] = {
     ("action.failed", "failed"): ("{label} failed", ["{error}", "Requested by {requested_by}."]),
     ("backup.overdue", "overdue"): (
         "Backup {name} overdue",
-        ["No successful run in {expect_every_h} h."],
+        ["It was due {late} ago and has not succeeded.", "The last good one is {success_age} old."],
     ),
     ("backup.recovered", "recovered"): ("Backup {name} back on schedule", []),
     ("tailnet.device.offline", "offline"): (

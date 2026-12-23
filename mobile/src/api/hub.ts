@@ -3,6 +3,7 @@ import type {
   ActionInfo,
   AlertKind,
   ArgoApp,
+  BackupRow,
   BookmarkInfo,
   CloneRow,
   ContainerInfo,
@@ -188,6 +189,7 @@ export const hub = {
   k8sWorkloads: () => request<K8sWorkloadInfo[]>('/k8s/workloads'),
   cronjobs: () => request<CronJob[]>('/k8s/cronjobs'),
   cronjobRuns: (id: number) => request<JobRun[]>(`/k8s/cronjobs/${id}/runs`),
+  backups: () => request<BackupRow[]>('/k8s/backups', { timeoutMs: 20_000 }),
   k8sYaml: (target: string) => request<K8sYaml>('/k8s/yaml', { query: { target } }),
   gateway: () => request<GatewayReport>('/gateway/report'),
   gatewayHistory: (host: string, from: number, to: number) =>
