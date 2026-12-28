@@ -1307,7 +1307,6 @@ const liveLines = computed(() =>
   width: 44px;
   height: 44px;
   object-fit: contain;
-  border-radius: var(--bf-radius-ctl);
 }
 .id {
   min-width: 0;

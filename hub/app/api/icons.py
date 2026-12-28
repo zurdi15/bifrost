@@ -5,9 +5,11 @@ both sides (lowercase, alphanumerics only), so container 'pihole' finds the
 canonical 'pi-hole' reference.
 """
 
+import contextlib
 import logging
 import re
 import time
+from html.parser import HTMLParser
 
 import httpx
 from fastapi import APIRouter, Query
@@ -89,7 +91,11 @@ async def resolve_icons(
 # uuid → (expires_at, media_type, bytes) — None body caches the miss.
 _portal_cache: dict[str, tuple[float, str | None, bytes | None]] = {}
 
-FAVICON_PATHS = ("/favicon.svg", "/favicon.ico", "/favicon.png", "/apple-touch-icon.png")
+FAVICON_PATHS = ("/favicon.svg", "/favicon.ico", "/favicon.png")
+# An opaque square for iOS to round off: better than nothing, and only that.
+TOUCH_ICON_PATH = "/apple-touch-icon.png"
+SHELL_PAGES = 2  # the UI's own page, plus the one its splash screen opens
+MAX_DECLARED = 3
 
 
 def _portal_base(session, node) -> str | None:  # noqa: ANN001
@@ -111,36 +117,107 @@ def _portal_base(session, node) -> str | None:  # noqa: ANN001
     return None
 
 
+class _Shell(HTMLParser):
+    """What a page's markup says about its icon and about moving elsewhere."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.icons: list[tuple[int, str]] = []  # (preference, href)
+        self.refresh: str | None = None
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        a = {name: value or "" for name, value in attrs}
+        if tag == "meta" and a.get("http-equiv", "").lower() == "refresh":
+            match = re.search(r"url\s*=\s*['\"]?([^'\"]+)", a.get("content", ""), re.IGNORECASE)
+            self.refresh = match.group(1).strip() if match else None
+        if tag != "link" or not a.get("href"):
+            return
+        rels = a.get("rel", "").lower().split()
+        touch = "apple-touch-icon" in rels
+        # mask-icon is a one-colour silhouette for Safari, not the icon.
+        if "icon" in rels or touch:
+            self.icons.append((_preference(a, touch), a["href"]))
+
+
+def _preference(link: dict[str, str], touch: bool) -> int:
+    """A vector beats any bitmap; among those, the largest. Touch icons go
+    after every real one (see TOUCH_ICON_PATH)."""
+    path = link["href"].split("?")[0].lower()
+    vector = (
+        "svg" in link.get("type", "") or path.endswith(".svg") or path.startswith("data:image/svg")
+    )
+    if vector and not touch:
+        return 1_000_000
+    widths = [int(w) for w in re.findall(r"(\d+)x\d+", link.get("sizes", "").lower())]
+    width = max(widths, default=0)
+    return width - 1_000_000 if touch else width
+
+
+def _inline(href: str) -> tuple[bytes, str] | None:
+    """An icon written into the page itself: data:image/…[;base64],…"""
+    from base64 import b64decode
+    from urllib.parse import unquote_to_bytes
+
+    head, comma, data = href[len("data:") :].partition(",")
+    kind, *params = head.split(";")
+    if not comma or not kind.startswith("image/"):
+        return None
+    try:
+        body = b64decode(unquote_to_bytes(data)) if "base64" in params else unquote_to_bytes(data)
+    except ValueError:
+        return None
+    return (body, kind) if body else None
+
+
+_js_redirect = re.compile(
+    r"""location(?:\.href)?\s*=\s*["']([^"']+)["']"""
+    r"""|location\.(?:replace|assign)\(\s*["']([^"']+)["']"""
+)
+
+
+def _moves_to(shell: _Shell, page: httpx.Response) -> str | None:
+    """Where a splash page sends the browser by itself. Same host only: the
+    hub fetches a service's own UI, not whatever that page points at."""
+    script = _js_redirect.search(page.text)
+    target = shell.refresh or (script and (script.group(1) or script.group(2)))
+    if not target:
+        return None
+    url = page.url.join(target)
+    same = url.host == page.url.host and url.port == page.url.port
+    return str(url) if same and url != page.url else None
+
+
 async def _fetch_favicon(client: httpx.AsyncClient, base: str) -> tuple[bytes | None, str | None]:
     """The favicon a web UI at `base` serves: the well-known root paths first,
-    then whatever its shell page declares in <link rel=icon>."""
-    for path in FAVICON_PATHS:
-        try:
-            response = await client.get(base + path)
-        except httpx.HTTPError:
-            continue
-        kind = response.headers.get("content-type", "")
-        if response.status_code == 200 and response.content and "text/html" not in kind:
-            return response.content, kind or "image/x-icon"
-    # Off-root icons are declared in the shell page — follow redirects, read
-    # the <link rel=icon>, resolve relative.
-    from urllib.parse import urljoin
+    then whatever its shell page declares in <link rel=icon> — or the page a
+    splash screen moves on to — and its touch icon if there is no other."""
 
-    link_re = r"""<link[^>]*rel=["'][^"']*icon[^"']*["'][^>]*href=["']([^"']+)["']"""
-    link_re_rev = r"""<link[^>]*href=["']([^"']+)["'][^>]*rel=["'][^"']*icon[^"']*["']"""
-    try:
-        page = await client.get(base + "/")
-        match = re.search(link_re, page.text, re.IGNORECASE) or re.search(
-            link_re_rev, page.text, re.IGNORECASE
-        )
-        if match:
-            icon = await client.get(urljoin(str(page.url), match.group(1)))
-            kind = icon.headers.get("content-type", "")
-            if icon.status_code == 200 and icon.content and "text/html" not in kind:
-                return icon.content, kind or "image/x-icon"
-    except httpx.HTTPError:
-        pass
-    return None, None
+    async def image(url: str | httpx.URL) -> tuple[bytes, str] | None:
+        with contextlib.suppress(httpx.HTTPError, httpx.InvalidURL):
+            response = await client.get(url)
+            kind = response.headers.get("content-type", "")
+            if response.status_code == 200 and response.content and "text/html" not in kind:
+                return response.content, kind or "image/x-icon"
+        return None
+
+    for path in FAVICON_PATHS:
+        if found := await image(base + path):
+            return found
+    url: str | None = base + "/"
+    with contextlib.suppress(httpx.HTTPError, httpx.InvalidURL):
+        for _ in range(SHELL_PAGES):
+            page = await client.get(url)
+            shell = _Shell()
+            shell.feed(page.text)
+            for _, href in sorted(shell.icons, key=lambda icon: -icon[0])[:MAX_DECLARED]:
+                inline = href.startswith("data:")
+                found = _inline(href) if inline else await image(page.url.join(href))
+                if found:
+                    return found
+            url = _moves_to(shell, page)
+            if shell.icons or url is None:
+                break
+    return await image(base + TOUCH_ICON_PATH) or (None, None)
 
 
 @router.get("/icons/portal/{uuid}")

@@ -110,3 +110,101 @@ def test_service_favicon_falls_back_to_the_service_ui(client, monkeypatch):
     assert client.get("/api/v1/icons/service/def456").status_code == 404
     assert client.get("/api/v1/icons/service/nope").status_code == 404
     assert len(hits) == 1
+
+
+def fetch(pages: dict[str, tuple[str, str]], base: str = "http://nas:1253"):
+    """(icon found, URLs asked for) against a site serving only `pages`."""
+    import asyncio
+
+    asked: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        asked.append(str(request.url))
+        kind, body = pages.get(str(request.url).split("?")[0], (None, ""))
+        if kind is None:
+            return httpx.Response(404, text="<html>", headers={"content-type": "text/html"})
+        return httpx.Response(200, text=body, headers={"content-type": kind})
+
+    async def run():
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(handler), follow_redirects=True
+        ) as http:
+            return await icons._fetch_favicon(http, base)
+
+    return asyncio.run(run()), asked
+
+
+HTML, SVG, PNG = "text/html", "image/svg+xml", "image/png"
+
+
+def test_favicon_behind_a_splash_page():
+    """A NAS portal whose root only shows "loading" and jumps with a script;
+    the page it opens declares the icon in several formats."""
+    splash = "<script>function go() { top.window.location.href = '/tos/'; }</script>"
+    shell = """<link rel="shortcut icon" href="./tos.ico?" sizes="48x48">
+        <link rel="shortcut icon" href="./tos.svg">
+        <link rel="icon" type="image/png" sizes="32x32" href="img/32.png">
+        <link rel="mask-icon" href="img/pinned.svg" color="#4DBA87">"""
+    (body, kind), _ = fetch(
+        {
+            "http://nas:1253/": (HTML, splash),
+            "http://nas:1253/tos/": (HTML, shell),
+            "http://nas:1253/tos/tos.svg": (SVG, "<svg/>"),
+            "http://nas:1253/tos/tos.ico": ("image/x-icon", "ico"),
+        }
+    )
+    assert (body, kind) == (b"<svg/>", SVG)
+
+
+def test_largest_declared_bitmap_wins_and_a_dead_link_is_skipped():
+    shell = """<link rel="icon" sizes="16x16" href="/16.png"><link rel="icon" href="/gone.svg">
+        <link rel="icon" sizes="32x32 96x96" href="/96.png">"""
+    (body, _), _ = fetch(
+        {
+            "http://nas:1253/": (HTML, shell),
+            "http://nas:1253/16.png": (PNG, "small"),
+            "http://nas:1253/96.png": (PNG, "large"),
+        }
+    )
+    assert body == b"large"
+
+
+def test_a_splash_page_cannot_send_the_hub_elsewhere():
+    for page in (
+        "<script>location.replace('http://other/')</script>",
+        '<meta http-equiv="refresh" content="0; url=http://nas:9000/admin">',
+        "<script>location = '/'</script>",
+    ):
+        (body, _), asked = fetch({"http://nas:1253/": (HTML, page)})
+        assert body is None
+        assert all(url.startswith("http://nas:1253/") for url in asked)
+        assert len(asked) == len(icons.FAVICON_PATHS) + 2  # its page, its touch icon
+
+
+def test_touch_icons_are_the_last_resort():
+    """They are opaque squares: the real icon wins however small it is."""
+    shell = """<link rel="apple-touch-icon" sizes="180x180" href="/touch.png">
+        <link rel="mask-icon" href="/mask.svg"><link rel="icon" href="/static/favicon.ico">"""
+    site = {
+        "http://nas:1253/": (HTML, shell),
+        "http://nas:1253/touch.png": (PNG, "touch"),
+        "http://nas:1253/apple-touch-icon.png": (PNG, "root touch"),
+        "http://nas:1253/static/favicon.ico": ("image/x-icon", "real"),
+    }
+    assert fetch(site)[0][0] == b"real"
+    del site["http://nas:1253/static/favicon.ico"]
+    assert fetch(site)[0][0] == b"touch"
+    del site["http://nas:1253/touch.png"]
+    assert fetch(site)[0][0] == b"root touch"
+
+
+def test_an_icon_written_into_the_page():
+    for href, body in (
+        ("data:image/svg+xml,%3Csvg%20xmlns=%27x%27/%3E", b"<svg xmlns='x'/>"),
+        ("data:image/svg+xml;base64,PHN2Zy8+", b"<svg/>"),
+    ):
+        page = {"http://nas:1253/": (HTML, f'<link rel="icon" href="{href}">')}
+        assert fetch(page)[0] == (body, SVG)
+    for broken in ("data:text/html,<b>", "data:image/png;base64,x", "data:"):
+        page = {"http://nas:1253/": (HTML, f'<link rel="icon" href="{broken}">')}
+        assert fetch(page)[0] == (None, None)

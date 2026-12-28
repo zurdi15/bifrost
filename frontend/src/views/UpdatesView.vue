@@ -549,11 +549,11 @@ tr.no-update .current {
 .svc-icon {
   width: 18px;
   height: 18px;
-  border-radius: 5px;
   object-fit: contain;
   flex: none;
 }
 .svc-icon.placeholder {
+  border-radius: 5px;
   display: inline-flex;
   align-items: center;
   justify-content: center;

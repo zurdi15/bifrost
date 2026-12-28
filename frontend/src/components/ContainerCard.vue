@@ -507,7 +507,6 @@ async function save(): Promise<void> {
   height: 34px;
   max-width: 100%;
   object-fit: contain;
-  border-radius: var(--bf-radius-ctl);
 }
 .id {
   min-width: 0;
