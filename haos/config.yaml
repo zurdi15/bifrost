@@ -1,6 +1,6 @@
 name: Bifrost Agent
 # Set by the release workflow once the image of that version is published.
-version: "0.43.0"
+version: "0.44.0"
 slug: bifrost_agent
 description: Reports this Home Assistant machine to your Bifrost hub
 url: https://github.com/zurdi15/bifrost/blob/main/docs/haos.md
