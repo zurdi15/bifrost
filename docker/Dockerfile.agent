@@ -17,4 +17,11 @@ FROM alpine:3.21
 # util-linux-misc: nsenter for host reboot/shutdown (host.control, opt-in).
 RUN apk add --no-cache ca-certificates smartmontools util-linux-misc
 COPY --from=build /out/bifrost-agent /usr/local/bin/bifrost-agent
+# The same image is the Home Assistant app (haos/): the Supervisor reads its
+# version from here. bifrost.hide keeps the agent off its own node's services.
+ARG APP_VERSION=dev
+LABEL io.hass.type="app" \
+      io.hass.arch="aarch64|amd64" \
+      io.hass.version="$APP_VERSION" \
+      bifrost.hide="true"
 ENTRYPOINT ["bifrost-agent"]

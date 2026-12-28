@@ -89,10 +89,8 @@ plus per-machine tokens.
   Audhumla, UnifiedPush, biometric writes, signed APK per `mobile-v*` tag, connect by QR. Since
   0.2.0 every dashboard section is in the app too (native port, shared logic copied verbatim).
 - **F21 — Parity** (implemented): threshold producers, mount events.
-
-## Future ideas
-
-- HAOS add-on wrapping the agent image ([haos.md](haos.md)).
+- **F22 — Home Assistant app** (implemented): the agent image, installable from the HAOS app
+  store ([haos.md](haos.md)).
 
 Without OIDC reading stays open (protection belongs to the network layer). With it, reading
 and writing need an identity: an OIDC login or a machine token (F17).

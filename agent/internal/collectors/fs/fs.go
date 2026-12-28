@@ -6,6 +6,7 @@ package fs
 import (
 	"context"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -20,7 +21,7 @@ const statfsTimeout = 5 * time.Second
 // Pseudo/ephemeral filesystems that never matter on a dashboard.
 var skipFstypes = map[string]bool{
 	"proc": true, "sysfs": true, "devtmpfs": true, "devpts": true, "tmpfs": true,
-	"cgroup": true, "cgroup2": true, "overlay": true, "squashfs": true, "ramfs": true,
+	"cgroup": true, "cgroup2": true, "overlay": true, "squashfs": true, "erofs": true, "ramfs": true,
 	"autofs": true, "mqueue": true, "hugetlbfs": true, "debugfs": true, "tracefs": true,
 	"securityfs": true, "pstore": true, "bpf": true, "configfs": true, "fusectl": true,
 	"binfmt_misc": true, "nsfs": true, "efivarfs": true, "fuse.portal": true,
@@ -42,8 +43,40 @@ func relevantMount(mountpoint, fstype string) bool {
 	return true
 }
 
+// singleRow keeps one mount per device: the whole filesystem when it is
+// mounted, otherwise the bind with the shortest path. btrfs is left alone,
+// its subvolumes look like binds and are not.
+func singleRow(partitions []disk.PartitionStat) []disk.PartitionStat {
+	best := map[string]disk.PartitionStat{}
+	out := make([]disk.PartitionStat, 0, len(partitions))
+	for _, p := range partitions {
+		if p.Fstype == "btrfs" {
+			out = append(out, p)
+			continue
+		}
+		current, seen := best[p.Device]
+		if !seen || better(p, current) {
+			best[p.Device] = p
+		}
+	}
+	for _, p := range best {
+		out = append(out, p)
+	}
+	return out
+}
+
+func better(a, b disk.PartitionStat) bool {
+	if aBind, bBind := slices.Contains(a.Opts, "bind"), slices.Contains(b.Opts, "bind"); aBind != bBind {
+		return bBind
+	}
+	return len(a.Mountpoint) < len(b.Mountpoint)
+}
+
 type Collector struct {
 	hostRoot string
+	// SingleRow reports each device once. An appliance OS (HAOS) binds a
+	// partition all over its tree, and every bind would be one more "disk".
+	SingleRow bool
 }
 
 func New() *Collector {
@@ -57,13 +90,21 @@ func (c *Collector) Collect(ctx context.Context) []protocol.FsMountInfo {
 	if err != nil {
 		return nil
 	}
-	out := make([]protocol.FsMountInfo, 0, len(partitions))
 	seen := map[string]bool{}
+	relevant := make([]disk.PartitionStat, 0, len(partitions))
 	for _, p := range partitions {
-		if !relevantMount(p.Mountpoint, p.Fstype) || seen[p.Mountpoint] {
+		// zram is compressed memory dressed as a disk.
+		if !relevantMount(p.Mountpoint, p.Fstype) || seen[p.Mountpoint] || strings.HasPrefix(p.Device, "/dev/zram") {
 			continue
 		}
 		seen[p.Mountpoint] = true
+		relevant = append(relevant, p)
+	}
+	if c.SingleRow {
+		relevant = singleRow(relevant)
+	}
+	out := make([]protocol.FsMountInfo, 0, len(relevant))
+	for _, p := range relevant {
 		info := protocol.FsMountInfo{
 			Mountpoint: p.Mountpoint,
 			Device:     p.Device,

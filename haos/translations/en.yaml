@@ -1,0 +1,16 @@
+configuration:
+  hub_url:
+    name: Hub URL
+    description: Address of your Bifrost hub, reachable from this machine.
+  enroll_token:
+    name: Enroll token
+    description: The hub's BIFROST_ENROLL_TOKEN.
+  node_name:
+    name: Node name
+    description: Name shown in Bifrost. Empty uses this machine's hostname.
+  ui_url:
+    name: Home Assistant URL
+    description: Address Bifrost opens for this node. Empty uses port 8123.
+  control:
+    name: Container control
+    description: Let the hub restart containers and read their logs. The Supervisor still owns them.

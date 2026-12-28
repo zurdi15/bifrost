@@ -141,7 +141,7 @@ func main() {
 	}
 
 	go collectLoop(ctx, client, &intervalSecs)
-	go fsLoop(ctx, client, &fsIntervalSecs)
+	go fsLoop(ctx, client, &fsIntervalSecs, cfg.HAOS)
 	if dockerAvailable {
 		go dockerLoop(ctx, client, docker)
 		go statsLoop(ctx, client, docker)
@@ -182,8 +182,9 @@ func collectLoop(ctx context.Context, client *transport.Client, intervalSecs *at
 	}
 }
 
-func fsLoop(ctx context.Context, client *transport.Client, intervalSecs *atomic.Int64) {
+func fsLoop(ctx context.Context, client *transport.Client, intervalSecs *atomic.Int64, singleRow bool) {
 	collector := fscol.New()
+	collector.SingleRow = singleRow
 	if mounts := collector.Collect(ctx); len(mounts) > 0 {
 		send(client, protocol.NewFs(time.Now().Unix(), mounts))
 	}

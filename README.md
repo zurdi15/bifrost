@@ -22,7 +22,7 @@ Bifrost is a self-hosted homelab dashboard built around two containers. **`bifro
 - **Docker services** — every container on every node becomes a dashboard card with live state, health, usage, an auto-resolved icon and (usually) a working URL. Zero labels needed in the common case.
 - **Kubernetes** — clusters are auto-detected by the agent; Ingresses, Services and CronJobs (with run history) appear alongside Docker services.
 - **Gateway** — bifrost derives one `https://<name>.<your-domain>` URL per service and publishes the routing table for your reverse proxy to consume. A Caddy + sidecar example makes the whole homelab reachable with wildcard TLS ([examples/gateway](examples/gateway/README.md)).
-- **Endpoints** — agentless nodes (HAOS boxes, printers, routers) monitored by hub-side http/tcp/ping checks, with latency history — and routed like any other service.
+- **Endpoints** — agentless nodes (printers, routers, appliances) monitored by hub-side http/tcp/ping checks, with latency history — and routed like any other service.
 - **Node UIs** — NAS portals and similar get their own card, a link on the node, a derived route and their real favicon.
 - **Service health checks** — routed URLs are probed every minute: status, latency and TLS certificate expiry (warning at ≤ 14 days).
 - **Image update watch** — running tags are compared against ghcr.io and Docker Hub every 6 h; cards grow a quiet package glyph when a newer semver tag exists.
@@ -92,7 +92,7 @@ services:
 docker compose up -d
 ```
 
-Open `http://localhost:8000` on the hub: nodes appear in the dashboard as they connect, with the same enroll token on both sides. The commented compose files — SMART devices, node UI, bookmarks — are [examples/docker-compose.hub.yml](examples/docker-compose.hub.yml) and [examples/docker-compose.agent.yml](examples/docker-compose.agent.yml).
+Open `http://localhost:8000` on the hub: nodes appear in the dashboard as they connect, with the same enroll token on both sides. On Home Assistant OS the agent installs as an app: [docs/haos.md](docs/haos.md). The commented compose files — SMART devices, node UI, bookmarks — are [examples/docker-compose.hub.yml](examples/docker-compose.hub.yml) and [examples/docker-compose.agent.yml](examples/docker-compose.agent.yml).
 
 ## Configuration
 

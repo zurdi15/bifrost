@@ -5,6 +5,7 @@ package system
 import (
 	"context"
 	"log/slog"
+	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -85,13 +86,47 @@ func (c *Collector) Collect(ctx context.Context) []protocol.Sample {
 	return samples
 }
 
+// Interfaces that only repeat, inside the host, traffic a real one carries
+// (container plumbing), plus the stubs the kernel's tunnel modules create.
+var skipNICPrefixes = []string{
+	"veth", "br-", "docker", "cni", "flannel", "cali", "hassio",
+	"gre0", "gretap0", "erspan0", "sit0", "tunl0", "ip6tnl0", "ip_vti0", "ip6_vti0", "ip6gre0",
+}
+
+func relevantNIC(name string) bool {
+	if name == "lo" {
+		return false
+	}
+	for _, prefix := range skipNICPrefixes {
+		if strings.HasPrefix(name, prefix) {
+			return false
+		}
+	}
+	return true
+}
+
+// hostCounters reads the interfaces of the host. /proc/net answers for the
+// reader's network namespace, even through the host's /proc mount: from a
+// bridged container that is the container's own eth0. PID 1's view is the
+// host's.
+func hostCounters(ctx context.Context) ([]gopsnet.IOCountersStat, error) {
+	proc := os.Getenv("HOST_PROC")
+	if proc == "" {
+		proc = "/proc"
+	}
+	if counters, err := gopsnet.IOCountersByFileWithContext(ctx, true, proc+"/1/net/dev"); err == nil {
+		return counters, nil
+	}
+	return gopsnet.IOCountersWithContext(ctx, true)
+}
+
 func (c *Collector) collectNet(ctx context.Context, now time.Time, add func(string, float64)) {
-	counters, err := gopsnet.IOCountersWithContext(ctx, true)
+	counters, err := hostCounters(ctx)
 	if err != nil {
 		return
 	}
 	for _, nic := range counters {
-		if nic.Name == "lo" || strings.HasPrefix(nic.Name, "veth") || strings.HasPrefix(nic.Name, "br-") {
+		if !relevantNIC(nic.Name) {
 			continue
 		}
 		prev, seen := c.prevNet[nic.Name]

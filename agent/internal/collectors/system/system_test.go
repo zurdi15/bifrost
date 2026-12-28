@@ -135,3 +135,44 @@ func TestCollectSmoke(t *testing.T) {
 		}
 	}
 }
+
+// Regression: through a /proc mount, net/dev answers for the reader's network
+// namespace, so every bridged agent graphed its own container's eth0. The
+// host's counters are PID 1's.
+func TestCollectNetReadsTheHost(t *testing.T) {
+	proc := t.TempDir()
+	write := func(path, nics string) {
+		t.Helper()
+		full := filepath.Join(proc, path)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		head := "Inter-|   Receive\n face |bytes\n"
+		if err := os.WriteFile(full, []byte(head+nics), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	line := func(name, rx, tx string) string {
+		return name + ": " + rx + " 1 0 0 0 0 0 0 " + tx + " 1 0 0 0 0 0 0\n"
+	}
+	t.Setenv("HOST_PROC", proc)
+	write("net/dev", line("eth0", "1", "1"))
+	write("1/net/dev", line("end0", "1000", "1000")+line("vethab12", "9", "9")+line("docker0", "9", "9"))
+
+	c, got := New(), map[string]float64{}
+	add := func(name string, value float64) { got[name] = value }
+	start := time.Now()
+	c.collectNet(context.Background(), start, add)
+	write("1/net/dev", line("end0", "3000", "2000")+line("vethab12", "99", "99")+line("docker0", "99", "99"))
+	c.collectNet(context.Background(), start.Add(2*time.Second), add)
+
+	want := map[string]float64{"net.end0.rx_bps": 1000, "net.end0.tx_bps": 500}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for name, value := range want {
+		if got[name] != value {
+			t.Errorf("%s = %v, want %v", name, got[name], value)
+		}
+	}
+}

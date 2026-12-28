@@ -73,10 +73,9 @@ document (`BIFROST_TAILNET_FIXTURE`) replaces the API for demos and tests.
 
 ### Agentless nodes (phase 6)
 
-`kind='endpoint'` nodes with ping/http/tcp checks run from the hub. This is how a Home
-Assistant OS box (which can't easily run arbitrary containers) is monitored; deeper HA
-integration is a widget over the HA REST API (phase 7), and a HAOS add-on wrapping the
-agent image is documented as a community path in [haos.md](haos.md).
+`kind='endpoint'` nodes with ping/http/tcp checks run from the hub. They suit
+boxes that cannot run the agent. A Home Assistant OS box can: the agent image is also a Home
+Assistant app ([haos.md](haos.md)).
 
 ### Control plane (F9+)
 

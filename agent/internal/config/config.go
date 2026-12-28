@@ -29,6 +29,9 @@ type Config struct {
 	// HostControl (BIFROST_AGENT_HOST_CONTROL) additionally lets the hub
 	// reboot or shut down the host; needs pid: host and privileged.
 	HostControl bool
+	// HAOS (BIFROST_AGENT_HAOS) marks an agent running as a Home Assistant
+	// app: see haos.go.
+	HAOS bool
 }
 
 // envBool reads a yes/no env var: "1", "true" and "yes" (any case) are true.
@@ -41,6 +44,16 @@ func envBool(name string) bool {
 }
 
 func FromEnv() (*Config, error) {
+	haos := envBool("BIFROST_AGENT_HAOS")
+	if haos {
+		if err := applyAppOptions(appOptionsPath); err != nil {
+			return nil, err
+		}
+		if err := checkHostVisible(os.Getenv("HOST_ROOT")); err != nil {
+			return nil, err
+		}
+	}
+
 	hubURL := os.Getenv("BIFROST_AGENT_HUB_URL")
 	if hubURL == "" {
 		return nil, fmt.Errorf("BIFROST_AGENT_HUB_URL is required")
@@ -85,6 +98,7 @@ func FromEnv() (*Config, error) {
 		UIUrl:           uiURL,
 		Control:         control,
 		HostControl:     hostControl,
+		HAOS:            haos,
 		NodeName:        name,
 		MetricsInterval: interval,
 	}, nil

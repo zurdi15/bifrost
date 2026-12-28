@@ -1,0 +1,37 @@
+name: Bifrost Agent
+# Set by the release workflow once the image of that version is published.
+version: "0.43.0"
+slug: bifrost_agent
+description: Reports this Home Assistant machine to your Bifrost hub
+url: https://github.com/zurdi15/bifrost/blob/main/docs/haos.md
+image: ghcr.io/zurdi15/bifrost-agent
+arch:
+  - aarch64
+  - amd64
+startup: services
+boot: auto
+# The host is read through PID 1: needs its PID namespace, SYS_PTRACE and no
+# AppArmor confinement. SYS_RAWIO, SYS_ADMIN and full_access are for SMART.
+host_network: true
+host_pid: true
+docker_api: true
+full_access: true
+apparmor: false
+privileged:
+  - SYS_PTRACE
+  - SYS_RAWIO
+  - SYS_ADMIN
+environment:
+  BIFROST_AGENT_HAOS: "true"
+  BIFROST_AGENT_UI_PORT: "8123"
+  HOST_ROOT: /proc/1/root
+options:
+  hub_url: null
+  enroll_token: null
+  control: false
+schema:
+  hub_url: url
+  enroll_token: password
+  node_name: str?
+  ui_url: url?
+  control: bool

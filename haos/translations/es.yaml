@@ -1,0 +1,16 @@
+configuration:
+  hub_url:
+    name: URL del hub
+    description: Dirección de tu hub de Bifrost, accesible desde esta máquina.
+  enroll_token:
+    name: Token de alta
+    description: El BIFROST_ENROLL_TOKEN del hub.
+  node_name:
+    name: Nombre del nodo
+    description: Nombre que se ve en Bifrost. Vacío usa el nombre de la máquina.
+  ui_url:
+    name: URL de Home Assistant
+    description: Dirección que abre Bifrost para este nodo. Vacío usa el puerto 8123.
+  control:
+    name: Control de contenedores
+    description: Permite al hub reiniciar contenedores y leer sus registros. El Supervisor los sigue gestionando.

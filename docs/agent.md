@@ -1,6 +1,7 @@
 # Agent deployment
 
-The agent ships only as a Docker image (`ghcr.io/zurdi15/bifrost-agent`, amd64 + arm64).
+The agent ships only as a Docker image (`ghcr.io/zurdi15/bifrost-agent`, amd64 + arm64). On
+Home Assistant OS that image installs as an app: [haos.md](haos.md).
 See [examples/docker-compose.agent.yml](../examples/docker-compose.agent.yml).
 
 ## Required configuration
