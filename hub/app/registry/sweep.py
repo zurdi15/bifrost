@@ -14,6 +14,7 @@ from sqlalchemy import select
 from app.bus import EventBus
 from app.db import session_scope
 from app.gitops.files import parse_ref
+from app.ingest.handlers import is_supervised
 from app.models import Container, ImageTag, K8sPod, K8sWorkload, Node
 from app.registry import policies, semver
 from app.registry import tags as registry_tags
@@ -68,7 +69,7 @@ def running_images() -> list[dict]:
         for container, node in session.execute(
             select(Container, Node).join(Node, Container.node_id == Node.id)
         ).all():
-            if container.image:
+            if container.image and not is_supervised(json.loads(container.labels_json or "{}")):
                 out.append(
                     {
                         "ref": container.image,

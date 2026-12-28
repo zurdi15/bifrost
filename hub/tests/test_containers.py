@@ -221,3 +221,51 @@ def test_containers_filter_by_node(client):
 
     assert client.get("/api/v1/containers", params={"node": node_uuid}).json()[0]["name"] == "romm"
     assert client.get("/api/v1/containers", params={"node": "nope"}).json() == []
+
+
+def test_supervised_containers_are_not_services(client, monkeypatch):
+    """Home Assistant OS: the Supervisor's containers belong to the machine.
+    Hidden, unrouted and out of the updates; the same image run by hand is an
+    ordinary service."""
+    from app.config import settings
+    from app.registry import sweep
+
+    monkeypatch.setattr(settings, "service_domain", "home.example")
+    managed = {"supervisor_managed": "", "io.hass.type": "app"}
+
+    def container(name: str, labels: dict) -> dict:
+        return dict(ROMM, container_id=name, name=name, image=f"example/{name}:1.0", labels=labels)
+
+    frame = [
+        container("app_ssh", managed),
+        container("hassio_supervisor", {"io.hass.type": "supervisor"}),
+        container("app_shown", {**managed, "bifrost.hide": "false"}),
+        container("plain_ha", {"io.hass.type": "core"}),
+    ]
+    with client.websocket_connect("/api/ws/agent", headers=agent_headers()) as ws:
+        ws.send_text(hello_frame())
+        node_uuid = json.loads(ws.receive_text())["node_uuid"]
+        ws.send_text(containers_full_frame(1, frame))
+        cards = wait_for(lambda: client.get("/api/v1/containers").json() or None)
+
+        hidden = {c["name"]: c["meta"].get("hide", False) for c in cards}
+        assert hidden == {
+            "app_ssh": True,
+            "hassio_supervisor": True,
+            "app_shown": False,
+            "plain_ha": False,
+        }
+        assert [r["container"] for r in client.get("/api/v1/gateway/routes").json()] == ["plain_ha"]
+        assert [u["name"] for u in client.get("/api/v1/updates").json()] == ["plain_ha"]
+        assert [i["ref"] for i in sweep.running_images()] == ["example/plain_ha:1.0"]
+
+        # The user can still bring one back from the UI.
+        client.put(
+            f"/api/v1/containers/{node_uuid}/app_ssh/meta", json={"hide": False}
+        ).raise_for_status()
+        shown = {
+            c["name"]: c["meta"]["hide"]
+            for c in client.get("/api/v1/containers").json()
+            if c["name"] == "app_ssh"
+        }
+        assert shown == {"app_ssh": False}

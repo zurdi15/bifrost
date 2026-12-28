@@ -9,8 +9,8 @@ A HAOS box joins Bifrost at three levels, from least to most:
 3. **The agent as a Home Assistant app** (what used to be called an add-on): a full node,
    with metrics, disks and containers.
 
-An endpoint and the app can live side by side: the endpoint says whether Home Assistant's web
-answers, the node says how the machine is.
+The app replaces the endpoint: the hub probes the node's own web (port 8123) through its
+gateway route, so an outage of Home Assistant still warns.
 
 ## Installing the app
 
@@ -39,6 +39,10 @@ own container as the host, under a new identity on every start.
   `full_access`, `SYS_RAWIO` and `SYS_ADMIN` are for SMART.
 - **One row per partition.** HAOS binds its data and overlay partitions in some twenty places;
   each device is reported once.
+- **The Supervisor's containers stay out of the way.** They are parts of the machine: hidden on
+  the dashboard, without a gateway route and out of Updates, which Home Assistant handles
+  itself. Any of them can be shown from its card (Dashboard → show hidden). Home Assistant run
+  as a plain container is an ordinary service.
 - **No reboot from the hub** (`host.control`): use Home Assistant, which stops its apps first.
 - **Versions.** On a `v*` tag, the release workflow writes the version into
   `haos/config.yaml` on `main` after publishing the image; that is what makes Home Assistant

@@ -29,7 +29,7 @@ def _entries(session: Session) -> list[dict]:
     out: list[dict] = []
     for card in cards:
         image = card.get("image") or ""
-        if not image or parse_ref(image)[2]:
+        if not image or parse_ref(image)[2] or card.get("supervised"):
             continue
         target = (
             card["id"]

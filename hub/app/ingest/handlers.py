@@ -24,6 +24,22 @@ def extract_bifrost_meta(labels: dict[str, str]) -> dict:
     return meta
 
 
+def is_supervised(labels: dict[str, str]) -> bool:
+    """Run by Home Assistant's Supervisor, which owns its lifecycle and its
+    updates. A Home Assistant installed as a plain container is not."""
+    return "supervisor_managed" in labels or labels.get("io.hass.type") == "supervisor"
+
+
+def container_meta(labels: dict[str, str]) -> dict:
+    """The bifrost.* labels of a container. A supervised one is a part of its
+    machine, not a service: off the dashboard and without a route, unless its
+    labels say otherwise (an override from the UI still wins)."""
+    meta = extract_bifrost_meta(labels)
+    if is_supervised(labels):
+        meta = {"hide": True, "expose": False, **meta}
+    return meta
+
+
 def published_tcp_ports(ports: list[str]) -> list[int]:
     """Distinct host-published TCP ports: "8085:8080/tcp" → 8085. Tolerates a
     bind address prefix ("0.0.0.0:8085:8080"); "2019/tcp" alone is unpublished."""
@@ -129,10 +145,16 @@ def serialize_container(
     if derived:
         meta["url"] = derived
     compose = json.loads(container.compose_json) if container.compose_json else None
-    update, update_kind = registry.latest_for(
-        container.image or "", f"docker:{node_uuid}:{container.name}", container.image_digest
+    supervised = is_supervised(json.loads(container.labels_json or "{}"))
+    update, update_kind = (
+        (None, None)
+        if supervised
+        else registry.latest_for(
+            container.image or "", f"docker:{node_uuid}:{container.name}", container.image_digest
+        )
     )
     return {
+        "supervised": supervised,
         "update": update,
         "update_kind": update_kind,
         "image_digest": container.image_digest,
@@ -183,7 +205,7 @@ def apply_containers_full(
         row.ports_json = json.dumps(info.ports)
         row.labels_json = json.dumps(info.labels)
         row.network_mode = info.network_mode or None
-        row.bifrost_meta_json = json.dumps(extract_bifrost_meta(info.labels))
+        row.bifrost_meta_json = json.dumps(container_meta(info.labels))
         row.compose_json = json.dumps(info.compose.model_dump()) if info.compose else None
         row.image_digest = info.image_digest or None
         row.started_at = info.started_at
