@@ -45,6 +45,8 @@ class Settings(BaseSettings):
     # the admin API — dev stack, demos and tests get a tailnet for free.
     tailnet_fixture: Path | None = None
 
+    # Days the event timeline is kept (0 = for ever).
+    events_retention_d: int = 90
     # Metric history retention per resolution.
     retention_raw_h: int = 24
     retention_1m_d: int = 14

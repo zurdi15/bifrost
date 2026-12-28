@@ -96,7 +96,9 @@ Two SQLite files, deliberately separate so metric churn (checkpoints, retention 
 vacuum) never touches config, and config backup stays a KB-sized copy:
 
 - `bifrost.db` — nodes, containers, disks, fs mounts, k8s inventory, endpoint checks,
-  widgets, dashboard layout, settings, events. Alembic migrations.
+  widgets, dashboard layout, settings, events (kept `BIFROST_EVENTS_RETENTION_D` days,
+  deleted in small batches; the file reuses the freed space, it does not shrink).
+  Alembic migrations.
 - `metrics.db` — interned metric names + `samples_raw` / `samples_1m` / `samples_1h`
   (WITHOUT ROWID, PK `(node_id, metric_id, ts)`). Downsampling and retention run as a
   background task (defaults: raw 24h, 1m 14d, 1h 2y). `PRAGMA user_version` schema.

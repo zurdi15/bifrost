@@ -105,6 +105,7 @@ Hub (`BIFROST_*`):
 | `ENROLL_TOKEN` | `change-me` | Shared secret agents enroll with |
 | `AUTO_APPROVE` | `true` | Auto-approve enrolling nodes |
 | `SERVICE_DOMAIN` | *(empty)* | Enables URL derivation + gateway feed |
+| `EVENTS_RETENTION_D` | `90` | Days the event timeline is kept (`0` = for ever) |
 | `NOTIFY_LOCALE` | `en` | Language of notifications (`es`, `en`) — inbox and every channel ([docs/notifications.md](docs/notifications.md)) |
 | `PUBLIC_URL` | *(empty)* | The hub's external URL: login redirect, links in notifications |
 | `HEARTBEAT_URL` | *(empty)* | Dead-man's switch pinged every `HEARTBEAT_PING_INTERVAL_S` (60) |

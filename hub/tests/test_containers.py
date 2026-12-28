@@ -80,23 +80,26 @@ def test_container_event_recorded_and_snapshot_grouped(client):
         node_uuid = json.loads(ws.receive_text())["node_uuid"]
 
         ws.send_text(containers_full_frame(1, [ROMM]))
-        ws.send_text(
-            json.dumps(
-                {
-                    "t": "container_event",
-                    "seq": 2,
-                    "ts": int(time.time()),
-                    "action": "die",
-                    "container": {"container_id": "abc123", "name": "romm", "image": "x"},
-                }
+        # The agent's own helper goes first: once romm's event is there, the
+        # helper's would be too.
+        for seq, name in ((2, "bifrost-helper-1798453350686737155"), (3, "romm")):
+            ws.send_text(
+                json.dumps(
+                    {
+                        "t": "container_event",
+                        "seq": seq,
+                        "ts": int(time.time()),
+                        "action": "die",
+                        "container": {"container_id": "abc123", "name": name, "image": "x"},
+                    }
+                )
             )
-        )
 
         events = wait_for(
             lambda: client.get("/api/v1/events", params={"kind": "container.event"}).json() or None
         )
+        assert [e["payload"]["name"] for e in events] == ["romm"]
         assert events[0]["payload"]["action"] == "die"
-        assert events[0]["payload"]["name"] == "romm"
 
         snap = client.get("/api/v1/snapshot").json()
         assert node_uuid in snap["containers"]

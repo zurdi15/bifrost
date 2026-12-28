@@ -27,6 +27,8 @@ router = APIRouter()
 
 ACK_EVERY = 10
 CLOCK_SKEW_TOLERANCE_S = 30
+# Names the agent gives its throwaway containers (dockermon/run.go).
+HELPER_PREFIX = "bifrost-helper-"
 
 # Close codes (WebSocket application range)
 WS_UNAUTHORIZED = 4401
@@ -352,15 +354,18 @@ async def agent_ws(ws: WebSocket) -> None:
                 bus.publish("containers.updated", {"uuid": node_uuid, "containers": serialized})
             elif isinstance(msg, proto.ContainerEvent):
                 conn.last_seq = msg.seq
-                bus.publish(
-                    "container.event",
-                    {
-                        "uuid": node_uuid,
-                        "action": msg.action,
-                        "name": msg.container.name,
-                        "image": msg.container.image,
-                    },
-                )
+                # The agent's own throwaway helpers (deploys, clone checks
+                # every few minutes) are not something that happened here.
+                if not msg.container.name.startswith(HELPER_PREFIX):
+                    bus.publish(
+                        "container.event",
+                        {
+                            "uuid": node_uuid,
+                            "action": msg.action,
+                            "name": msg.container.name,
+                            "image": msg.container.image,
+                        },
+                    )
             elif isinstance(msg, proto.K8sDetected):
                 conn.last_seq = msg.seq
                 from app.k8s.discovery import register_discovered_cluster

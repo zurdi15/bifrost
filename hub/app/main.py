@@ -51,6 +51,7 @@ from app.config import settings
 from app.control import router as control_router
 from app.db import init_engine
 from app.events import events_recorder
+from app.events import retention_loop as events_retention
 from app.gitops.worker import Gitops
 from app.k8s.backups import backups_watch
 from app.k8s.live import drift_watch
@@ -176,6 +177,7 @@ def create_app() -> FastAPI:
             asyncio.create_task(backups_watch(app.state.bus), name="backups-watch"),
             asyncio.create_task(drift_watch(app.state.bus), name="drift-watch"),
             asyncio.create_task(notify_inbox.retention_loop(), name="notify-retention"),
+            asyncio.create_task(events_retention(), name="events-retention"),
             asyncio.create_task(heartbeat_loop(), name="heartbeat"),
         ]
         try:
