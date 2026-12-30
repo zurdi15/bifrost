@@ -99,15 +99,21 @@ async def ui_ws(ws: WebSocket) -> None:
             if msg.get("ping"):
                 await ws.send_text(json.dumps({"pong": True, "seq": bus.seq}))
 
-    sender_task = asyncio.create_task(sender())
+    # Whichever side notices the client is gone first ends the connection.
+    tasks = {asyncio.create_task(sender()), asyncio.create_task(receiver())}
     try:
-        await receiver()
-    except WebSocketDisconnect:
-        pass
-    except Exception:
-        logger.exception("ui connection error")
+        done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        for task in done:
+            error = task.exception()
+            if error is not None and not isinstance(error, WebSocketDisconnect):
+                logger.error("ui connection error", exc_info=error)
     finally:
-        sender_task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await sender_task
+        # First of all: a queue left behind is filled by every event for good.
         bus.unsubscribe(queue)
+        for task in tasks:
+            if not task.done():
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError, Exception):
+                    await task
+        with contextlib.suppress(Exception):
+            await ws.close()
